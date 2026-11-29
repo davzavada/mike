@@ -234,6 +234,29 @@ describe("buildUserPersonalisationPrompt", () => {
     expect(french).toContain("write your answers in French");
   });
 
+  it("gives the assistant its Czech name when it answers in Czech", () => {
+    const czech = buildUserPersonalisationPrompt(
+      {
+        ...emptyProfile,
+        responseStyle: { ...defaultStyle, language: "cs" },
+      },
+      "nonce-1",
+    );
+    expect(czech).toContain("- Language: write your answers in Czech");
+    expect(czech).toContain(
+      "- Name: in Czech this product, and you as its assistant, are called Michal.",
+    );
+
+    const french = buildUserPersonalisationPrompt(
+      {
+        ...emptyProfile,
+        responseStyle: { ...defaultStyle, language: "fr" },
+      },
+      "nonce-1",
+    );
+    expect(french).not.toContain("Name:");
+  });
+
   it("adds nothing for the automatic language or an unknown code", () => {
     for (const language of [
       "auto",

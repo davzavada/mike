@@ -274,7 +274,9 @@ export function TabularCell({
                         title={cell.content.flag}
                     />
                 )}
-                <div className="line-clamp-1 w-full min-w-0">
+                {/* A cell holds the model's answer, which the interface
+                    language leaves as it was written (lib/i18n). */}
+                <div className="line-clamp-1 w-full min-w-0" data-no-translate>
                     <CellMarkdown
                         text={collapsedDisplay}
                         citations={citations}
@@ -290,7 +292,10 @@ export function TabularCell({
             {/* Inline expanded overlay — absolutely positioned so it overlays without disrupting table layout */}
             {inlineExpanded && (
                 <TRExpandedCellSurface>
-                    <div className="relative p-2 pr-4 text-xs text-gray-800 leading-relaxed">
+                    <div
+                        className="relative p-2 pr-4 text-xs text-gray-800 leading-relaxed"
+                        data-no-translate
+                    >
                         {cell.content.flag && (
                             <span
                                 className={`absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full ${FLAG_STYLES[cell.content.flag]}`}

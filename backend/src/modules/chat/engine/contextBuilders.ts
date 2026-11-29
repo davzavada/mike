@@ -1,6 +1,9 @@
 import { AppError } from "../../../lib/appError";
 import { reportError } from "../../../lib/observability/sentry";
-import { responseLanguageName } from "../../../lib/responseLanguages";
+import {
+  localisedProductName,
+  responseLanguageName,
+} from "../../../lib/responseLanguages";
 import { folderPathResolver } from "../../../lib/folderTree";
 import { deadlineMessage, type StreamStopReason } from "../../../lib/streamRuns";
 import crypto from "crypto";
@@ -191,6 +194,12 @@ function buildResponseStylePrompt(
     lines.push(
       `Language: write your answers in ${language}, following its spelling and conventions. Keep quoted source text, defined terms, case names, and citations in their original language.`,
     );
+    const name = localisedProductName(style.language);
+    if (name) {
+      lines.push(
+        `Name: in ${language} this product, and you as its assistant, are called ${name}. Use that name when you refer to yourself.`,
+      );
+    }
   }
   if (lines.length === 0) return "";
   return `USER RESPONSE STYLE:

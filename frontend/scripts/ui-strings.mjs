@@ -22,7 +22,17 @@ const ROOTS = [
     path.resolve(frontend, "../packages/ui/src"),
     path.resolve(frontend, "../packages/client/src"),
 ];
+// The backend writes some of what the interface shows: the `detail` of a 4xx
+// answer and a failed turn's message reach the screen as they are. Most of
+// its other strings are for the model or the log, so only the places that
+// hold a message for a person are read (visitBackend).
+const BACKEND_ROOT = path.resolve(frontend, "../backend/src");
 const DICTIONARY = path.join(frontend, "src/app/lib/i18n/cs.json");
+// Strings that stay English on purpose: names of products, companies and
+// models, text written for a developer, and prompts sent to a model.
+const UNTRANSLATED = path.join(frontend, "src/app/lib/i18n/cs.untranslated.json");
+// Code that never draws on the page: error reporting, server routes, headers.
+const SKIPPED_FILES = /(^|\/)(sentry\w*|errorReporting|diagnostic\w*|securityHeaders|backendOrigin|releaseName|LiquidGlassUI)\.tsx?$|\/app\/api\//;
 
 // Attributes and object keys whose string value is shown to a person.
 const TEXT_KEYS = new Set([
@@ -93,8 +103,33 @@ function templateText(node) {
     return out;
 }
 
+/** The operands of `a + b + c`, left to right; null when the node is not a `+`. */
+function concatenated(node) {
+    if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.PlusToken) return null;
+    const side = (operand) => {
+        const inner = ts.isParenthesizedExpression(operand) ? operand.expression : operand;
+        return concatenated(inner) ?? [inner];
+    };
+    return [...side(node.left), ...side(node.right)];
+}
+
 function literalText(node) {
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+    // "Sign-up isn't open yet, " + "because …": one sentence on the page.
+    const operands = concatenated(node);
+    if (operands) {
+        if (!operands.some((operand) => ts.isStringLiteral(operand) || ts.isNoSubstitutionTemplateLiteral(operand) || ts.isTemplateExpression(operand))) return null;
+        let hole = 0;
+        let out = "";
+        for (const operand of operands) {
+            if (ts.isStringLiteral(operand) || ts.isNoSubstitutionTemplateLiteral(operand)) out += operand.text;
+            else if (ts.isTemplateExpression(operand)) {
+                out += operand.head.text;
+                for (const span of operand.templateSpans) out += `{${(hole += 1)}}${span.literal.text}`;
+            } else out += `{${(hole += 1)}}`;
+        }
+        return /[A-Za-z]{2}/.test(out.replace(/\{\d+\}/g, "")) ? out : null;
+    }
     if (ts.isTemplateExpression(node)) {
         const text = templateText(node);
         // A template that is only holes and punctuation says nothing itself.
@@ -162,24 +197,112 @@ function visit(node, file) {
         const value = ts.isReturnStatement(node) ? node.expression : !ts.isBlock(node.body) ? node.body : null;
         for (const text of expressionStrings(value)) if (isProse(text) && /\s/.test(text) && /^[A-Z]/.test(text)) add(text, file);
     }
+    else if (ts.isArrayLiteralExpression(node)) {
+        // A list of choices: countries, practice areas, languages.
+        const items = node.elements.map((element) => (ts.isStringLiteral(element) ? element.text : null));
+        if (items.length >= 4 && items.every((item) => item !== null && /^[A-Z].*[a-z]/.test(item))) {
+            for (const item of items) if (isProse(item, { loose: true })) add(item, file);
+        }
+    } else if (concatenated(node) && !concatenated(node.parent) && isShown(node)) {
+        const text = literalText(node);
+        if (text !== null && isSentence(text)) add(text, file);
+    } else if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)) && !concatenated(node.parent) && isShown(node)) {
+        // A sentence anywhere else: a value in a table of labels, a branch of
+        // a helper, a template that builds a line of text.
+        const text = literalText(node);
+        if (text !== null && (isSentence(text) || (isLabelPosition(node) && isLabel(text)))) add(text, file);
+    }
     ts.forEachChild(node, (child) => visit(child, file));
 }
 
-function walk(dir) {
+// One capitalised word, as a role, a level or a status is named: "Owner",
+// "High", "Stopped", "Read-only.", "Continuing...".
+const isLabel = (text) => /^[A-Z][a-z]+(-[a-z]+)?[.…:?!]*$/.test(text) && !/(Error|Exception)$/.test(text);
+
+/** Where a single word is a label: a value in a table, a returned or chosen value. Not a comparison or an argument. */
+function isLabelPosition(node) {
+    let child = node;
+    let parent = node.parent;
+    while (parent && (ts.isParenthesizedExpression(parent) || ts.isAsExpression(parent) || (ts.isConditionalExpression(parent) && parent.condition !== child) || (ts.isBinaryExpression(parent) && [ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.AmpersandAmpersandToken].includes(parent.operatorToken.kind) && parent.right === child))) {
+        child = parent;
+        parent = parent.parent;
+    }
+    if (!parent) return false;
+    if (ts.isPropertyAssignment(parent)) return parent.initializer === child && !/^(type|kind|role|key|id|code|method|variant|size|side|align|mode|status|state|event|as|tag|format|provider|source|scope|target|rel|autoComplete|inputMode)$/.test(keyName(parent.name) ?? "");
+    if (ts.isReturnStatement(parent)) return true;
+    if (ts.isArrowFunction(parent)) return parent.body === child;
+    if (ts.isVariableDeclaration(parent)) return parent.initializer === child && ts.isIdentifier(parent.name) && /(label|title|text|name|heading|caption|copy|word|noun|verb)$/i.test(parent.name.text);
+    return false;
+}
+
+// Calls whose strings go to a log or a report, not to the page.
+const SILENT_CALLS = /^(console|log\w*|debug|trace|capture\w*|report\w*|setTag|setContext|addBreadcrumb|invariant|assert\w*|describe|it|test|expect|querySelector\w*|closest|matches|getElementById|addEventListener|removeEventListener|dispatchEvent|createElement|setAttribute|getAttribute|startsWith|endsWith|includes|indexOf|split|replace\w*|match|test|RegExp|cn|clsx|twMerge|cva|fetch|apiRequest|push|navigate|redirect|setItem|getItem|removeItem)$/;
+
+/** Whether a string literal can be text a person reads: not an import, a type, a log line or a selector. */
+function isShown(node) {
+    for (let parent = node.parent; parent; parent = parent.parent) {
+        if (ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent) || ts.isLiteralTypeNode(parent) || ts.isTypeNode(parent)) return false;
+        if (ts.isCallExpression(parent) || ts.isNewExpression(parent)) {
+            const callee = parent.expression;
+            const name = ts.isPropertyAccessExpression(callee) ? callee.name.text : ts.isIdentifier(callee) ? callee.text : "";
+            const owner = ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression) ? callee.expression.text : "";
+            if (SILENT_CALLS.test(name) || SILENT_CALLS.test(owner)) return false;
+        }
+        if (ts.isJsxAttribute(parent)) {
+            const key = keyName(parent.name) ?? "";
+            if (/^(className|class|id|key|href|src|type|role|style|htmlFor|data-.*|d|viewBox|fill|stroke|transform|rel|target|accept|autoComplete|inputMode|pattern)$/.test(key)) return false;
+        }
+        if (ts.isFunctionLike(parent) || ts.isSourceFile(parent)) break;
+    }
+    return true;
+}
+
+// Backend calls whose string argument is the message a person reads.
+const BACKEND_MESSAGE_CALLS = { failure: 1, rateLimitedBody: 0, UserFacingError: 0 };
+// const MODEL_REQUIRED_DETAIL = "…", const detail = …
+const BACKEND_MESSAGE_NAME = /(_(MESSAGE|DETAIL)|^detail|Detail|^message|Message)$/;
+// Files that hold nothing but messages for people, written as small helpers.
+const BACKEND_MESSAGE_FILES = /(^|\/)(providerErrors|auth\.messages)\.ts$/;
+
+// "Chat not found", or a template that opens with a name: "{1} stream failed."
+const isSentence = (text) => isProse(text) && /\s/.test(text) && /^([A-Z“"]|(\{\d+\} )+[a-z])/.test(text);
+
+function visitBackend(node, file) {
+    const strings = (expression) => {
+        for (const text of expressionStrings(expression)) if (isSentence(text)) add(text, file);
+    };
+    if (ts.isPropertyAssignment(node) && keyName(node.name) === "detail") {
+        strings(node.initializer);
+    } else if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
+        const callee = ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : ts.isIdentifier(node.expression) ? node.expression.text : "";
+        if (callee in BACKEND_MESSAGE_CALLS) strings(node.arguments?.[BACKEND_MESSAGE_CALLS[callee]]);
+    } else if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && BACKEND_MESSAGE_NAME.test(node.name.text)) {
+        strings(node.initializer);
+    } else if (BACKEND_MESSAGE_FILES.test(file) && (ts.isReturnStatement(node) || ts.isArrowFunction(node) || ts.isPropertyAssignment(node) || ts.isVariableDeclaration(node))) {
+        const value = ts.isReturnStatement(node) ? node.expression : ts.isArrowFunction(node) ? (!ts.isBlock(node.body) ? node.body : null) : node.initializer;
+        strings(value);
+    }
+    ts.forEachChild(node, (child) => visitBackend(child, file));
+}
+
+function walk(dir, visitor = visit) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);
         if (entry.isDirectory()) {
-            if (!["node_modules", "__tests__", "stories"].includes(entry.name)) walk(full);
-        } else if (/\.(tsx|ts)$/.test(entry.name) && !/\.(test|stories|d)\.tsx?$/.test(entry.name) && entry.name !== "domTranslator.ts") {
+            if (!["node_modules", "__tests__", "stories"].includes(entry.name)) walk(full, visitor);
+        } else if (/\.(tsx|ts)$/.test(entry.name) && !/\.(test|stories|d)\.tsx?$/.test(entry.name) && entry.name !== "domTranslator.ts" && !SKIPPED_FILES.test(full)) {
             const source = ts.createSourceFile(full, fs.readFileSync(full, "utf8"), ts.ScriptTarget.Latest, true, entry.name.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
-            visit(source, full);
+            visitor(source, full);
         }
     }
 }
 
 for (const root of ROOTS) if (fs.existsSync(root)) walk(root);
+if (fs.existsSync(BACKEND_ROOT)) walk(BACKEND_ROOT, visitBackend);
 
 const dictionary = fs.existsSync(DICTIONARY) ? JSON.parse(fs.readFileSync(DICTIONARY, "utf8")) : {};
+const untranslated = new Set(fs.existsSync(UNTRANSLATED) ? JSON.parse(fs.readFileSync(UNTRANSLATED, "utf8")) : []);
+for (const text of untranslated) found.delete(text);
 const missingOnly = process.argv.includes("--missing");
 const byArea = process.argv.includes("--areas");
 const rows = [...found.entries()]

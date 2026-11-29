@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useState, useSyncExternalStore, type CSSProperties } from "react";
 import {
   DayButton,
   DayPicker,
@@ -10,6 +10,7 @@ import {
   type DropdownProps,
   type Matcher,
 } from "@daypicker/react";
+import { cs } from "@daypicker/react/locale/cs";
 import calendarStyles from "@daypicker/react/style.module.css";
 import {
   CalendarDays,
@@ -32,6 +33,10 @@ import {
   DropdownTrigger,
   TextButtonUI,
 } from "@mike/ui";
+import {
+  getInterfaceLanguage,
+  subscribeInterfaceLanguage,
+} from "@/app/lib/i18n/interfaceLanguage";
 import { cn } from "@/app/lib/utils";
 
 export function localDateValue(date: Date): string {
@@ -66,6 +71,13 @@ export function HistoryDatePicker({
   onChange: (value: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  // The calendar names its own months and weekdays, so it is told the
+  // interface's language (Settings → Appearance) instead of being translated.
+  const language = useSyncExternalStore(
+    subscribeInterfaceLanguage,
+    getInterfaceLanguage,
+    () => "en" as const,
+  );
   const selected = parseHistoryDate(value);
   const earliest = min ? parseHistoryDate(min) : undefined;
   const latest = parseHistoryDate(max) ?? new Date();
@@ -114,6 +126,7 @@ export function HistoryDatePicker({
         >
           <DropdownSurface>
             <DayPicker
+              locale={language === "cs" ? cs : undefined}
               mode="single"
               required
               autoFocus

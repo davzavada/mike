@@ -59,3 +59,19 @@ export function responseLanguageName(code: string | undefined): string | null {
         ? RESPONSE_LANGUAGES[code as keyof typeof RESPONSE_LANGUAGES]
         : null;
 }
+
+/**
+ * The product's own name in a language that has one. In Czech the interface
+ * calls it Michal (frontend/src/app/lib/i18n/interfaceLanguage.ts), and an
+ * assistant that answers in Czech goes by the same name.
+ */
+const LOCALISED_PRODUCT_NAMES: Partial<Record<string, string>> = {
+    cs: "Michal",
+};
+
+export function localisedProductName(code: string | undefined): string | null {
+    return code &&
+        Object.prototype.hasOwnProperty.call(LOCALISED_PRODUCT_NAMES, code)
+        ? (LOCALISED_PRODUCT_NAMES[code] ?? null)
+        : null;
+}

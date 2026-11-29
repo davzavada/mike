@@ -56,10 +56,121 @@ describe("createTranslator", () => {
         );
     });
 
+    it("translates a value that fits a pattern of its own", () => {
+        const nested = createTranslator({
+            "Couldn't {1}": "Nepodařilo se {1}",
+            "delete {1} project{2}": {
+                one: "smazat {1} projekt",
+                few: "smazat {1} projekty",
+                other: "smazat {1} projektů",
+            },
+            "Updated {1}": "Aktualizováno {1}",
+        });
+        expect(nested("Couldn't delete 3 projects")).toBe(
+            "Nepodařilo se smazat 3 projekty",
+        );
+        // A date in digits is the interface's value; a name is not.
+        expect(nested("Updated 28. 11. 2026 14:05")).toBe(
+            "Aktualizováno 28. 11. 2026 14:05",
+        );
+        expect(nested("Updated lease agreement")).toBeNull();
+    });
+
+    it("translates the parts of a line joined with a middle dot", () => {
+        expect(translate("Save · 3 documents")).toBe("Uložit · 3 dokumenty");
+        // A part it does not know stays as it is.
+        expect(translate("Save · Annual report.pdf")).toBe(
+            "Uložit · Annual report.pdf",
+        );
+        expect(translate("Annual report.pdf · v2")).toBeNull();
+    });
+
     it("lets a pattern that is mostly values match numbers only", () => {
         expect(translate("3 of 10")).toBe("3 z 10");
         // A title, not a count: it must not become "Statement z Work".
         expect(translate("Statement of Work")).toBeNull();
+    });
+});
+
+describe("a name a person gave something", () => {
+    const guarded = createTranslator({
+        Project: "Projekt",
+        "Delete {1}": "Smazat {1}",
+        "Case {1}": "Případ {1}",
+        "{1} list": "Seznam: {1}",
+        "Fetching {1}": "Načítání {1}",
+        "Document: {1}": "Dokument: {1}",
+        "Created by {1}": "Vytvořil(a) {1}",
+    });
+
+    it("is not rewritten by a one-word pattern it happens to fit", () => {
+        expect(guarded("Delete key clauses memo")).toBeNull();
+        expect(guarded("Case notes.docx")).toBeNull();
+        expect(guarded("Price list")).toBeNull();
+    });
+
+    it("leaves the pattern working where the value is the interface's own", () => {
+        expect(guarded("Delete Project")).toBe("Smazat Projekt");
+        expect(guarded("Case 12")).toBe("Případ 12");
+        expect(guarded("Fetching https://example.com/a")).toBe(
+            "Načítání https://example.com/a",
+        );
+    });
+
+    it("leaves a pattern with more words or its own punctuation working", () => {
+        expect(guarded("Created by Jana Nováková")).toBe(
+            "Vytvořil(a) Jana Nováková",
+        );
+        expect(guarded("Document: Case notes.docx")).toBe(
+            "Dokument: Case notes.docx",
+        );
+    });
+
+    it("is rewritten in text the interface is known to have composed", () => {
+        expect(guarded("Delete Contract.pdf", true)).toBe("Smazat Contract.pdf");
+    });
+
+    it("is kept inside a label built around it", () => {
+        const named = createTranslator({
+            "Select {1}": "Vybrat {1}",
+            "Search {1}": "Hledat {1}",
+            "Version {1}": "Verze {1}",
+        });
+        const own = (value: string) =>
+            ["Search warrant memo", "Version history of the SPA"].includes(value);
+        expect(named("Select Search warrant memo", own)).toBe(
+            "Vybrat Search warrant memo",
+        );
+        expect(named("Select Version history of the SPA", own)).toBe(
+            "Vybrat Version history of the SPA",
+        );
+        // The label is the name itself, perhaps with more after it.
+        expect(named("Search warrant memo", own)).toBeNull();
+        expect(named("Search warrant memo: Was it specific?", own)).toBeNull();
+    });
+
+    it("keeps its text, its tooltip and a label that repeats it", () => {
+        document.body.innerHTML = `
+            <ul>
+              <li>
+                <a title="Delete key clauses memo" aria-label="Delete key clauses memo">Delete key clauses memo</a>
+                <button aria-label="Delete Contract.pdf" title="Delete Contract.pdf">x</button>
+                <span>Contract.pdf</span>
+              </li>
+              <li><button aria-label="Delete Lease.pdf">x</button></li>
+            </ul>`;
+        const stop = translatePage(document.body, { translate: guarded });
+        const link = document.querySelector("a")!;
+        const [named, unnamed] = document.querySelectorAll("button");
+        expect(link.textContent).toBe("Delete key clauses memo");
+        expect(link.title).toBe("Delete key clauses memo");
+        expect(link.getAttribute("aria-label")).toBe("Delete key clauses memo");
+        // "Contract.pdf" is shown in the row, so the label was built around it.
+        expect(named.getAttribute("aria-label")).toBe("Smazat Contract.pdf");
+        expect(named.title).toBe("Smazat Contract.pdf");
+        // Nothing shows that "Lease.pdf" is a name: the label stays whole.
+        expect(unnamed.getAttribute("aria-label")).toBe("Delete Lease.pdf");
+        stop();
     });
 });
 
@@ -111,6 +222,13 @@ describe("translatePage", () => {
         button.setAttribute("title", "Save");
         await settled();
         expect(button.title).toBe("Uložit");
+    });
+
+    it("translates a text field's placeholder, not what is typed in it", () => {
+        start('<textarea placeholder="Search documents">Save</textarea>');
+        const field = document.querySelector("textarea")!;
+        expect(field.placeholder).toBe("Hledat dokumenty");
+        expect(field.textContent).toBe("Save");
     });
 
     it("leaves what a person or a model wrote untouched", () => {

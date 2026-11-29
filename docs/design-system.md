@@ -205,12 +205,37 @@ The interface can be shown in Czech (Settings → Appearance → Language), wher
 the product is called Michal. Components keep plain English strings: the
 dictionary `frontend/src/app/lib/i18n/cs.json` is applied to the rendered page
 (`lib/i18n/domTranslator.ts`), and a string without an entry stays English.
-After adding or changing interface text, run
-`node frontend/scripts/ui-strings.mjs --missing` and add the Czech for what it
-lists. Text a person or a model wrote is never translated: anything inside
-`.prose`, `.whitespace-pre-wrap`, editors, `textarea`, `pre`, `code` or an
-element marked `data-no-translate`. Mark a component that shows such text in
-another way with `data-no-translate`.
+The dictionary also holds what the backend answers a person with: the `detail`
+of a 4xx answer and a failed turn's message are shown as they are.
+
+- After adding or changing interface text or a backend `detail`, run
+  `node frontend/scripts/ui-strings.mjs --missing` and add the Czech for what
+  it lists. A name (a product, a model, a company), text for a developer and
+  a prompt sent to a model go in `cs.untranslated.json` instead.
+  `lib/i18n/dictionary.test.ts` fails while the list is not empty.
+- A key with `{1}`, `{2}` is a pattern for a string built at run time. Give
+  Czech plural forms (`one`, `few`, `other`) where a count decides the
+  wording. Build a sentence as one template literal rather than joining
+  pieces in code, so that it is one key; a line joined with " · " is
+  translated part by part.
+- Text a person or a model wrote is never translated: anything inside
+  `.prose`, `.whitespace-pre-wrap`, editors, `textarea`, `pre`, `code` or an
+  element marked `data-no-translate`. Mark a component that shows such text
+  in another way with `data-no-translate`.
+- A name a person gave something (a document in a table, a chat in the
+  sidebar) must stay as it was written, also inside a label. A pattern with
+  one word around its value ("Delete {1}", "Case {1}") is therefore applied
+  only when the value is the interface's own: a number, a date, a link, an
+  email address or another dictionary string. In an `aria-label` or a
+  `title` it is also applied when the page shows the value on its own near
+  the element, as a row shows the name its "Delete …" button acts on. A
+  `placeholder` is always translated. Give a line that names something more
+  than one word of its own ("Created by {1}", "Document: {1}") when it should
+  be translated wherever it appears.
+- Dates and numbers follow the interface language (`lib/i18n/localeDefaults.ts`):
+  format with `toLocaleDateString(undefined, …)` or
+  `new Intl.NumberFormat(undefined, …)` and name a locale only when the
+  format must not change with the language.
 
 On iPhone and iPad, text fields render at 16px or more whatever utility they
 carry: iOS zooms the page into a focused field with smaller text. The rule is

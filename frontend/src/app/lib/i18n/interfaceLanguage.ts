@@ -12,6 +12,7 @@ import {
     translatePage,
     type Dictionary,
 } from "./domTranslator";
+import { setDefaultLocale } from "./localeDefaults";
 
 export const INTERFACE_LANGUAGE_OPTIONS = [
     {
@@ -78,6 +79,9 @@ export async function applyInterfaceLanguage(
     stop?.();
     stop = null;
     document.documentElement.lang = language;
+    // Dates and numbers follow the language shown; English keeps the
+    // browser's own formats, as the interface is written.
+    setDefaultLocale(language === "en" ? null : language);
     if (language === "en") return;
     const dictionary = await DICTIONARIES[language]();
     if (mine !== request) return;
@@ -121,4 +125,5 @@ export function resetInterfaceLanguage(): void {
     request += 1;
     stop?.();
     stop = null;
+    setDefaultLocale(null);
 }

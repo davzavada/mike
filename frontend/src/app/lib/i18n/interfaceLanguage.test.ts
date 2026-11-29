@@ -49,6 +49,20 @@ describe("interface language", () => {
         expect(document.querySelector("h1")!.textContent).toBe("Mike");
     });
 
+    it("formats dates in the language shown, and in the browser's again in English", async () => {
+        const day = new Date(2026, 10, 28);
+        const long = { day: "numeric", month: "long", year: "numeric" } as const;
+        const browser = day.toLocaleDateString(undefined, long);
+
+        await applyInterfaceLanguage("cs");
+        expect(day.toLocaleDateString(undefined, long)).toBe(
+            "28. listopadu 2026",
+        );
+
+        await applyInterfaceLanguage("en");
+        expect(day.toLocaleDateString(undefined, long)).toBe(browser);
+    });
+
     it("does not apply a dictionary that arrives after switching back", async () => {
         const czech = applyInterfaceLanguage("cs");
         const english = applyInterfaceLanguage("en");
