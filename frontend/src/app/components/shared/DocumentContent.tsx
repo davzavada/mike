@@ -88,6 +88,8 @@ export interface DocumentContentProps {
     refetchKey?: number | string;
     cacheBytes?: boolean;
     onVersionChange?: (version: DocumentVersion) => void;
+    /** Whether the viewer may delete this document's versions (can_delete). */
+    canDeleteVersions?: boolean;
     onCloseGuardReady?: (guard: DocxCloseGuard | null) => void;
     onDownloadReady?: (download: (() => Promise<void>) | null) => void;
 }
@@ -110,6 +112,7 @@ export function DocumentContent({
     refetchKey,
     cacheBytes = true,
     onVersionChange,
+    canDeleteVersions = false,
 }: DocumentContentProps) {
     const [toolbarVisible, setToolbarVisible] = useState(!showToolbarToggle);
     const [saveState, setSaveState] = useState<DocxSaveState | null>(null);
@@ -232,6 +235,7 @@ export function DocumentContent({
                         isReloading={isReloading}
                         saveState={saveState}
                         onVersionChange={onVersionChange}
+                        canDeleteVersions={canDeleteVersions}
                         onDownload={() => localDownload.current?.()}
                         toolbarVisible={toolbarVisible}
                         onToggleToolbar={

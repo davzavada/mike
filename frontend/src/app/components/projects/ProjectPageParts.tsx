@@ -18,7 +18,7 @@ import { FileTypeIcon } from "@/app/components/shared/FileTypeIcon";
 import type { Project } from "@/app/components/shared/types";
 import type { DocumentVersion } from "@/app/lib/mikeApi";
 import { RowActions } from "@/app/components/shared/RowActions";
-import { ConfirmPopup } from "@/app/components/popups/ConfirmPopup";
+import { DeleteVersionConfirm } from "@/app/components/shared/DeleteVersionConfirm";
 import { HeaderActionsMenu } from "@/app/components/shared/HeaderActionsMenu";
 import { DocumentUploadMenu } from "@/app/components/shared/DocumentUploadMenu";
 import { tableTreeCellStyle } from "@/app/components/shared/TablePrimitive";
@@ -409,21 +409,11 @@ export function DocVersionHistory({
                     </div>
                 );
             })}
-            <ConfirmPopup
-                open={confirmDeleteVersion !== null}
-                title={
-                    confirmDeleteVersion?.version_number
-                        ? `Delete V${confirmDeleteVersion.version_number}?`
-                        : "Delete this version?"
-                }
-                message="The document keeps its other versions. A deleted version cannot be opened again."
-                confirmLabel={deletingVersion ? "Deleting..." : "Delete"}
-                confirmVariant="danger"
-                confirmDisabled={deletingVersion}
+            <DeleteVersionConfirm
+                version={confirmDeleteVersion}
+                busy={deletingVersion}
                 onConfirm={() => void deleteConfirmedVersion()}
-                onCancel={() => {
-                    if (!deletingVersion) setConfirmDeleteVersion(null);
-                }}
+                onCancel={() => setConfirmDeleteVersion(null)}
             />
         </>
     );

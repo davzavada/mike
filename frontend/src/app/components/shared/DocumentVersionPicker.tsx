@@ -17,7 +17,7 @@ import {
     DropdownTrigger,
     TextButtonUI,
 } from "@mike/ui";
-import { ConfirmPopup } from "@/app/components/popups/ConfirmPopup";
+import { DeleteVersionConfirm } from "./DeleteVersionConfirm";
 import { notifyError } from "@/app/lib/userFacingError";
 import { VersionChip } from "./VersionChip";
 
@@ -193,21 +193,11 @@ export function DocumentVersionPicker({
                     </>
                 )}
             </DropdownContent>
-            <ConfirmPopup
-                open={confirmDelete}
-                title={
-                    selectedVersion?.version_number
-                        ? `Delete V${selectedVersion.version_number}?`
-                        : "Delete this version?"
-                }
-                message="The document keeps its other versions. A deleted version cannot be opened again."
-                confirmLabel={deleting ? "Deleting..." : "Delete"}
-                confirmVariant="danger"
-                confirmDisabled={deleting}
+            <DeleteVersionConfirm
+                version={confirmDelete ? (selectedVersion ?? null) : null}
+                busy={deleting}
                 onConfirm={() => void deleteSelected()}
-                onCancel={() => {
-                    if (!deleting) setConfirmDelete(false);
-                }}
+                onCancel={() => setConfirmDelete(false)}
             />
         </Dropdown>
     );

@@ -171,6 +171,7 @@ export const ProjectDocumentPanels = memo(function ProjectDocumentPanels({
                             document={panelDocument}
                             mode={mode}
                             canEdit={canEdit && documentPermissions?.(tab.documentId).canEdit === true}
+                            canDeleteVersions={documentPermissions?.(tab.documentId).canDelete === true}
                             onVersionChange={
                                 onVersionChange
                                     ? (version) =>

@@ -31,6 +31,7 @@ export function DocumentTitleRow({
     onDownload,
     saveState,
     onVersionChange,
+    canDeleteVersions = false,
     toolbarVisible,
     onToggleToolbar,
 }: {
@@ -40,6 +41,8 @@ export function DocumentTitleRow({
     onDownload?: () => Promise<void> | undefined;
     saveState?: DocxSaveState | null;
     onVersionChange?: (version: DocumentVersion) => void;
+    /** Whether the viewer may delete this document's versions. */
+    canDeleteVersions?: boolean;
     toolbarVisible?: boolean;
     onToggleToolbar?: () => void;
 }) {
@@ -86,7 +89,7 @@ export function DocumentTitleRow({
                                 versionId={document.version_id}
                                 versionNumber={versionNumber}
                                 onSelect={onVersionChange}
-                                allowDelete
+                                allowDelete={canDeleteVersions}
                                 disabled={
                                     isReloading ||
                                     !!saveState?.dirty ||

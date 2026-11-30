@@ -422,6 +422,7 @@ export function AssistantSidePanel({
                             <DocumentContent
                                 showToolbarToggle
                                 canEdit={permissions(tab.document.document_id).canEdit}
+                                canDeleteVersions={permissions(tab.document.document_id).canDelete}
                                 onDownloadReady={(download) => viewers.registerDownload(tab.id, download)}
                                 onCloseGuardReady={(guard) => viewers.registerCloseGuard(tab.id, guard)}
                                 active={isActive}

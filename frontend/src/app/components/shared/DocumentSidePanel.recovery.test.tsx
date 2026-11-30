@@ -121,10 +121,36 @@ describe("DocumentSidePanel failures", () => {
         await user.click(
             screen.getByRole("button", { name: "Delete Version 2" }),
         );
+        // Nothing is deleted on the first click: the file would be gone for good.
+        expect(onDeleteVersion).not.toHaveBeenCalled();
+        const dialog = await screen.findByRole("dialog", { name: "Delete V2?" });
+        await user.click(within(dialog).getByRole("button", { name: "Delete" }));
 
         expect(await screen.findByRole("alert")).toHaveTextContent(
             "Couldn't delete this version",
         );
+        expect(onDeleteVersion).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps a version when its delete confirmation is cancelled", async () => {
+        const user = userEvent.setup();
+        const onDeleteVersion = vi.fn();
+        renderPanel({
+            versions: [
+                version(),
+                version({ id: "version-2", version_number: 2 }),
+            ],
+            onDeleteVersion,
+        });
+
+        await user.click(
+            screen.getByRole("button", { name: "Delete Version 2" }),
+        );
+        const dialog = await screen.findByRole("dialog", { name: "Delete V2?" });
+        await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+        expect(onDeleteVersion).not.toHaveBeenCalled();
+        expect(screen.queryByRole("dialog", { name: "Delete V2?" })).toBeNull();
     });
 
     it("explains a refused rename without leaking the raw failure", async () => {

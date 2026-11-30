@@ -15,6 +15,7 @@ import {
     Upload,
 } from "lucide-react";
 import { ConfirmPopup } from "@/app/components/popups/ConfirmPopup";
+import { DeleteVersionConfirm } from "./DeleteVersionConfirm";
 import { FileTypeIcon } from "@/app/components/shared/FileTypeIcon";
 import { DocumentPaneTitle } from "@/app/components/shared/DocumentPaneTitle";
 import { PdfView } from "@/app/components/shared/views/PdfView";
@@ -127,6 +128,8 @@ export function DocumentSidePanel({
     const [replacingVersionId, setReplacingVersionId] = useState<string | null>(
         null,
     );
+    const [confirmDeleteVersion, setConfirmDeleteVersion] =
+        useState<DocumentVersion | null>(null);
     const [deletingDocument, setDeletingDocument] = useState(false);
     const [confirmDeleteDocumentOpen, setConfirmDeleteDocumentOpen] =
         useState(false);
@@ -221,7 +224,11 @@ export function DocumentSidePanel({
                 return;
             }
 
-            if (replaceConfirmOpen || confirmDeleteDocumentOpen) {
+            if (
+                replaceConfirmOpen ||
+                confirmDeleteDocumentOpen ||
+                confirmDeleteVersion
+            ) {
                 return;
             }
 
@@ -236,6 +243,7 @@ export function DocumentSidePanel({
             );
     }, [
         confirmDeleteDocumentOpen,
+        confirmDeleteVersion,
         doc,
         mounted,
         onClose,
@@ -363,15 +371,22 @@ export function DocumentSidePanel({
         }
     }
 
-    async function handleDeleteVersion(versionIdToDelete: string) {
+    /** A version's file is gone for good once deleted, so ask first. */
+    function requestDeleteVersion(version: DocumentVersion) {
         if (!canDelete) {
             onOwnerOnlyAction?.("delete this document version");
             return;
         }
+        setConfirmDeleteVersion(version);
+    }
+
+    async function handleDeleteVersion(versionIdToDelete: string) {
         setDeletingVersionId(versionIdToDelete);
         try {
             await onDeleteVersion(documentId, versionIdToDelete);
+            setConfirmDeleteVersion(null);
         } catch (err) {
+            setConfirmDeleteVersion(null);
             notifyError(err, {
                 action: "delete this version",
                 operation: "documents.edit",
@@ -942,8 +957,8 @@ export function DocumentSidePanel({
                                                                         event,
                                                                     ) => {
                                                                         event.stopPropagation();
-                                                                        void handleDeleteVersion(
-                                                                            version.id,
+                                                                        requestDeleteVersion(
+                                                                            version,
                                                                         );
                                                                     }}
                                                                     disabled={
@@ -1090,6 +1105,15 @@ export function DocumentSidePanel({
                     setReplaceFile(null);
                 }}
                 onConfirm={() => void handleConfirmReplaceVersion()}
+            />
+            <DeleteVersionConfirm
+                version={confirmDeleteVersion}
+                busy={deletingVersionId != null}
+                onConfirm={() => {
+                    if (confirmDeleteVersion)
+                        void handleDeleteVersion(confirmDeleteVersion.id);
+                }}
+                onCancel={() => setConfirmDeleteVersion(null)}
             />
             <ConfirmPopup
                 open={confirmDeleteDocumentOpen}
