@@ -223,7 +223,11 @@ export function DocVersionHistory({
         );
     }
 
-    const olderVersions = versions.filter((v) => v.id !== currentVersionId);
+    // A deleted version is not listed: the server keeps its row for the
+    // audit trail, but there is nothing left to open, rename or download.
+    const olderVersions = versions.filter(
+        (v) => v.id !== currentVersionId && v.deleted_at == null,
+    );
     if (olderVersions.length === 0) return null;
 
     const ordered = [...olderVersions].reverse();

@@ -132,6 +132,23 @@ describe("DocumentSidePanel failures", () => {
         expect(onDeleteVersion).toHaveBeenCalledTimes(1);
     });
 
+    it("does not list a deleted version", () => {
+        renderPanel({
+            versions: [
+                version(),
+                version({
+                    id: "version-2",
+                    version_number: 2,
+                    deleted_at: "2026-11-30T10:00:00.000Z",
+                }),
+            ],
+        });
+
+        expect(screen.getByRole("button", { name: "Delete Version 1" })).toBeTruthy();
+        expect(screen.queryByText("Version 2")).toBeNull();
+        expect(screen.queryByText("Deleted")).toBeNull();
+    });
+
     it("keeps a version when its delete confirmation is cancelled", async () => {
         const user = userEvent.setup();
         const onDeleteVersion = vi.fn();

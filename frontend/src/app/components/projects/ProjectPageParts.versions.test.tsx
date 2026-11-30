@@ -70,3 +70,26 @@ it("offers no delete when the table cannot delete versions", async () => {
     expect(screen.getByRole("menuitem", { name: "Download" })).toBeTruthy();
     expect(screen.queryByRole("menuitem", { name: "Delete version" })).toBeNull();
 });
+
+it("does not list a deleted version", async () => {
+    render(
+        <DocVersionHistory
+            docId="doc"
+            filename="Agreement.docx"
+            activeVersionNumber={3}
+            currentVersionId="v3"
+            loading={false}
+            versions={versions.map((version) =>
+                version.id === "v2"
+                    ? { ...version, deleted_at: "2026-11-30T10:00:00Z" }
+                    : version,
+            )}
+            onDownloadVersion={vi.fn()}
+            onDeleteVersion={vi.fn()}
+        />,
+    );
+
+    // V3 is the document's own row; of the older two only V1 is left.
+    expect(screen.getAllByRole("button", { name: "Open row actions" })).toHaveLength(1);
+    expect(screen.queryByText("[Deleted]")).toBeNull();
+});

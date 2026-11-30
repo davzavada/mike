@@ -94,7 +94,7 @@ export function DocumentSidePanel({
     readOnly = false,
     versionId,
     currentVersionId,
-    versions,
+    versions: allVersions,
     versionsLoading,
     onClose,
     onLoadVersions,
@@ -255,6 +255,11 @@ export function DocumentSidePanel({
     const activeDoc = doc;
     const documentId = activeDoc.id;
     const newVersionAccept = ".pdf,.docx,.doc,.xlsx,.xlsm,.xls,.pptx,.ppt";
+    // A deleted version is gone for the person looking: it is not listed,
+    // counted or selectable. The server keeps its row for the audit trail.
+    const versions = allVersions.filter(
+        (version) => version.deleted_at == null,
+    );
     // Latest first: by version number, then by upload time.
     const orderedVersions = [...versions].sort(
         (a, b) =>
@@ -262,9 +267,7 @@ export function DocumentSidePanel({
                 (a.version_number ?? -Infinity) ||
             b.created_at.localeCompare(a.created_at),
     );
-    const activeVersionCount = versions.filter(
-        (version) => version.deleted_at == null,
-    ).length;
+    const activeVersionCount = versions.length;
     const selectedVersion =
         versions.find((version) => version.id === versionId) ??
         versions.find((version) => version.id === currentVersionId) ??
