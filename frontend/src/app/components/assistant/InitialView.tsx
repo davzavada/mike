@@ -50,10 +50,20 @@ export function InitialView({
     const visibleQuickActions = quickActions.filter((action) => action.enabled);
 
     useLayoutEffect(() => {
-        if (!profile || !textRef.current) return;
-        const h1Width = textRef.current.offsetWidth;
-        setIconOffset((h1Width + GAP) / 2);
-        setTextOffset((ICON_SIZE + GAP) / 2);
+        const heading = textRef.current;
+        if (!profile || !heading) return;
+        const measure = () => {
+            setIconOffset((heading.offsetWidth + GAP) / 2);
+            setTextOffset((ICON_SIZE + GAP) / 2);
+        };
+        measure();
+        // The greeting can change width after this first measure: the
+        // interface translator swaps "Hi," for a longer greeting, and the
+        // serif font may load late. Re-measure so the icon never overlaps it.
+        if (typeof ResizeObserver === "undefined") return;
+        const observer = new ResizeObserver(measure);
+        observer.observe(heading);
+        return () => observer.disconnect();
     }, [profile]);
 
     useEffect(() => {
