@@ -25,6 +25,14 @@ import {
 import type { GoogleWorkspaceStatus } from "@mike/contracts";
 import { needsMfaVerification } from "@/app/components/popups/MfaVerificationPopup";
 
+// Upstream offers every built-in connector; the deploy branch turns some off.
+// Tests start from upstream's catalog and switch it per test.
+const connectorOffer = vi.hoisted(() => ({
+    OFFER_PRESET_CONNECTORS: true,
+    OFFER_COURTLISTENER: true,
+}));
+vi.mock("@/app/components/settings/connectorOffer", () => connectorOffer);
+
 // Replace only the network functions the OAuth popup flow drives; keep the real
 // MikeApiError / isMfaRequiredError so `instanceof` checks in the page behave.
 vi.mock("@/app/lib/mikeApi", async (importOriginal) => {
@@ -1631,6 +1639,27 @@ describe("Google services the operator switched off", () => {
         await act(flushMicrotasks);
         expect(installed().getByRole("button", { name: "Manage Gmail" })).toBeTruthy();
         expect(discover().queryByRole("button", { name: "Add Gmail connector" })).toBeNull();
+    });
+
+    it("offers only Google in Discover when presets and CourtListener are off", async () => {
+        connectorOffer.OFFER_PRESET_CONNECTORS = false;
+        connectorOffer.OFFER_COURTLISTENER = false;
+        try {
+            vi.mocked(getGoogleWorkspaceStatus).mockResolvedValue({
+                ...status,
+                available: false,
+            });
+            render(<ConnectorsPage />);
+            await act(flushMicrotasks);
+            expect(discover().getByRole("button", { name: "Add Google Drive connector" })).toBeTruthy();
+            for (const name of ["Gmail", "Google Calendar", "CourtListener", "Slack", "Notion", "Airtable", "Linear", "Lawve", "Legal Data Hunter"]) {
+                expect(discover().queryByRole("button", { name: `Add ${name} connector` })).toBeNull();
+            }
+            expect(screen.getByRole("button", { name: "Add custom connector" })).toBeTruthy();
+        } finally {
+            connectorOffer.OFFER_PRESET_CONNECTORS = true;
+            connectorOffer.OFFER_COURTLISTENER = true;
+        }
     });
 });
 

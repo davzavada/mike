@@ -31,6 +31,10 @@ import {
   normalizedServerUrl,
 } from "@/app/components/settings/connectorPresets";
 import {
+  OFFER_COURTLISTENER,
+  OFFER_PRESET_CONNECTORS,
+} from "@/app/components/settings/connectorOffer";
+import {
   ConnectorDetailsModal,
   type ConnectorDetailsView,
 } from "@/app/components/settings/ConnectorDetailsModal";
@@ -1344,6 +1348,7 @@ function WorkspaceConnectors({
   );
   const discoverPresets = CONNECTOR_PRESETS.filter(
     (preset) =>
+      OFFER_PRESET_CONNECTORS &&
       !connectors.some(
         (connector) =>
           normalizedServerUrl(connector.serverUrl) ===
@@ -1357,7 +1362,7 @@ function WorkspaceConnectors({
   // switched off) a moment later.
   const initialLoading =
     !connectorsLoaded || googleLoading || courtListener.loading;
-  const discoverCourtListener = !courtListener.installed;
+  const discoverCourtListener = OFFER_COURTLISTENER && !courtListener.installed;
   const googleAdding = googleConnectors.some(
     (connector) => connector.phase !== "idle",
   );

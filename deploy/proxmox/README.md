@@ -63,30 +63,40 @@ a založit ho znovu, nebo nastavit SMTP.
 Každý uživatel si v Nastavení → API Keys připojí vlastní Claude předplatné,
 nebo uloží vlastní API klíč (`docs/claude-subscription.md`).
 
-## Google konektory (Drive, Gmail, Kalendář)
+## Konektory
+
+V Nastavení → Konektory nabízí server jen **Google Drive** a vlastní
+konektory přes **+ Custom** (Dawmain). Přednastavené konektory (Slack, Notion
+apod.) a CourtListener vypíná `frontend/src/app/components/settings/connectorOffer.ts`,
+Gmail a Kalendář proměnná `GOOGLE_WORKSPACE_DISABLED_PROVIDERS=gmail,google-calendar`
+v `.env`.
+
+### Google Drive
 
 Mike nemá vlastního Google klienta; každá instalace si ho zakládá sama
 v Google Cloud Console (`docs/google-workspace.md`). Jednorázově:
 
-1. V projektu zapnout **Google Drive API**, **Gmail API** a **Google
-   Calendar API**.
-2. Vytvořit OAuth klienta typu *Web application* s adresami pro přesměrování:
-
-   ```text
-   https://mike.davidzavada.cz/api/user/integrations/google-drive/oauth/callback
-   https://mike.davidzavada.cz/api/user/integrations/gmail/oauth/callback
-   https://mike.davidzavada.cz/api/user/integrations/google-calendar/oauth/callback
-   ```
-3. Na souhlasové obrazovce povolit scopes `openid`, `userinfo.email`,
-   `drive.file`, `gmail.readonly`, `gmail.compose`,
-   `calendar.calendarlist.readonly`, `calendar.events.readonly`,
-   `calendar.events`. V režimu Testing přidat každý Google účet mezi
-   testovací uživatele; přihlášení pak platí sedm dní.
-4. Uložit klienta na server (tajemství se při psaní nezobrazuje):
+1. V projektu zapnout **Google Drive API** a **Google Picker API**.
+2. Na souhlasové obrazovce (Google Auth Platform) zvolit typ *External*,
+   povolit scopes `openid`, `userinfo.email` a `drive.file` a v režimu
+   Testing přidat každý Google účet mezi testovací uživatele. Přihlášení
+   v režimu Testing platí sedm dní, pak je potřeba Drive připojit znovu.
+3. Vytvořit OAuth klienta typu *Web application*:
+   - Authorized JavaScript origins: `https://mike.davidzavada.cz`
+   - Authorized redirect URIs:
+     `https://mike.davidzavada.cz/api/user/integrations/google-drive/oauth/callback`
+4. Vytvořit API klíč pro Picker: omezit ho na weby
+   `https://mike.davidzavada.cz/*` a na Google Picker API.
+5. Opsat číslo projektu (Project number) z nastavení projektu.
+6. Uložit vše na server (tajné hodnoty se při psaní nezobrazují):
 
    ```bash
    ssh -t pve "pct exec 105 -- /opt/mike/deploy/proxmox/set-google-oauth.sh"
    ```
+
+Pak v Nastavení → Konektory → Google Drive → **Add**, a v jeho **Manage**
+**Add files from Google Drive**: Mike vidí jen soubory, které vybereš nebo
+sám vytvoří (scope `drive.file`).
 
 ## Tunel
 

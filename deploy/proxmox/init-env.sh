@@ -51,6 +51,9 @@ GOTRUE_DISABLE_SIGNUP=true
 GOTRUE_MAILER_AUTOCONFIRM=false
 GOTRUE_EXTERNAL_GOOGLE_ENABLED=false
 
+# Of the Google connectors only Drive is offered (deploy/proxmox/README.md).
+GOOGLE_WORKSPACE_DISABLED_PROVIDERS=gmail,google-calendar
+
 # No error reports leave this host.
 SENTRY_DISABLED=true
 
