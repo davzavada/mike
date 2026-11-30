@@ -86,6 +86,7 @@ export function DocumentTitleRow({
                                 versionId={document.version_id}
                                 versionNumber={versionNumber}
                                 onSelect={onVersionChange}
+                                allowDelete
                                 disabled={
                                     isReloading ||
                                     !!saveState?.dirty ||

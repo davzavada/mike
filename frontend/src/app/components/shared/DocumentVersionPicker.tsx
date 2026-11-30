@@ -1,16 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown } from "lucide-react";
-import { listDocumentVersions, type DocumentVersion } from "@/app/lib/mikeApi";
+import { ChevronDown, Trash2 } from "lucide-react";
+import {
+    deleteDocumentVersion,
+    listDocumentVersions,
+    type DocumentVersion,
+} from "@/app/lib/mikeApi";
 import {
     Dropdown,
     DropdownContent,
+    DropdownItem,
     DropdownRadioGroup,
     DropdownRadioItem,
+    DropdownSeparator,
     DropdownTrigger,
     TextButtonUI,
 } from "@mike/ui";
+import { ConfirmPopup } from "@/app/components/popups/ConfirmPopup";
+import { notifyError } from "@/app/lib/userFacingError";
 import { VersionChip } from "./VersionChip";
 
 export function DocumentVersionPicker({
@@ -18,15 +26,20 @@ export function DocumentVersionPicker({
     versionId,
     versionNumber,
     disabled,
+    allowDelete = false,
     onSelect,
 }: {
     documentId: string;
     versionId?: string | null;
     versionNumber?: number | null;
     disabled?: boolean;
+    /** Offers deleting the displayed version. The server decides who may. */
+    allowDelete?: boolean;
     onSelect: (version: DocumentVersion) => void;
 }) {
     const [open, setOpen] = useState(false);
+    const [confirmDelete, setConfirmDelete] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const [result, setResult] = useState<Awaited<
         ReturnType<typeof listDocumentVersions>
     > | null>(null);
@@ -55,6 +68,37 @@ export function DocumentVersionPicker({
     const displayedNumber =
         versionNumber ??
         versions?.find((version) => version.id === selectedId)?.version_number;
+    const selectedVersion = versions?.find((version) => version.id === selectedId);
+
+    async function deleteSelected() {
+        if (!selectedVersion || !versions) return;
+        setDeleting(true);
+        // No `finally`: the React Compiler skips a component that has one.
+        try {
+            const outcome = await deleteDocumentVersion(
+                documentId,
+                selectedVersion.id,
+            );
+            setDeleting(false);
+            setConfirmDelete(false);
+            // The panel showed the deleted version: move it to the version
+            // the server made current, so it never shows a deleted file.
+            const next = versions.find(
+                (version) => version.id === outcome.current_version_id,
+            );
+            if (next) onSelect(next);
+            setRetry((value) => value + 1);
+        } catch (error) {
+            setDeleting(false);
+            setConfirmDelete(false);
+            notifyError(error, {
+                action: "delete this version",
+                operation: "documents.edit",
+                onRetry: () => void deleteSelected(),
+            });
+        }
+    }
+
     const label = displayedNumber ? (
         <VersionChip n={displayedNumber} />
     ) : (
@@ -133,7 +177,38 @@ export function DocumentVersionPicker({
                         </DropdownRadioItem>
                     ))}
                 </DropdownRadioGroup>
+                {allowDelete && selectedVersion && (
+                    <>
+                        <DropdownSeparator />
+                        <DropdownItem
+                            variant="destructive"
+                            disabled={disabled || deleting}
+                            onSelect={() => setConfirmDelete(true)}
+                        >
+                            <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                            {selectedVersion.version_number
+                                ? `Delete V${selectedVersion.version_number}`
+                                : "Delete version"}
+                        </DropdownItem>
+                    </>
+                )}
             </DropdownContent>
+            <ConfirmPopup
+                open={confirmDelete}
+                title={
+                    selectedVersion?.version_number
+                        ? `Delete V${selectedVersion.version_number}?`
+                        : "Delete this version?"
+                }
+                message="The document keeps its other versions. A deleted version cannot be opened again."
+                confirmLabel={deleting ? "Deleting..." : "Delete"}
+                confirmVariant="danger"
+                confirmDisabled={deleting}
+                onConfirm={() => void deleteSelected()}
+                onCancel={() => {
+                    if (!deleting) setConfirmDelete(false);
+                }}
+            />
         </Dropdown>
     );
 }
