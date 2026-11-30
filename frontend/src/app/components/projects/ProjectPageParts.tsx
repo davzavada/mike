@@ -18,6 +18,7 @@ import { FileTypeIcon } from "@/app/components/shared/FileTypeIcon";
 import type { Project } from "@/app/components/shared/types";
 import type { DocumentVersion } from "@/app/lib/mikeApi";
 import { RowActions } from "@/app/components/shared/RowActions";
+import { ConfirmPopup } from "@/app/components/popups/ConfirmPopup";
 import { HeaderActionsMenu } from "@/app/components/shared/HeaderActionsMenu";
 import { DocumentUploadMenu } from "@/app/components/shared/DocumentUploadMenu";
 import { tableTreeCellStyle } from "@/app/components/shared/TablePrimitive";
@@ -97,6 +98,7 @@ export function DocVersionHistory({
     onDownloadVersion,
     onOpenVersion,
     onRenameVersion,
+    onDeleteVersion,
     onExtensionChangeBlocked,
     showCreator = false,
 }: {
@@ -117,6 +119,8 @@ export function DocVersionHistory({
         versionId: string,
         filename: string | null,
     ) => Promise<void> | void;
+    /** Deletes an older version; asked for confirmation first. Reports its own failures. */
+    onDeleteVersion?: (versionId: string) => Promise<void> | void;
     onExtensionChangeBlocked?: (filename: string) => void;
     /** Keeps the rows aligned with a table that shows a Creator column. */
     showCreator?: boolean;
@@ -125,6 +129,17 @@ export function DocVersionHistory({
         null,
     );
     const [editingValue, setEditingValue] = useState("");
+    const [confirmDeleteVersion, setConfirmDeleteVersion] =
+        useState<DocumentVersion | null>(null);
+    const [deletingVersion, setDeletingVersion] = useState(false);
+
+    async function deleteConfirmedVersion() {
+        if (!confirmDeleteVersion || !onDeleteVersion) return;
+        setDeletingVersion(true);
+        await onDeleteVersion(confirmDeleteVersion.id);
+        setDeletingVersion(false);
+        setConfirmDeleteVersion(null);
+    }
     const committingVersionId = useRef<string | null>(null);
 
     const commit = async (versionId: string) => {
@@ -382,12 +397,34 @@ export function DocVersionHistory({
                                             downloadFilename,
                                         )
                                     }
+                                    onDelete={
+                                        onDeleteVersion
+                                            ? () => setConfirmDeleteVersion(v)
+                                            : undefined
+                                    }
+                                    deleteLabel="Delete version"
                                 />
                             )}
                         </div>
                     </div>
                 );
             })}
+            <ConfirmPopup
+                open={confirmDeleteVersion !== null}
+                title={
+                    confirmDeleteVersion?.version_number
+                        ? `Delete V${confirmDeleteVersion.version_number}?`
+                        : "Delete this version?"
+                }
+                message="The document keeps its other versions. A deleted version cannot be opened again."
+                confirmLabel={deletingVersion ? "Deleting..." : "Delete"}
+                confirmVariant="danger"
+                confirmDisabled={deletingVersion}
+                onConfirm={() => void deleteConfirmedVersion()}
+                onCancel={() => {
+                    if (!deletingVersion) setConfirmDeleteVersion(null);
+                }}
+            />
         </>
     );
 }

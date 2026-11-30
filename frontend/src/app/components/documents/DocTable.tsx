@@ -826,6 +826,9 @@ export function DocTable({
         try {
             await deleteDocumentVersion(docId, versionId);
             const res = await refreshDocumentVersionState(docId);
+            // A version row's menu can delete while no document, or another
+            // one, is open: only an open viewer of this document moves.
+            if (viewingDoc?.id !== docId) return;
             const activeVersions = res.versions.filter((version) => version.deleted_at == null);
             const nextVersion =
                 activeVersions.find((version) => version.id === res.current_version_id) ??
@@ -2992,6 +2995,9 @@ export function DocTable({
                                     onRenameVersion={(versionId, filename) =>
                                         handleRenameVersion(doc.id, versionId, filename)
                                     }
+                                    onDeleteVersion={(versionId) =>
+                                        handleDeleteVersion(doc.id, versionId)
+                                    }
                                     onExtensionChangeBlocked={(filename) =>
                                         setDocumentRenameWarning(extensionChangeWarning(filename))
                                     }
@@ -4936,6 +4942,9 @@ export function DocTable({
                                                                 }}
                                                                 onRenameVersion={(versionId, filename) =>
                                                                     handleRenameVersion(doc.id, versionId, filename)
+                                                                }
+                                                                onDeleteVersion={(versionId) =>
+                                                                    handleDeleteVersion(doc.id, versionId)
                                                                 }
                                                                 onExtensionChangeBlocked={(filename) =>
                                                                     setDocumentRenameWarning(
