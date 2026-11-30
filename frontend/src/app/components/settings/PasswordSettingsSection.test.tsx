@@ -19,7 +19,6 @@ const state = vi.hoisted(() => ({
     passwordSet: false,
     setPassword: vi.fn(),
     syncPasswordSet: vi.fn(),
-    requestPasswordReset: vi.fn(),
 }));
 
 vi.mock("@/app/contexts/AuthContext", () => ({
@@ -31,10 +30,6 @@ vi.mock("@/app/contexts/UserProfileContext", () => ({
         profile: { passwordSet: state.passwordSet },
         syncPasswordSet: state.syncPasswordSet,
     }),
-}));
-
-vi.mock("@/app/lib/authApi", () => ({
-    requestPasswordReset: state.requestPasswordReset,
 }));
 
 // The real popup lists factors and verifies a code against the auth API;
@@ -65,8 +60,6 @@ describe("PasswordSettingsSection", () => {
             state.passwordSet = true;
             return true;
         });
-        state.requestPasswordReset.mockReset();
-        state.requestPasswordReset.mockResolvedValue(undefined);
     });
 
     it("lets a Google-created account add its first password", async () => {
@@ -100,20 +93,57 @@ describe("PasswordSettingsSection", () => {
         expect(screen.getByText("Password added to your account.")).toBeVisible();
     });
 
-    it("keeps the reset-email flow for accounts that already have a password", async () => {
+    it("changes the password of an account that has one, without email", async () => {
+        state.user.createdWithGoogle = false;
         state.passwordSet = true;
         const user = userEvent.setup();
         render(<PasswordSettingsSection />);
 
-        expect(screen.getByText("Reset password")).toBeVisible();
+        expect(screen.getByText("Change password", { selector: "p" })).toBeVisible();
         await user.click(
-            screen.getByRole("button", { name: "Send reset email" }),
+            screen.getByRole("button", { name: "Change password" }),
+        );
+
+        const dialog = screen.getByRole("dialog", { name: "Change password" });
+        fireEvent.change(within(dialog).getByLabelText("New password"), {
+            target: { value: "new-securepass1" },
+        });
+        fireEvent.change(within(dialog).getByLabelText("Confirm new password"), {
+            target: { value: "new-securepass1" },
+        });
+        await user.click(
+            within(dialog).getByRole("button", { name: "Change password" }),
         );
 
         await waitFor(() =>
-            expect(state.requestPasswordReset).toHaveBeenCalledWith(
-                "alex@example.com",
-            ),
+            expect(state.setPassword).toHaveBeenCalledWith("new-securepass1"),
+        );
+        expect(await screen.findByText("Password changed.")).toBeVisible();
+        expect(state.syncPasswordSet).not.toHaveBeenCalled();
+    });
+
+    it("refuses mismatched new passwords before calling the API", async () => {
+        state.user.createdWithGoogle = false;
+        state.passwordSet = true;
+        const user = userEvent.setup();
+        render(<PasswordSettingsSection />);
+        await user.click(
+            screen.getByRole("button", { name: "Change password" }),
+        );
+        const dialog = screen.getByRole("dialog", { name: "Change password" });
+        fireEvent.change(within(dialog).getByLabelText("New password"), {
+            target: { value: "new-securepass1" },
+        });
+        fireEvent.change(within(dialog).getByLabelText("Confirm new password"), {
+            target: { value: "new-securepass2" },
+        });
+        await user.click(
+            within(dialog).getByRole("button", { name: "Change password" }),
+        );
+
+        expect(state.setPassword).not.toHaveBeenCalled();
+        expect(within(dialog).getByRole("alert")).toHaveTextContent(
+            "The two passwords don't match.",
         );
     });
 
@@ -190,24 +220,30 @@ describe("PasswordSettingsSection", () => {
         );
     });
 
-    it("says the reset email did not go out when the connection drops", async () => {
+    it("says the change did not go through when the connection drops", async () => {
+        state.user.createdWithGoogle = false;
         state.passwordSet = true;
-        state.requestPasswordReset.mockRejectedValue(
-            new TypeError("Failed to fetch"),
-        );
+        state.setPassword.mockRejectedValue(new TypeError("Failed to fetch"));
         const user = userEvent.setup();
         render(<PasswordSettingsSection />);
-
         await user.click(
-            screen.getByRole("button", { name: "Send reset email" }),
+            screen.getByRole("button", { name: "Change password" }),
+        );
+        const dialog = screen.getByRole("dialog", { name: "Change password" });
+        fireEvent.change(within(dialog).getByLabelText("New password"), {
+            target: { value: "new-securepass1" },
+        });
+        fireEvent.change(within(dialog).getByLabelText("Confirm new password"), {
+            target: { value: "new-securepass1" },
+        });
+        await user.click(
+            within(dialog).getByRole("button", { name: "Change password" }),
         );
 
         await waitFor(() =>
-            expect(
-                screen.getByText(
-                    "Mike couldn't reach the server. Check your connection and try again.",
-                ),
-            ).toBeVisible(),
+            expect(within(dialog).getByRole("alert")).toHaveTextContent(
+                "Mike couldn't reach the server. Check your connection and try again.",
+            ),
         );
     });
 });

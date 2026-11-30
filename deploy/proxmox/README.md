@@ -55,9 +55,10 @@ Registrace je vypnutá (`GOTRUE_DISABLE_SIGNUP=true`). Účet zakládá správce
 ssh -t pve "pct exec 105 -- /opt/mike/deploy/proxmox/add-user.sh nekdo@example.com"
 ```
 
-Skript vypíše jednorázové heslo; uživatel si ho po přihlášení změní.
-E-maily se neposílají, takže obnova hesla e-mailem nefunguje. Zapomenuté
-heslo: smazat účet v `auth.users` a založit ho znovu, nebo nastavit SMTP.
+Skript vypíše jednorázové heslo; uživatel si ho po přihlášení změní
+v Nastavení → Zabezpečení → Heslo (bez e-mailu). E-maily se neposílají, takže
+obnova zapomenutého hesla e-mailem nefunguje: smazat účet v `auth.users`
+a založit ho znovu, nebo nastavit SMTP.
 
 Každý uživatel si v Nastavení → API Keys připojí vlastní Claude předplatné,
 nebo uloží vlastní API klíč (`docs/claude-subscription.md`).

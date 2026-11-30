@@ -215,7 +215,7 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         tabId: "security",
         tab: "Security",
         title: "Password",
-        description: "Set a password or send yourself a password-reset link.",
+        description: "Set or change the password you sign in with.",
         keywords: ["change password", "reset password", "forgot password", "new password", "passcode", "credentials", "login", "sign in"],
         href: "/settings/security#password",
     },

@@ -15,7 +15,6 @@ import {
 import { Modal } from "@/app/components/modals/Modal";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { useUserProfile } from "@/app/contexts/UserProfileContext";
-import { requestPasswordReset } from "@/app/lib/authApi";
 import {
   UserVisibleError,
   describeError,
@@ -30,11 +29,23 @@ import { MfaVerificationPopup } from "@/app/components/popups/MfaVerificationPop
 
 /** The shared auth table with this section's deltas, keyed by the `code`
  *  GoTrue returns from `PATCH /api/auth/password`. */
-const PASSWORD_ERROR_MESSAGES = authMessages({
+const SET_PASSWORD_ERROR_MESSAGES = authMessages({
   validation_failed: PASSWORD_LENGTH_MESSAGE,
   invalid_request: PASSWORD_LENGTH_MESSAGE,
   reauthentication_needed: "Log in again before setting a password.",
 });
+const CHANGE_PASSWORD_ERROR_MESSAGES = authMessages({
+  validation_failed: PASSWORD_LENGTH_MESSAGE,
+  invalid_request: PASSWORD_LENGTH_MESSAGE,
+  reauthentication_needed: "Log in again before changing your password.",
+});
+
+/**
+ * Sets the first password of an account created with Google, or changes the
+ * password of a signed-in account in place. The change needs no email: this
+ * deployment sends none, so a reset link would never arrive. A forgotten
+ * password still goes through the sign-in page's reset flow.
+ */
 
 export function PasswordSettingsSection() {
   const { user, setPassword } = useAuth();
@@ -46,13 +57,16 @@ export function PasswordSettingsSection() {
   const [passwordSetError, setPasswordSetError] =
     useState<UserFacingError | null>(null);
   const [passwordStatus, setPasswordStatus] = useState<string | null>(null);
-  const [passwordResetSending, setPasswordResetSending] = useState(false);
   const [mfaRequired, setMfaRequired] = useState(false);
 
   const needsInitialPassword =
     user?.createdWithGoogle === true && profile?.passwordSet !== true;
+  const actionLabel = needsInitialPassword ? "Set password" : "Change password";
+  const failureAction = needsInitialPassword
+    ? "set your password"
+    : "change your password";
 
-  async function addPassword() {
+  async function savePassword() {
     setPasswordSetError(null);
     if (password.length < MIN_PASSWORD_LENGTH) {
       setPasswordSetError(localPasswordError(`${minimumPasswordMessage}.`));
@@ -68,18 +82,25 @@ export function PasswordSettingsSection() {
     }
 
     setPasswordSaving(true);
+    setPasswordStatus(null);
     try {
       await setPassword(password);
-      const synced = await syncPasswordSet();
-      if (!synced) {
-        throw new UserVisibleError(
-          "Your password was set, but its account status could not be refreshed. Reload the page and try again.",
-        );
+      if (needsInitialPassword) {
+        const synced = await syncPasswordSet();
+        if (!synced) {
+          throw new UserVisibleError(
+            "Your password was set, but its account status could not be refreshed. Reload the page and try again.",
+          );
+        }
       }
       setPasswordValue("");
       setConfirmPassword("");
       setSetPasswordOpen(false);
-      setPasswordStatus("Password added to your account.");
+      setPasswordStatus(
+        needsInitialPassword
+          ? "Password added to your account."
+          : "Password changed.",
+      );
     } catch (error) {
       // An account with an authenticator proves it before a password is
       // added. As elsewhere in Settings, the form gives way to the existing
@@ -94,9 +115,13 @@ export function PasswordSettingsSection() {
       // contradicts Mike's policy, so the code decides the text instead.
       setPasswordSetError(
         describeError(error, {
-          action: "set your password",
-          codeMessages: PASSWORD_ERROR_MESSAGES,
-          fallback: "Unable to set your password. Try again.",
+          action: failureAction,
+          codeMessages: needsInitialPassword
+            ? SET_PASSWORD_ERROR_MESSAGES
+            : CHANGE_PASSWORD_ERROR_MESSAGES,
+          fallback: needsInitialPassword
+            ? "Unable to set your password. Try again."
+            : "Unable to change your password. Try again.",
         }),
       );
     } finally {
@@ -104,31 +129,10 @@ export function PasswordSettingsSection() {
     }
   }
 
-  async function sendPasswordReset() {
-    if (!user?.email || passwordResetSending) return;
-    setPasswordResetSending(true);
-    setPasswordStatus(null);
-    try {
-      await requestPasswordReset(user.email);
-      setPasswordStatus(`Password-reset instructions sent to ${user.email}.`);
-    } catch (error) {
-      setPasswordStatus(
-        describeError(error, {
-          action: "send the reset email",
-          codeMessages: PASSWORD_ERROR_MESSAGES,
-          fallback:
-            "Unable to send a password-reset email right now. Try again.",
-        }).message,
-      );
-    } finally {
-      setPasswordResetSending(false);
-    }
-  }
-
   /** A failure the form found itself; the text is already user-facing. */
   function localPasswordError(message: string): UserFacingError {
     return describeError(new UserVisibleError(message, { kind: "validation" }), {
-      action: "set your password",
+      action: failureAction,
     });
   }
 
@@ -146,13 +150,11 @@ export function PasswordSettingsSection() {
       <GlassCardUI>
         <SettingsRow>
           <div className="min-w-0 space-y-1">
-            <SettingsLabel>
-              {needsInitialPassword ? "Set password" : "Reset password"}
-            </SettingsLabel>
+            <SettingsLabel>{actionLabel}</SettingsLabel>
             <SettingsDescription>
               {needsInitialPassword
                 ? "Add a password to sign in with your email and change your account email."
-                : `Send a secure password-reset link to ${user?.email}.`}
+                : "Choose a new password to sign in with."}
             </SettingsDescription>
             {passwordStatus && (
               <p className="text-xs text-gray-500">{passwordStatus}</p>
@@ -161,19 +163,11 @@ export function PasswordSettingsSection() {
           <PillButtonUI
             tone="black"
             size="sm"
-            onClick={() =>
-              needsInitialPassword
-                ? setSetPasswordOpen(true)
-                : void sendPasswordReset()
-            }
-            disabled={passwordResetSending || !user?.email || passwordSaving}
+            onClick={() => setSetPasswordOpen(true)}
+            disabled={!user?.email || passwordSaving}
             className="shrink-0"
           >
-            {needsInitialPassword
-              ? "Set password"
-              : passwordResetSending
-                ? "Sending..."
-                : "Send reset email"}
+            {actionLabel}
           </PillButtonUI>
         </SettingsRow>
       </GlassCardUI>
@@ -181,7 +175,7 @@ export function PasswordSettingsSection() {
       <Modal
         open={setPasswordOpen}
         onClose={closeSetPassword}
-        breadcrumbs={["Security", "Set password"]}
+        breadcrumbs={["Security", actionLabel]}
         size="sm"
         className="h-auto"
         cancelAction={{
@@ -190,8 +184,12 @@ export function PasswordSettingsSection() {
           disabled: passwordSaving,
         }}
         primaryAction={{
-          label: passwordSaving ? "Setting..." : "Set password",
-          onClick: () => void addPassword(),
+          label: passwordSaving
+            ? needsInitialPassword
+              ? "Setting..."
+              : "Changing..."
+            : actionLabel,
+          onClick: () => void savePassword(),
           disabled: passwordSaving || !password || !confirmPassword,
         }}
       >
@@ -200,7 +198,9 @@ export function PasswordSettingsSection() {
             Use at least {MIN_PASSWORD_LENGTH} characters.
           </p>
           <div>
-            <FieldLabel htmlFor="new-account-password">Password</FieldLabel>
+            <FieldLabel htmlFor="new-account-password">
+              {needsInitialPassword ? "Password" : "New password"}
+            </FieldLabel>
             <InputUI
               id="new-account-password"
               type="password"
@@ -212,7 +212,7 @@ export function PasswordSettingsSection() {
           </div>
           <div>
             <FieldLabel htmlFor="confirm-account-password">
-              Confirm password
+              {needsInitialPassword ? "Confirm password" : "Confirm new password"}
             </FieldLabel>
             <InputUI
               id="confirm-account-password"
@@ -230,7 +230,9 @@ export function PasswordSettingsSection() {
                 <a
                   href={supportMailtoFor(
                     passwordSetError,
-                    "Failed to set an account password.",
+                    needsInitialPassword
+                      ? "Failed to set an account password."
+                      : "Failed to change the account password.",
                   )}
                   className="ml-2 underline underline-offset-2"
                 >
@@ -253,7 +255,7 @@ export function PasswordSettingsSection() {
           // password was typed.
           setMfaRequired(false);
           setSetPasswordOpen(true);
-          void addPassword();
+          void savePassword();
         }}
       />
     </section>
