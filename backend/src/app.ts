@@ -26,6 +26,7 @@ import { sourceDocumentsRouter } from "./modules/source-documents/sourceDocument
 import { auditRouter } from "./modules/audit/audit.routes";
 import { authRouter } from "./modules/auth/auth.routes";
 import { uploadSessionsRouter } from "./modules/uploads/uploads.routes";
+import { importsRouter } from "./modules/imports/imports.routes";
 import {
   projectMemoryRouter,
   userMemoryRouter,
@@ -347,6 +348,7 @@ app.use("/documents", sourceDocumentsRouter);
 app.use("/audit", auditRouter);
 app.use("/playbooks", playbooksRouter);
 app.use("/upload-sessions", uploadSessionsRouter);
+app.use("/imports", importsRouter);
 
 app.get("/health", (_req, res) => res.json({ ok: true }));
 

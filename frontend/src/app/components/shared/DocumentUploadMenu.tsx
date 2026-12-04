@@ -1,6 +1,6 @@
 "use client";
 
-import { Cloud, FolderUp, Upload } from "lucide-react";
+import { Cloud, FolderUp, HardDrive, Mail, Upload } from "lucide-react";
 import {
     Dropdown,
     DropdownContent,
@@ -14,6 +14,10 @@ interface DocumentUploadMenuProps {
     onSavedFiles?: (() => void) | null;
     onUploadFiles: (() => void) | null;
     onUploadFolder?: (() => void) | null;
+    /** Import messages from the user's Gmail; omitted where it is not offered. */
+    onGmailImport?: (() => void) | null;
+    /** Import files picked from the user's Google Drive; omitted where it is not offered. */
+    onDriveImport?: (() => void) | null;
     disabled?: boolean;
     toolbar?: boolean;
 }
@@ -22,6 +26,8 @@ export function DocumentUploadMenu({
     onSavedFiles,
     onUploadFiles,
     onUploadFolder,
+    onGmailImport,
+    onDriveImport,
     disabled = false,
     toolbar = false,
 }: DocumentUploadMenuProps) {
@@ -72,6 +78,26 @@ export function DocumentUploadMenu({
                     >
                         <FolderUp className="mr-2 h-3.5 w-3.5" />
                         Upload folder
+                    </DropdownItem>
+                )}
+                {onGmailImport !== undefined && (
+                    <DropdownItem
+                        disabled={disabled || !onGmailImport}
+                        onSelect={() => onGmailImport?.()}
+                        className="flex items-center px-3 py-2"
+                    >
+                        <Mail className="mr-2 h-3.5 w-3.5" />
+                        Import from Gmail
+                    </DropdownItem>
+                )}
+                {onDriveImport !== undefined && (
+                    <DropdownItem
+                        disabled={disabled || !onDriveImport}
+                        onSelect={() => onDriveImport?.()}
+                        className="flex items-center px-3 py-2"
+                    >
+                        <HardDrive className="mr-2 h-3.5 w-3.5" />
+                        Import from Google Drive
                     </DropdownItem>
                 )}
             </DropdownContent>

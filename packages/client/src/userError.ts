@@ -191,6 +191,9 @@ export const CODE_KINDS: Readonly<Record<string, UserErrorKind>> = {
     provider_account_refused: "validation",
     model_unavailable: "validation",
     model_required: "validation",
+    // The user's own Gmail connection is missing in this workspace; they
+    // connect it in Settings → Connectors.
+    gmail_not_connected: "validation",
     // Identity
     authentication_failed: "unauthenticated",
     session_expired: "unauthenticated",
@@ -211,6 +214,8 @@ export const CODE_KINDS: Readonly<Record<string, UserErrorKind>> = {
     // Ours, not theirs
     internal_error: "server",
     upstream_unavailable: "unavailable",
+    // Google refused or limited a Gmail request; trying again later can work.
+    gmail_request_failed: "unavailable",
 };
 
 type ErrorLike = {
