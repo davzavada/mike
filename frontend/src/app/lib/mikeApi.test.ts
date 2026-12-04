@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AssistantEvent, Chat } from "@/app/components/shared/types";
 import { subscribeTabularReviewChanges } from "./tabularReviewChanges";
 import { getTabularReviewHistoryStatuses } from "./mikeApi";
+import { getEmailLinks, importGmailMessages, importGoogleDriveFiles, listGmailMessagesForImport } from "./mikeApi";
 
 // Backend 5xx responses are reported to Sentry from the client with the
 // request id; the reporter is mocked so these tests assert the call, and
@@ -3909,5 +3910,58 @@ describe("organization preferences", () => {
         const controller = new AbortController();
         await getOrgPreferences("org-1", controller.signal);
         expect(lastFetchCall().init.signal).toBe(controller.signal);
+    });
+});
+
+describe("email links and imports", () => {
+    it("reads an email's linked documents with the caller's signal", async () => {
+        fetchMock.mockResolvedValue(jsonResponse({ parent: null, attachments: [] }));
+        const controller = new AbortController();
+
+        await expect(getEmailLinks("doc/1", controller.signal)).resolves.toEqual({
+            parent: null,
+            attachments: [],
+        });
+
+        const { url, init } = lastFetchCall();
+        expect(url).toBe("/api/single-documents/doc%2F1/email-links");
+        expect(init.signal).toBe(controller.signal);
+    });
+
+    it("searches Gmail for a project, with and without a page token", async () => {
+        fetchMock.mockImplementation(async () => jsonResponse({ messages: [], next_page_token: null }));
+
+        await listGmailMessagesForImport("p1", "from:soud has:attachment");
+        expect(lastFetchCall().url).toBe(
+            "/api/imports/gmail/messages?project_id=p1&q=from%3Asoud+has%3Aattachment",
+        );
+
+        await listGmailMessagesForImport("p1", "", "next");
+        expect(lastFetchCall().url).toBe(
+            "/api/imports/gmail/messages?project_id=p1&q=&page_token=next",
+        );
+    });
+
+    it("imports picked Gmail messages and Drive files into a folder", async () => {
+        fetchMock.mockImplementation(async () => jsonResponse({ files: [] }));
+
+        await importGmailMessages("p1", "f1", ["m1", "m2"]);
+        let call = lastFetchCall();
+        expect(call.url).toBe("/api/imports/gmail");
+        expect(call.init.method).toBe("POST");
+        expect(JSON.parse(String(call.init.body))).toEqual({
+            project_id: "p1",
+            folder_id: "f1",
+            message_ids: ["m1", "m2"],
+        });
+
+        await importGoogleDriveFiles("p1", null, ["d1"]);
+        call = lastFetchCall();
+        expect(call.url).toBe("/api/imports/google-drive");
+        expect(JSON.parse(String(call.init.body))).toEqual({
+            project_id: "p1",
+            folder_id: null,
+            file_ids: ["d1"],
+        });
     });
 });

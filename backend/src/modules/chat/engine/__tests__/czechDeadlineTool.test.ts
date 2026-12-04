@@ -19,9 +19,9 @@ async function callDeadlineTool(args: Record<string, unknown>) {
     {} as never,
     vi.fn(),
   );
-  const message = result.toolResults.find(
-    (entry) => entry.tool_call_id === "deadline-1",
-  );
+  const message = (
+    result.toolResults as Array<{ tool_call_id?: string; content?: unknown }>
+  ).find((entry) => entry.tool_call_id === "deadline-1");
   return JSON.parse(String(message?.content));
 }
 

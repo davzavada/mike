@@ -13,8 +13,10 @@ const end = (input: Parameters<typeof calculateCzechDeadline>[0]) =>
 
 // The control cases of the LAWOSS skill cz-lhuty (lawoss-marketplace, MIT),
 // each a rule a hand count gets wrong.
+type ControlCase = [Parameters<typeof calculateCzechDeadline>[0], string, string];
+
 describe("control cases", () => {
-    it.each([
+    it.each<ControlCase>([
         [{ eventDate: "2026-12-15", count: 15, unit: "days" as const }, "2026-12-30", "holidays inside the period count"],
         [{ eventDate: "2026-04-30", count: 1, unit: "days" as const }, "2026-05-04", "1 May and a weekend in a row"],
         [{ eventDate: "2026-03-05", count: 3, unit: "days" as const }, "2026-03-09", "tr. ř. complaint, moved off a Sunday"],
@@ -22,7 +24,7 @@ describe("control cases", () => {
         [{ eventDate: "2026-03-31", count: 3, unit: "months" as const, regime: "tax" as const }, "2026-07-01", "tax code, one day later"],
         [{ eventDate: "2026-03-02", count: 2, unit: "months" as const }, "2026-05-04", "claim filing, moved off a Saturday"],
         [{ eventDate: "2026-11-13", count: 15, unit: "days" as const }, "2026-11-30", "Friday delivery ends Monday, not 1 December"],
-    ])("%j ends on %s (%s)", (input, expected) => {
+    ])("%j ends on %s (%s)", (input, expected, _rule) => {
         expect(end(input)).toBe(expected);
     });
 
