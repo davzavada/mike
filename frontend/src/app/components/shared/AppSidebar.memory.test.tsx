@@ -276,8 +276,8 @@ describe("AppSidebar account dropdown", () => {
       name: "Hide recent chats and reviews in Open matter",
     });
     const list = toggle.closest(".overflow-y-auto");
-    expect(list).toHaveClass("max-h-64");
-    expect(list).not.toHaveClass("h-64");
+    expect(list).toHaveClass("max-h-96");
+    expect(list).not.toHaveClass("h-96");
 
     await user.click(toggle);
 
