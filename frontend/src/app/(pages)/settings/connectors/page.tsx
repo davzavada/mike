@@ -302,6 +302,36 @@ function ConnectorBrandIcon({ name }: { name: string }) {
     );
   }
 
+  if (name === "Dawmain") {
+    return (
+      <svg viewBox="0 0 64 64" className="h-5 w-5" aria-hidden="true">
+        <defs>
+          <linearGradient id="dawmain-connector-sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#0E1938" />
+            <stop offset=".5" stopColor="#241A49" />
+            <stop offset="1" stopColor="#512B4C" />
+          </linearGradient>
+          <linearGradient id="dawmain-connector-sun" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#FFD75E" />
+            <stop offset="1" stopColor="#FF8F3C" />
+          </linearGradient>
+          <clipPath id="dawmain-connector-counter">
+            <path d="M21 19h12a13 13 0 0 1 0 26H21Z" />
+          </clipPath>
+        </defs>
+        <rect width="64" height="64" rx="14" fill="url(#dawmain-connector-sky)" />
+        <g clipPath="url(#dawmain-connector-counter)">
+          <circle cx="33.5" cy="45" r="11.5" fill="url(#dawmain-connector-sun)" />
+        </g>
+        <path
+          fill="#FFF8EE"
+          fillRule="evenodd"
+          d="M17 11.5h16a20.5 20.5 0 0 1 0 41H17a3 3 0 0 1-3-3V14.5a3 3 0 0 1 3-3Z M21 19v26h12a13 13 0 0 0 0-26Z"
+        />
+      </svg>
+    );
+  }
+
   if (name === "Lawve") {
     return (
       <svg viewBox="0 0 178 178" className="h-5 w-5" aria-hidden="true">

@@ -625,6 +625,35 @@ describe("ConnectorsPage suggested connectors", () => {
         expect(within(dialog).queryByRole("button", { name: "Details" })).toBeNull();
     });
 
+    it("adds Dawmain through Discover and the OAuth flow", async () => {
+        const connector = makeSummary({
+            id: "dawmain-1",
+            name: "Dawmain",
+            serverUrl: "https://dawmain.davidzavada.cz/api/mcp",
+            authType: "oauth",
+        });
+        vi.mocked(createMcpConnector).mockResolvedValue({ connector, oauthRequired: true });
+        vi.mocked(refreshMcpConnectorTools).mockResolvedValue({ ...connector, oauthConnected: true });
+
+        render(<ConnectorsPage />);
+        await act(async () => { await flushMicrotasks(); });
+        await act(async () => {
+            fireEvent.click(screen.getByRole("button", { name: "Add Dawmain connector" }));
+            await flushMicrotasks();
+        });
+
+        expect(createMcpConnector).toHaveBeenCalledWith(
+            {
+                name: "Dawmain",
+                serverUrl: "https://dawmain.davidzavada.cz/api/mcp",
+                bearerToken: null,
+            },
+            "personal",
+        );
+        expect(startMcpConnectorOAuth).toHaveBeenCalledWith("dawmain-1");
+        expect(screen.getByRole("switch", { name: "Dawmain connector" })).toBeInTheDocument();
+    });
+
     it("recognizes an existing Legal Data Hunter connector without reprovisioning it", async () => {
         vi.mocked(listMcpConnectors).mockResolvedValue([
             makeSummary({ name: "My legal research", serverUrl: "https://legaldatahunter.com/mcp/" }),
