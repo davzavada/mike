@@ -163,6 +163,15 @@ jazykový model se v datech plete a chyba ve lhůtě znamená zmeškání.
 správní řád, trestní řád) s advokátem; nástroj musí u každého výsledku uvést,
 podle kterého ustanovení počítal.
 
+**Stav (4. 12. 2026).** Nástroj asistenta `calculate_czech_deadline`
+(`backend/src/lib/czechDeadlines.ts`) počítá lhůty ve dnech, týdnech,
+měsících a letech podle o. s. ř. a obdobných předpisů i podle § 33 d. ř.,
+posouvá konec ze dne pracovního klidu a počítá fikci doručení do datové
+schránky i poštou. Ke každému kroku uvádí ustanovení. Pravidla a kontrolní
+případy převzal z dovednosti `cz-lhuty` projektu LAWOSS (MIT). Chybí
+schválení pravidel advokátem, zápis lhůty do kalendáře a doklad výpočtu,
+na který by se odpověď musela odkázat (vzor LegalWork).
+
 ## 8. České citace a jejich kontrola
 
 **Co.** Asistent cituje ve tvaru, který české soudy a časopisy čekají
