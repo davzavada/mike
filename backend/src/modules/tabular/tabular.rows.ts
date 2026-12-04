@@ -37,6 +37,8 @@ export type SourceDocument = {
     file_type: string | null;
     storage_path?: string | null;
     text_revision?: string | null;
+    /** An email whose attachments are documents of their own. */
+    email_attachments_separate?: boolean;
     current_version_id?: string | null;
     project_id?: string | null;
     folder_id?: string | null;
@@ -226,7 +228,9 @@ export async function loadRowDocumentText(
                     const stored = doc.current_version_id
                         ? await loadVersionTextState(db, doc.id, doc.current_version_id, storagePath) : null;
                     if (stored?.text != null) return cachedTextForModel(stored);
-                    const extract = () => extractDocumentMarkdown(() => downloadFile(storagePath), doc.file_type);
+                    const extract = () => extractDocumentMarkdown(() => downloadFile(storagePath), doc.file_type, {
+                        emailAttachmentsSeparate: doc.email_attachments_separate === true,
+                    });
                     // Older callers without batched revision metadata still coalesce cold parses.
                     return !doc.text_revision && stored
                         ? textCache(JSON.stringify([doc.id, doc.current_version_id, stored.revision, storagePath]), extract)

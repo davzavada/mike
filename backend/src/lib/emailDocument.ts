@@ -1,6 +1,10 @@
-// What Mike shows for a stored email file (.eml, .msg): one PDF with the
-// message first and then each attachment's pages, in the order the message
-// lists them.
+// What Mike shows for a stored email file (.eml, .msg).
+//
+// An email uploaded since its attachments became documents of their own
+// ("separate") shows only the message; its header lists the attachments,
+// which open as their own documents. An older email ("inline") shows one PDF
+// with the message first and then each attachment's pages, in the order the
+// message lists them.
 //
 // The email itself is stored unchanged and can be downloaded as it was. This
 // PDF is its rendition, as a Word file's converted PDF is: the preview shows
@@ -40,10 +44,14 @@ async function attachmentPdfBytes(
   );
 }
 
+/** Whether an email's attachments are documents of their own or its pages. */
+export type EmailAttachmentMode = "inline" | "separate";
+
 export async function emailToPdf(
   bytes: Buffer,
   fileType: string,
   toPdf: ToPdf = officeFileToPdf,
+  attachmentMode: EmailAttachmentMode = "inline",
 ): Promise<Buffer> {
   const email = await parseEmailFile(`message.${fileType}`, bytes);
   const { PDFDocument } = await import("pdf-lib");
@@ -53,8 +61,15 @@ export async function emailToPdf(
   try {
     // Attachments first: the message's header says which of them follow.
     const shown: Pdf[] = [];
-    const notShown = [...email.skippedAttachments];
-    for (const [index, attachment] of email.attachments.entries()) {
+    const notShown =
+      attachmentMode === "separate"
+        ? [...email.skippedAttachments]
+        : [
+            ...email.attachedMessages.map((message) => message.filename),
+            ...email.skippedAttachments,
+          ];
+    const inlined = attachmentMode === "separate" ? [] : email.attachments;
+    for (const [index, attachment] of inlined.entries()) {
       try {
         shown.push(
           await PDFDocument.load(

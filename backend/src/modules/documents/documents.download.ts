@@ -62,6 +62,7 @@ export async function getDisplayableVersion(
             fileType: active.file_type,
             storagePath: active.storage_path,
             pdfStoragePath: active.pdf_storage_path,
+            emailAttachmentsSeparate: active.email_attachments_separate,
         });
         if (!display)
             return {

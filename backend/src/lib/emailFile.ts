@@ -12,6 +12,7 @@
 import path from "node:path";
 
 import MsgReader from "@kenjiuno/msgreader";
+import { convert } from "html-to-text";
 
 import { AppError } from "./appError";
 import {
@@ -37,11 +38,22 @@ export type ParsedEmail = {
   from: string;
   to: string;
   cc: string;
+  /** Only an .eml the sender kept (a sent item) or an Outlook draft has one. */
+  bcc: string;
+  replyTo: string;
+  /** The Message-ID header without its angle brackets; "" when it has none. */
+  messageId: string;
   /** As the message states it, formatted for reading; "" when it has none. */
   date: string;
   text: string;
   /** Attachments of a type Mike can store as documents. */
   attachments: EmailAttachment[];
+  /**
+   * Messages attached to this one (forwarded as an attachment), as .eml
+   * files. Read only as separate documents: inside this message's own text
+   * they would be this whole conversion again, to any depth.
+   */
+  attachedMessages: EmailAttachment[];
   /** Names of the attachments that are left out (images, archives, …). */
   skippedAttachments: string[];
 };
@@ -55,55 +67,95 @@ function formatDate(value: Date | string | undefined): string {
   return `${date.toISOString().replace("T", " ").slice(0, 16)} UTC`;
 }
 
-/** Tags out, entities decoded: enough to read an HTML-only body as text. */
+/**
+ * An HTML-only body as text: every named and numeric entity decoded, a link's
+ * address kept after its text (it is often the evidence: which document, which
+ * portal), table cells kept apart, images and scripts left out.
+ */
 export function htmlToPlainText(html: string): string {
-  return html
-    .replace(/<(script|style|head)\b[\s\S]*?<\/\1>/gi, "")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|tr|li|h[1-6]|blockquote)>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
-    .replace(/&amp;/gi, "&")
+  return convert(html, {
+    wordwrap: false,
+    selectors: [
+      { selector: "img", format: "skip" },
+      {
+        selector: "a",
+        options: { hideLinkHrefIfSameAsText: true, linkBrackets: ["<", ">"] },
+      },
+      // Layout tables are the norm in mail: cells read as separate lines
+      // rather than as a grid that wraps unpredictably.
+      { selector: "table", format: "block" },
+      ...["tr", "td", "th"].map((selector) => ({
+        selector,
+        format: "block",
+        options: { leadingLineBreaks: 1, trailingLineBreaks: 1 },
+      })),
+    ],
+  })
+    .replace(/\u00a0/g, " ")
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
 
+/** File extensions for the attachment types Mike keeps, by MIME type. */
+const EXTENSION_BY_CONTENT_TYPE: Record<string, string> = {
+  "application/pdf": "pdf",
+  "application/msword": "doc",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/vnd.ms-excel": "xls",
+  "application/vnd.ms-excel.sheet.macroenabled.12": "xlsm",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "application/vnd.ms-powerpoint": "ppt",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+  "message/rfc822": "eml",
+};
+
+type AttachmentCandidate = {
+  filename: string | undefined;
+  contentType?: string;
+  content: () => Buffer;
+};
+
 /**
- * Sort a message's attachments into the ones kept as documents and the ones
- * only named. A name is reduced to its last path segment: it becomes part of
- * a filename.
+ * Sort a message's attachments into the ones kept as documents, the attached
+ * messages, and the ones only named. A name is reduced to its last path
+ * segment: it becomes part of a filename. A part without a name is named
+ * after its position and type rather than dropped: a scanned contract sent by
+ * some scanners and mobile clients arrives exactly like that.
  */
 function sortAttachments(
-  candidates: Array<{ filename: string | undefined; content: () => Buffer }>,
-): Pick<ParsedEmail, "attachments" | "skippedAttachments"> {
+  candidates: AttachmentCandidate[],
+): Pick<ParsedEmail, "attachments" | "attachedMessages" | "skippedAttachments"> {
   const attachments: EmailAttachment[] = [];
+  const attachedMessages: EmailAttachment[] = [];
   const skippedAttachments: string[] = [];
-  for (const candidate of candidates) {
-    const filename = path
+  for (const [index, candidate] of candidates.entries()) {
+    let filename = path
       .basename((candidate.filename ?? "").replace(/\\/g, "/"))
       .replace(/[\u0000-\u001f]/g, "")
       .trim();
-    if (!filename) continue;
+    if (!filename) {
+      const extension =
+        EXTENSION_BY_CONTENT_TYPE[
+          (candidate.contentType ?? "").split(";")[0].trim().toLowerCase()
+        ];
+      filename = `attachment-${index + 1}${extension ? `.${extension}` : ""}`;
+    }
     const type = documentSuffix(filename);
-    if (
-      ALLOWED_DOCUMENT_TYPES.has(type) &&
-      // A message attached to a message is named, not opened: reading it
-      // would be this whole conversion again, to any depth.
-      !isEmailDocumentType(type) &&
-      attachments.length < MAX_ATTACHMENTS
-    ) {
-      attachments.push({ filename, content: candidate.content() });
-    } else {
+    const kept = attachments.length + attachedMessages.length;
+    if (!ALLOWED_DOCUMENT_TYPES.has(type) || kept >= MAX_ATTACHMENTS) {
       skippedAttachments.push(filename);
+    } else if (type === "eml") {
+      attachedMessages.push({ filename, content: candidate.content() });
+    } else if (isEmailDocumentType(type)) {
+      // An attached .msg arrives as its Outlook storage, not as a file Mike
+      // could store; it is named only.
+      skippedAttachments.push(filename);
+    } else {
+      attachments.push({ filename, content: candidate.content() });
     }
   }
-  return { attachments, skippedAttachments };
+  return { attachments, attachedMessages, skippedAttachments };
 }
 
 async function parseEml(bytes: Buffer): Promise<ParsedEmail> {
@@ -137,6 +189,9 @@ async function parseEml(bytes: Buffer): Promise<ParsedEmail> {
     from: addresses(mail.from),
     to: addresses(mail.to),
     cc: addresses(mail.cc),
+    bcc: addresses(mail.bcc),
+    replyTo: addresses(mail.replyTo),
+    messageId: (mail.messageId ?? "").replace(/^<|>$/g, ""),
     // As the message states it, time zone included: the header is evidence.
     date:
       mail.headerLines
@@ -151,6 +206,7 @@ async function parseEml(bytes: Buffer): Promise<ParsedEmail> {
         .filter((attachment) => !attachment.related)
         .map((attachment) => ({
           filename: attachment.filename,
+          contentType: attachment.contentType,
           content: () => attachment.content,
         })),
     ),
@@ -165,7 +221,7 @@ function parseMsg(bytes: Buffer): ParsedEmail {
   if ((message as { error?: string }).error) throw new EmailFileError();
   const person = (name?: string, email?: string) =>
     name && email && name !== email ? `${name} <${email}>` : (email ?? name ?? "");
-  const recipients = (kind: "to" | "cc") =>
+  const recipients = (kind: "to" | "cc" | "bcc") =>
     (message.recipients ?? [])
       .filter((recipient) => (recipient.recipType ?? "to") === kind)
       .map((recipient) =>
@@ -184,18 +240,22 @@ function parseMsg(bytes: Buffer): ParsedEmail {
     ),
     to: recipients("to"),
     cc: recipients("cc"),
+    bcc: recipients("bcc"),
+    replyTo: "",
+    messageId: (message.messageId ?? "").replace(/^<|>$/g, ""),
     date: formatDate(message.messageDeliveryTime ?? message.clientSubmitTime),
     text: message.body?.trim() || (html ? htmlToPlainText(html) : ""),
     ...sortAttachments(
       (message.attachments ?? [])
-        // Hidden attachments are the message's inline images; an embedded
-        // message would need this whole conversion again.
-        .filter(
-          (attachment) =>
-            !attachment.attachmentHidden && !attachment.innerMsgContent,
-        )
+        // Hidden attachments are the message's inline images.
+        .filter((attachment) => !attachment.attachmentHidden)
         .map((attachment) => ({
-          filename: attachment.fileName ?? attachment.name,
+          // An embedded Outlook item has no file of its own; its name says
+          // what it is so the message can list it.
+          filename: attachment.innerMsgContent
+            ? `${(attachment.name ?? attachment.fileName ?? "message").replace(/\.msg$/i, "")}.msg`
+            : (attachment.fileName ?? attachment.name),
+          contentType: attachment.attachMimeTag,
           content: () => Buffer.from(reader.getAttachment(attachment).content),
         })),
     ),
@@ -231,11 +291,15 @@ const escapeHtml = (value: string) =>
  */
 export function emailToHtml(
   email: ParsedEmail,
-  notShown: readonly string[] = email.skippedAttachments,
+  notShown: readonly string[] = [
+    ...email.attachedMessages.map((message) => message.filename),
+    ...email.skippedAttachments,
+  ],
 ): string {
   const hidden = new Set(notShown);
   const attachments = [
     ...email.attachments.map((attachment) => attachment.filename),
+    ...email.attachedMessages.map((message) => message.filename),
     ...email.skippedAttachments,
   ]
     .map((name) => (hidden.has(name) ? `${name} (not shown)` : name))
@@ -244,6 +308,8 @@ export function emailToHtml(
     ["From", email.from],
     ["To", email.to],
     ["Cc", email.cc],
+    ["Bcc", email.bcc],
+    ["Reply-To", email.replyTo],
     ["Date", email.date],
     ["Attachments", attachments],
   ]

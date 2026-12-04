@@ -117,6 +117,10 @@ export interface Document {
   page_count: number | null;
   /** PDF pages without a text layer; null for non-PDFs and unmeasured versions. */
   textless_page_count?: number | null;
+  /** The uploaded email this document was stored from, as an attachment. */
+  email_parent_document_id?: string | null;
+  /** An email whose attachments are documents of their own. */
+  email_attachments_separate?: boolean;
   structure_tree: StructureNode[] | null;
   status: "pending" | "processing" | "ready" | "error";
   created_at: string | null;

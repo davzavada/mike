@@ -71,6 +71,47 @@ describe("parseEmailFile (.eml)", () => {
     expect(email.skippedAttachments).toEqual(["logo.png"]);
   });
 
+  it("names a nameless part by its type, and keeps an attached message apart", async () => {
+    const eml = [
+      "From: a@example.com",
+      "To: b@example.com",
+      "Bcc: archive@example.com",
+      "Reply-To: office@example.com",
+      "Message-ID: <abc.123@mail.example.com>",
+      "Subject: Scan",
+      "MIME-Version: 1.0",
+      'Content-Type: multipart/mixed; boundary="b1"',
+      "",
+      "--b1",
+      "Content-Type: text/plain",
+      "",
+      "See attached.",
+      "--b1",
+      "Content-Type: application/pdf",
+      "Content-Transfer-Encoding: base64",
+      "",
+      b64("%PDF-1.4 scan"),
+      "--b1",
+      "Content-Type: message/rfc822",
+      'Content-Disposition: attachment; filename="forwarded.eml"',
+      "",
+      "From: c@example.com",
+      "Subject: Original",
+      "",
+      "Original body",
+      "--b1--",
+      "",
+    ].join("\r\n");
+    const email = await parseEmailFile("m.eml", Buffer.from(eml));
+    expect(email.attachments.map((a) => a.filename)).toEqual(["attachment-1.pdf"]);
+    expect(email.attachedMessages.map((a) => a.filename)).toEqual(["forwarded.eml"]);
+    expect(email.attachedMessages[0].content.toString()).toContain("Original body");
+    expect(email.skippedAttachments).toEqual([]);
+    expect(email.bcc).toBe("archive@example.com");
+    expect(email.replyTo).toBe("office@example.com");
+    expect(email.messageId).toBe("abc.123@mail.example.com");
+  });
+
   it("reads an HTML-only body as text, without its markup or scripts", async () => {
     const eml = [
       "From: a@example.com",
@@ -109,9 +150,13 @@ describe("emailToHtml", () => {
     from: "Eve <eve@example.com>",
     to: "bob@example.com",
     cc: "",
+    bcc: "",
+    replyTo: "",
+    messageId: "",
     date: "2026-11-20 08:15 UTC",
     text: 'Line one\nLine two\n\n<img src="https://tracker.example/p.gif">',
     attachments: [{ filename: "a.pdf", content: Buffer.from("x") }],
+    attachedMessages: [],
     skippedAttachments: ["logo.png"],
   };
 
@@ -154,6 +199,15 @@ describe("helpers", () => {
   it("htmlToPlainText keeps the reading order and decodes entities", () => {
     expect(
       htmlToPlainText("<div>A&nbsp;&lt;b&gt;</div><p>C<br>D</p>&#269;"),
-    ).toBe("A <b>\nC\nD\nč");
+    ).toBe("A <b>\n\nC\nD\n\nč");
+  });
+
+  it("htmlToPlainText decodes named entities, keeps link addresses and table cells", () => {
+    expect(
+      htmlToPlainText(
+        '<p>Viz <a href="https://portal.example/doc/1">smlouva</a> &scaron;&eacute;&#x10D;</p>' +
+          "<table><tr><td>Nájem</td><td>25 000 Kč</td></tr></table>",
+      ),
+    ).toBe("Viz smlouva <https://portal.example/doc/1> šéč\n\nNájem\n25 000 Kč");
   });
 });

@@ -20,6 +20,8 @@ export type NewDocumentVersion = {
   page_count?: number | null;
   textless_page_count?: number | null;
   content_sha256?: string | null;
+  /** An email whose attachments are documents of their own. */
+  email_attachments_separate?: boolean;
 };
 
 export type DocumentVersionRecord = NewDocumentVersion & {

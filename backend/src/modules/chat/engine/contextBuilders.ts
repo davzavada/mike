@@ -1559,6 +1559,7 @@ export async function buildDocContext(
       current_version_id?: string | null;
       active_version_number?: number | null;
       storage_path?: string | null;
+      email_attachments_separate?: boolean;
       library_kind?: string | null;
       user_id: string | null;
       project_id: string | null;
@@ -1620,6 +1621,7 @@ export async function buildDocContext(
         filename,
         source_kind:
           doc.library_kind === "template" ? "library_template" : "document",
+        email_attachments_separate: doc.email_attachments_separate === true,
       });
     }
   }
@@ -1680,6 +1682,7 @@ export async function buildProjectDocContext(
     active_version_number?: number | null;
     folder_id?: string | null;
     storage_path?: string | null;
+    email_attachments_separate?: boolean;
   }[];
   await attachActiveVersionPaths(db, docList);
 
@@ -1702,6 +1705,7 @@ export async function buildProjectDocContext(
       storage_path: doc.storage_path,
       file_type: doc.file_type ?? "",
       filename,
+      email_attachments_separate: doc.email_attachments_separate === true,
     });
     const path = resolvePath(doc.folder_id ?? null);
     if (path) folderPaths.set(docLabel, path);

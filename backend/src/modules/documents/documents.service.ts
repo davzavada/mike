@@ -15,6 +15,7 @@
 //   documents.versions.ts  — version lifecycle (list/create/rename/delete)
 //   documents.edits.ts     — tracked-change ids + accept/reject edits
 //   documents.trackedEdits.ts — apply tracked-change edits as a new version
+//   documents.emailLinks.ts — an email and its attachments stored as documents
 //
 // Upload sessions own transport and destination authorization; version metadata
 // creation, activation, replacement, copying, and cleanup use this facade.
@@ -48,6 +49,8 @@ export {
 } from "./documents.trackedEdits";
 
 export { renameDocument } from "./documents.rename";
+export { getEmailLinks } from "./documents.emailLinks";
+export type { EmailLinks, EmailLinkedDocument } from "./documents.emailLinks";
 export { deleteCollectionDocuments } from "./documents.cleanup";
 
 export { handleDocumentPrecomputeText } from "./documents.textJobs";

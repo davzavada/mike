@@ -8,7 +8,10 @@ import { extractPresentationText } from "../officeText";
 import { extractLegacyOfficeText, extractPdfTextForModel } from "../pdfText";
 import { spreadsheetToLLMText } from "../spreadsheet";
 import { extractDocumentMarkdown } from "./documentMarkdown";
-import { extractDocumentText } from "./documentText";
+import {
+  extractDocumentText,
+  extractEmailMessageDocumentText,
+} from "./documentText";
 
 async function mammothRawText(bytes: ArrayBuffer): Promise<string> {
   const mammoth = await import("mammoth");
@@ -20,6 +23,12 @@ export const EXTRACTION_OPS = {
   /** Search index text (document.extract_text). */
   documentText: (bytes: ArrayBuffer, fileType: string) =>
     extractDocumentText(bytes, fileType),
+  /**
+   * The same for a version whose email attachments are separate documents:
+   * an email reads as its message alone, any other type as documentText.
+   */
+  emailMessageText: (bytes: ArrayBuffer, fileType: string) =>
+    extractEmailMessageDocumentText(bytes, fileType),
   /** Tabular review source markdown. */
   documentMarkdown: (bytes: ArrayBuffer, fileType: string) =>
     extractDocumentMarkdown(bytes, fileType),

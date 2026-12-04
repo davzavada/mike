@@ -2,6 +2,7 @@ import { BACKEND_REPORTING_OWNER } from "@mike/client";
 import type { Operation } from "@mike/client";
 import { settleWithConcurrency } from "@mike/client";
 import type {
+    EmailLinks,
     TabularReviewHistoryStatus,
     AuditActor,
     AuditActorPage,
@@ -12,6 +13,8 @@ import type {
 export type {
     AuditActor,
     AuditActorPage,
+    EmailLinkedDocument,
+    EmailLinks,
     OrgMemberHandover,
     OrgDeparture,
     OrgDepartureItem,
@@ -2955,6 +2958,18 @@ export async function getDocumentStatuses(documentIds: string[], signal?: AbortS
 
 export async function getDocument(documentId: string): Promise<Document> {
     return apiRequest<Document>("documents.directory", `/single-documents/${documentId}`);
+}
+
+/** An email's attachments stored as documents, or the email an attachment came from. */
+export async function getEmailLinks(
+    documentId: string,
+    signal?: AbortSignal,
+): Promise<EmailLinks> {
+    return apiRequest<EmailLinks>(
+        "documents.directory",
+        `/single-documents/${encodeURIComponent(documentId)}/email-links`,
+        { signal },
+    );
 }
 
 export async function deleteDocument(documentId: string): Promise<void> {

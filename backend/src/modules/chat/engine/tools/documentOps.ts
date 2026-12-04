@@ -1412,8 +1412,16 @@ export async function readDocumentContent(
           `[read_document] spreadsheet extracted length=${text.length} for filename="${docInfo.filename}"`,
         );
       } else if (isEmailDocumentType(fileType)) {
-        // The message, then each attachment's text under a line naming it.
-        text = (await extract("documentText", source, { fileType })).text;
+        // The message alone when its attachments are documents of their own;
+        // for an older email, the message and then each attachment's text
+        // under a line naming it.
+        text = (
+          await extract(
+            docInfo.email_attachments_separate ? "emailMessageText" : "documentText",
+            source,
+            { fileType },
+          )
+        ).text;
         devLog(
           `[read_document] email extracted length=${text.length} for filename="${docInfo.filename}"`,
         );

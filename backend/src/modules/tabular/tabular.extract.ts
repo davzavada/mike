@@ -266,10 +266,13 @@ export {
 export async function extractDocumentMarkdown(
     loadSource: () => Promise<ArrayBuffer | null>,
     fileType: string | null | undefined,
+    options: { emailAttachmentsSeparate?: boolean } = {},
 ): Promise<string> {
-    const extracted = await runIsolatedExtraction("documentText", loadSource, {
-        fileType: fileType ?? "",
-    });
+    const extracted = await runIsolatedExtraction(
+        options.emailAttachmentsSeparate ? "emailMessageText" : "documentText",
+        loadSource,
+        { fileType: fileType ?? "" },
+    );
     return cachedTextForModel({
         revision: "", text: extracted.text,
         textlessPageCount: extracted.textlessPageCount ?? 0,
