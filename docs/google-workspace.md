@@ -35,6 +35,18 @@ picking a folder does not give Mike its contents; select the files inside
 instead. The button appears only when the server has the Picker configured
 (see below).
 
+A project's documents offer the same Picker under **Upload → Import from
+Google Drive**, using the caller's Drive connection for the project's
+workspace. Picking is the grant; the server then downloads each picked file
+(`downloadGoogleDriveFileForImport` in `googleDrive.ts`) and stores it in the
+open folder through the upload protocol (`modules/imports/`,
+`POST /imports/google-drive`), as if it had been uploaded. A Google Doc,
+Sheet or Slides is exported to DOCX, XLSX or PPTX (every sheet, unlike the
+assistant's text read); PDF, Office and email files keep their bytes; other
+types are refused with their name. The stored document is a snapshot: later
+edits in Drive do not reach it. Importing needs the content-edit role of an
+upload and at most 20 files at once, each within the Drive download limit.
+
 ### Technical approach
 
 - **Authorization:** Web application OAuth, PKCE S256, a random state token,
@@ -395,6 +407,12 @@ By default the assistant asks before every write action, as it does for every co
 | Calendar | List calendars, search/list events, read individual events | Create, patch, or delete a single event or recurring occurrence; Google notifies attendees |
 
 Gmail access is limited to reading mail, sending new mail, and managing drafts: Mike cannot change labels, archive, trash, or delete received or sent messages. Draft deletion removes the draft. Sent email body editing is not supported. Draft replacement is plain text and rejects drafts with attachments or reply headers, so it cannot silently discard attachments or detach a reply from its conversation. Sending attachments, sending existing drafts, email-thread replies, calendar administration, and entire recurring-series mutations are outside this version. Attendee changes replace the attendee list; the approval shows the new list and the existing event.
+
+### Importing email into a project
+
+In a project's documents, **Upload → Import from Gmail** opens a picker over the user's own Gmail connection for the project's workspace. It searches with Gmail's own syntax (`from:`, `has:attachment`, `after:`), pages twenty messages at a time, and imports up to twenty selected messages at once. Without a Gmail connection in that workspace the picker says so and links to **Settings → Connectors**. Importing needs the same content-edit role as uploading; the Gmail connection is only read, so the connector's **Read-only** setting does not block it.
+
+Each message is fetched whole (`format=raw`, RFC 822 with every attachment) and stored as an `.eml` document named after its subject, in the folder that was open. It enters the upload protocol on the server (`modules/uploads/uploads.serverFiles.ts`): one upload session, its bytes put at the manifest's staging paths, then each file completed, which seals it and queues the worker. From there it is processed exactly as an uploaded `.eml`: the message becomes a document and each attachment a document of its own beside it (see "Email documents" in [backend architecture](backend-architecture.md)). The stored file keeps the message's own `Message-ID` header; Mike records no separate link to the Gmail message. The routes are `GET /imports/gmail/messages` and `POST /imports/gmail` (`modules/imports/`).
 
 ### Operator setup
 

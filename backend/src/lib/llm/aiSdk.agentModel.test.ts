@@ -412,8 +412,8 @@ describe("agent model deadlines", () => {
 
 describe("agent model turn limit", () => {
   it("ends a turn that used up its rounds with the answer so far and a notice", async () => {
-    const { step, text } = await import("./__tests__/mockLanguageModel");
-    const { TURN_LIMIT_FINISH_REASON } = await import("./claudeCode");
+    const { step, text } = await import("./__tests__/mockLanguageModel.js");
+    const { TURN_LIMIT_FINISH_REASON } = await import("./claudeCode.js");
     const model = await makeModel([
       step(...text("Partial answer."), {
         type: "finish",

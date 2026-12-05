@@ -31,6 +31,7 @@ import {
   normalizedServerUrl,
 } from "@/app/components/settings/connectorPresets";
 import {
+  ALWAYS_OFFERED_PRESETS,
   OFFER_COURTLISTENER,
   OFFER_PRESET_CONNECTORS,
 } from "@/app/components/settings/connectorOffer";
@@ -298,6 +299,36 @@ function ConnectorBrandIcon({ name }: { name: string }) {
         aria-hidden="true"
       >
         <path d="M2.886 4.18A11.982 11.982 0 0 1 11.99 0C18.624 0 24 5.376 24 12.009c0 3.64-1.62 6.903-4.18 9.105L2.887 4.18ZM1.817 5.626l16.556 16.556c-.524.33-1.075.62-1.65.866L.951 7.277c.247-.575.537-1.126.866-1.65ZM.322 9.163l14.515 14.515c-.71.172-1.443.282-2.195.322L0 11.358a12 12 0 0 1 .322-2.195Zm-.17 4.862 9.823 9.824a12.02 12.02 0 0 1-9.824-9.824Z" />
+      </svg>
+    );
+  }
+
+  if (name === "Dawmain") {
+    return (
+      <svg viewBox="0 0 64 64" className="h-5 w-5" aria-hidden="true">
+        <defs>
+          <linearGradient id="dawmain-connector-sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#0E1938" />
+            <stop offset=".5" stopColor="#241A49" />
+            <stop offset="1" stopColor="#512B4C" />
+          </linearGradient>
+          <linearGradient id="dawmain-connector-sun" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#FFD75E" />
+            <stop offset="1" stopColor="#FF8F3C" />
+          </linearGradient>
+          <clipPath id="dawmain-connector-counter">
+            <path d="M21 19h12a13 13 0 0 1 0 26H21Z" />
+          </clipPath>
+        </defs>
+        <rect width="64" height="64" rx="14" fill="url(#dawmain-connector-sky)" />
+        <g clipPath="url(#dawmain-connector-counter)">
+          <circle cx="33.5" cy="45" r="11.5" fill="url(#dawmain-connector-sun)" />
+        </g>
+        <path
+          fill="#FFF8EE"
+          fillRule="evenodd"
+          d="M17 11.5h16a20.5 20.5 0 0 1 0 41H17a3 3 0 0 1-3-3V14.5a3 3 0 0 1 3-3Z M21 19v26h12a13 13 0 0 0 0-26Z"
+        />
       </svg>
     );
   }
@@ -1348,7 +1379,7 @@ function WorkspaceConnectors({
   );
   const discoverPresets = CONNECTOR_PRESETS.filter(
     (preset) =>
-      OFFER_PRESET_CONNECTORS &&
+      (OFFER_PRESET_CONNECTORS || ALWAYS_OFFERED_PRESETS.has(preset.name)) &&
       !connectors.some(
         (connector) =>
           normalizedServerUrl(connector.serverUrl) ===

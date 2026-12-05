@@ -10,7 +10,14 @@
 //   uploads.access.ts     — destination authorization
 //   uploads.sessions.ts   — session lifecycle: create, sign, seal, cancel
 //   uploads.processing.ts — the worker that turns sealed bytes into documents
+//   uploads.serverFiles.ts — bytes the server holds (Gmail) entering that protocol
 //   uploads.routes.ts     — the HTTP layer over the above (imports its
 //                           siblings directly, like every other module)
 
 export { startUploadProcessingWorkers } from "./uploads.processing";
+export {
+  uploadServerFilesToProject,
+  type ServerFile,
+  type ServerUploadedFile,
+} from "./uploads.serverFiles";
+export type { UploadFailure, UploadResult } from "./uploads.shared";

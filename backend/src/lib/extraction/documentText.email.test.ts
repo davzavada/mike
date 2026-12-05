@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { extractDocumentMarkdown } from "./documentMarkdown";
-import { extractDocumentText } from "./documentText";
+import {
+  extractDocumentText,
+  extractEmailMessageDocumentText,
+} from "./documentText";
 
 const b64 = (text: string) => Buffer.from(text, "utf8").toString("base64");
 
@@ -62,6 +65,23 @@ describe("email text", () => {
     );
     // An attachment of an unsupported type has no section of its own.
     expect(text).not.toContain("--- Attachment: logo.png");
+  });
+
+  it("is the message alone when the attachments are documents of their own", async () => {
+    const { text, textlessPageCount } = await extractEmailMessageDocumentText(raw, "eml");
+    expect(textlessPageCount).toBeNull();
+    expect(text).toContain("Subject: Lease terms");
+    expect(text).toContain("The rent is in the spreadsheet.");
+    expect(text).toContain(
+      "Attachments: broken.docx (each a separate document), logo.png (not read)",
+    );
+    expect(text).not.toContain("--- Attachment:");
+  });
+
+  it("reads any other type as its ordinary text", async () => {
+    await expect(
+      extractEmailMessageDocumentText(raw, "pdf"),
+    ).rejects.toThrow();
   });
 
   it("gives tabular review the same text", async () => {

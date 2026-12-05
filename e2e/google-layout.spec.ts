@@ -1,7 +1,7 @@
 import { test, expect } from "./fixtures";
 
 for (const width of [390, 1280]) {
-  test(`Google setup warnings match Slack's and Discover cards fit ${width}px`, async ({ page }, testInfo) => {
+  test(`Google setup warnings and Discover cards fit ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     let oauthStarts = 0;
     await page.route("**/api/**", async (route) => {
@@ -28,14 +28,16 @@ for (const width of [390, 1280]) {
     });
     await page.goto("/settings/connectors");
     const discover = page.getByRole("region", { name: "Discover", exact: true });
-    const slack = discover.getByRole("region", { name: "Slack connector", exact: true });
-    await expect(slack.getByRole("button", { name: "Add Slack connector" })).toBeEnabled();
-    const slackHeight = await slack.evaluate((element) => element.getBoundingClientRect().height);
+    // Dawmain is the preset this deployment always offers (connectorOffer.ts);
+    // every Discover card shares its card component and height.
+    const reference = discover.getByRole("region", { name: "Dawmain connector", exact: true });
+    await expect(reference.getByRole("button", { name: "Add Dawmain connector" })).toBeEnabled();
+    const referenceHeight = await reference.evaluate((element) => element.getBoundingClientRect().height);
     for (const name of ["Google Drive", "Gmail", "Google Calendar"]) {
       const card = discover.getByRole("region", { name: `${name} connector`, exact: true });
       const add = card.getByRole("button", { name: `Add ${name} connector`, exact: true });
       await expect(add).toBeEnabled();
-      expect(await card.evaluate((element) => element.getBoundingClientRect().height)).toBe(slackHeight);
+      expect(await card.evaluate((element) => element.getBoundingClientRect().height)).toBe(referenceHeight);
       await add.click();
       const warning = page.getByRole("alert").filter({ hasText: "Could not add connector" });
       await expect(warning).toContainText("needs an OAuth client");
@@ -146,7 +148,7 @@ for (const addressKind of ["normal", "long"] as const) {
       const discoverHeight = await heightOf(
         page
           .getByRole("region", { name: "Discover", exact: true })
-          .getByRole("region", { name: "Slack connector", exact: true }),
+          .getByRole("region", { name: "Dawmain connector", exact: true }),
       );
       for (const name of ["Google Drive", "Gmail", "Google Calendar"]) {
         expect(

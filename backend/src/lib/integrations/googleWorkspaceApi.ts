@@ -653,3 +653,94 @@ export async function executeWorkspaceAction(
   }
   throw new GoogleWorkspaceError("Unknown Google action.");
 }
+
+/** A message as the import picker lists it: enough to recognize, nothing more. */
+export type GmailMessageSummary = {
+  id: string;
+  threadId: string;
+  subject: string;
+  from: string;
+  date: string;
+  snippet: string;
+  hasAttachments: boolean;
+};
+
+const IMPORT_PAGE_SIZE = 20;
+
+/**
+ * Messages matching a Gmail search (the same syntax as Gmail's search box),
+ * newest first, with the headers a person recognizes a message by.
+ */
+export async function listGmailMessageSummaries(
+  token: string,
+  query: string,
+  pageToken?: string,
+): Promise<{ messages: GmailMessageSummary[]; nextPageToken: string | null }> {
+  const page = await googleJson("gmail", token, "/messages", {
+    maxResults: String(IMPORT_PAGE_SIZE),
+    ...(query.trim() ? { q: query.trim() } : {}),
+    ...(pageToken ? { pageToken } : {}),
+  });
+  const ids = list(page.messages)
+    .map((entry) => text(asRecord(entry).id))
+    .filter(Boolean);
+  const messages = await Promise.all(
+    ids.map(async (id) => {
+      const message = await googleJson("gmail", token, `/messages/${segment(id)}`, {
+        format: "metadata",
+      });
+      const payload = asRecord(message.payload);
+      const header = (name: string) =>
+        text(
+          list(payload.headers)
+            .map(asRecord)
+            .find((entry) => text(entry.name).toLowerCase() === name)?.value,
+        );
+      return {
+        id,
+        threadId: text(message.threadId),
+        subject: header("subject"),
+        from: header("from"),
+        date: header("date"),
+        // Gmail sends the snippet HTML-escaped.
+        snippet: convert(text(message.snippet), { wordwrap: false }),
+        hasAttachments: list(payload.parts).some((part) => {
+          const record = asRecord(part);
+          return Boolean(record.filename) || Boolean(asRecord(record.body).attachmentId);
+        }),
+      } satisfies GmailMessageSummary;
+    }),
+  );
+  return {
+    messages,
+    nextPageToken: text(page.nextPageToken) || null,
+  };
+}
+
+/**
+ * The whole message as Gmail stores it (RFC 822): headers, body and every
+ * attachment, exactly the bytes an .eml export would hold. The subject comes
+ * decoded from Gmail's metadata, for the stored file's name.
+ */
+export async function fetchGmailRawMessage(
+  token: string,
+  messageId: string,
+): Promise<{ bytes: Buffer; subject: string }> {
+  const [message, metadata] = await Promise.all([
+    googleJson("gmail", token, `/messages/${segment(messageId)}`, {
+      format: "raw",
+    }),
+    googleJson("gmail", token, `/messages/${segment(messageId)}`, {
+      format: "metadata",
+    }),
+  ]);
+  const raw = text(message.raw);
+  if (!raw)
+    throw new GoogleWorkspaceError("Gmail returned no content for this message.");
+  const subject = text(
+    list(asRecord(metadata.payload).headers)
+      .map(asRecord)
+      .find((entry) => text(entry.name).toLowerCase() === "subject")?.value,
+  );
+  return { bytes: Buffer.from(raw, "base64url"), subject: subject.trim() };
+}

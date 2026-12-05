@@ -110,6 +110,24 @@ describe("emailToPdf", () => {
     expect(html).toMatch(/good\.pdf(?! \(not shown\))/);
   });
 
+  it("is the message alone when the attachments are documents of their own", async () => {
+    const { toPdf, seen } = fakeConverter();
+    const pdf = await emailToPdf(
+      eml([
+        { name: "a.pdf", data: b64(await pdfOf(400, 410)) },
+        { name: "b.docx", data: b64("docx") },
+        { name: "logo.png", data: b64("png") },
+      ]),
+      "eml",
+      toPdf,
+      "separate",
+    );
+    expect(await pageWidths(pdf)).toEqual([200]);
+    // Only the message is converted; its header still names every file.
+    expect(seen.map((entry) => entry.name)).toEqual(["message.html"]);
+    expect(seen[0].html).toContain("a.pdf, b.docx, logo.png (not shown)");
+  });
+
   it("is just the message for an email without attachments", async () => {
     const { toPdf } = fakeConverter();
     expect(await pageWidths(await emailToPdf(eml([]), "eml", toPdf))).toEqual([

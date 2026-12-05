@@ -9,7 +9,8 @@ import type {
 import {
   PROJECT_RECENT_ITEM_PAGE_SIZE,
   SidebarProjectItem,
-  mergeProjectRecentItems,
+  projectChatItems,
+  projectReviewItems,
 } from "./SidebarProjectItem";
 
 vi.mock("next/image", () => ({
@@ -73,24 +74,37 @@ function renderItem(
   return { ...view, onExpandedChange, onOpenProject };
 }
 
-describe("mergeProjectRecentItems", () => {
-  it("interleaves chats and reviews newest first with project links", () => {
-    const items = mergeProjectRecentItems(
-      "p1",
-      [
-        chat("c1", "Old chat", "2026-10-01T00:00:00Z"),
-        chat("c2", null, "2026-10-04T00:00:00Z"),
-      ],
-      [review("r1", "Lease review", "2026-10-03T00:00:00Z")],
-    );
+describe("project sidebar items", () => {
+  it("sorts chats and reviews newest first with project links", () => {
+    const chats = projectChatItems("p1", [
+      chat("c1", "Old chat", "2026-10-01T00:00:00Z"),
+      chat("c2", null, "2026-10-04T00:00:00Z"),
+    ]);
+    const reviews = projectReviewItems("p1", [
+      review("r1", "Lease review", "2026-10-03T00:00:00Z"),
+      review("r2", "NDA review", "2026-10-06T00:00:00Z"),
+    ]);
 
-    expect(items.map((item) => [item.kind, item.title, item.href])).toEqual([
-      ["chat", "Untitled chat", "/projects/p1/assistant/chat/c2"],
-      ["review", "Lease review", "/projects/p1/tabular-reviews/r1"],
-      ["chat", "Old chat", "/projects/p1/assistant/chat/c1"],
+    expect(chats.map((item) => [item.title, item.href])).toEqual([
+      ["Untitled chat", "/projects/p1/assistant/chat/c2"],
+      ["Old chat", "/projects/p1/assistant/chat/c1"],
+    ]);
+    expect(reviews.map((item) => [item.title, item.href])).toEqual([
+      ["NDA review", "/projects/p1/tabular-reviews/r2"],
+      ["Lease review", "/projects/p1/tabular-reviews/r1"],
     ]);
   });
 });
+
+/** Clicks the reviews' See more until it has asked the server for a page. */
+async function seeMoreUntilReviewPageRequested() {
+  const before = vi.mocked(listTabularReviews).mock.calls.length;
+  for (let click = 0; click < 5; click += 1) {
+    fireEvent.click(await screen.findByRole("button", { name: "See more" }));
+    if (vi.mocked(listTabularReviews).mock.calls.length > before) return;
+  }
+  throw new Error("See more never requested another page of reviews");
+}
 
 describe("SidebarProjectItem", () => {
   beforeEach(() => {
@@ -117,19 +131,27 @@ describe("SidebarProjectItem", () => {
     expect(listProjectChats).not.toHaveBeenCalled();
   });
 
-  it("lists the project's chats and reviews newest first when expanded", async () => {
+  it("lists the project's sections with their recent items when expanded", async () => {
     const current = project();
     renderItem(current);
 
-    const links = await screen.findAllByRole("link");
-    expect(links.map((link) => link.getAttribute("aria-label"))).toEqual([
-      "Tabular review: Lease review",
-      "Chat: Due diligence",
+    await screen.findByRole("link", { name: "Chat: Due diligence" });
+    const links = screen.getAllByRole("link");
+    expect(
+      links.map((link) => [
+        link.getAttribute("aria-label") ?? link.textContent,
+        link.getAttribute("href"),
+      ]),
+    ).toEqual([
+      ["Documents", `/projects/${current.id}`],
+      ["Chats", `/projects/${current.id}/assistant`],
+      ["Chat: Due diligence", `/projects/${current.id}/assistant/chat/c1`],
+      ["Tabular reviews", `/projects/${current.id}/tabular-reviews`],
+      [
+        "Tabular review: Lease review",
+        `/projects/${current.id}/tabular-reviews/r1`,
+      ],
     ]);
-    expect(links[0]).toHaveAttribute(
-      "href",
-      `/projects/${current.id}/tabular-reviews/r1`,
-    );
     expect(listTabularReviews).toHaveBeenCalledWith(
       current.id,
       expect.objectContaining({
@@ -171,6 +193,23 @@ describe("SidebarProjectItem", () => {
     expect(
       await screen.findByRole("link", { name: "Chat: Due diligence" }),
     ).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Chats" })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+
+  it("marks the section whose page is open", async () => {
+    const current = project();
+    renderItem(current, {
+      pathname: `/projects/${current.id}/folders/f1`,
+    });
+
+    expect(
+      await screen.findByRole("link", { name: "Documents" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(
+      screen.getByRole("link", { name: "Tabular reviews" }),
+    ).not.toHaveAttribute("aria-current");
   });
 
   it("shows more rows with See more until everything is listed", async () => {
@@ -214,8 +253,7 @@ describe("SidebarProjectItem", () => {
     renderItem(current);
 
     await screen.findByRole("link", { name: "Tabular review: Review 9" });
-    fireEvent.click(screen.getByRole("button", { name: "See more" }));
-    fireEvent.click(await screen.findByRole("button", { name: "See more" }));
+    await seeMoreUntilReviewPageRequested();
 
     expect(
       await screen.findByRole("link", { name: "Tabular review: Oldest review" }),
@@ -248,7 +286,7 @@ describe("SidebarProjectItem", () => {
     });
     await screen.findByRole("link", { name: "Tabular review: Review 9" });
 
-    fireEvent.click(screen.getByRole("button", { name: "See more" }));
+    await seeMoreUntilReviewPageRequested();
     await waitFor(() =>
       expect(listTabularReviews).toHaveBeenCalledWith(
         current.id,
@@ -313,7 +351,7 @@ describe("SidebarProjectItem", () => {
     });
     await screen.findByRole("link", { name: "Tabular review: Review 9" });
 
-    fireEvent.click(screen.getByRole("button", { name: "See more" }));
+    await seeMoreUntilReviewPageRequested();
     await waitFor(() => expect(laterPageCalls).toBe(1));
 
     rerender(
@@ -343,14 +381,18 @@ describe("SidebarProjectItem", () => {
     );
   });
 
-  it("shows an empty state", async () => {
+  it("shows only the section links for an empty project", async () => {
     vi.mocked(listProjectChats).mockResolvedValue([]);
     vi.mocked(listTabularReviews).mockResolvedValue([]);
-    renderItem(project());
+    const { container } = renderItem(project());
 
+    await waitFor(() =>
+      expect(container.querySelector(".animate-pulse")).toBeNull(),
+    );
     expect(
-      await screen.findByText("No chats or reviews yet"),
-    ).toBeInTheDocument();
+      screen.getAllByRole("link").map((link) => link.textContent),
+    ).toEqual(["Documents", "Chats", "Tabular reviews"]);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("still lists chats when only the reviews request fails, with a retry", async () => {
@@ -361,7 +403,7 @@ describe("SidebarProjectItem", () => {
       await screen.findByRole("link", { name: "Chat: Due diligence" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Some items could not be loaded.",
+      "Could not load items.",
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
@@ -371,7 +413,7 @@ describe("SidebarProjectItem", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("offers a retry instead of the empty state when one request fails", async () => {
+  it("offers a retry in the section whose request failed", async () => {
     vi.mocked(listProjectChats).mockRejectedValueOnce(new Error("boom"));
     vi.mocked(listTabularReviews).mockResolvedValueOnce([]);
     renderItem(project());
@@ -379,9 +421,7 @@ describe("SidebarProjectItem", () => {
     expect(
       await screen.findByRole("button", { name: "Retry" }),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByText("No chats or reviews yet"),
-    ).not.toBeInTheDocument();
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
 
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(
@@ -429,7 +469,10 @@ describe("SidebarProjectItem", () => {
     vi.mocked(listTabularReviews).mockRejectedValueOnce(new Error("boom"));
     renderItem(project());
 
-    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    // Each section offers its own retry; either reloads both.
+    const retries = await screen.findAllByRole("button", { name: "Retry" });
+    expect(retries).toHaveLength(2);
+    fireEvent.click(retries[0]);
 
     await waitFor(() =>
       expect(

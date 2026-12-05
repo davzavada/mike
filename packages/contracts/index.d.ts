@@ -792,3 +792,22 @@ export interface AuditActorPage {
   users: AuditActor[];
   nextOffset: number | null;
 }
+
+/** A document on one side of an email's link to its stored attachments. */
+export interface EmailLinkedDocument {
+  id: string;
+  filename: string;
+  file_type: string | null;
+  status: string;
+}
+
+/**
+ * GET /single-documents/:id/email-links. An uploaded email's attachments are
+ * documents of their own; each side is listed only when the caller may open it.
+ */
+export interface EmailLinks {
+  /** The email this document arrived attached to. */
+  parent: EmailLinkedDocument | null;
+  /** This email's attachments, in the order the message lists them. */
+  attachments: EmailLinkedDocument[];
+}

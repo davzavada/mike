@@ -118,6 +118,11 @@ import {
 } from "./courtlistenerTurnState";
 import type { Db } from "../../../../lib/supabase";
 import { renderTableCells } from "./tableCells";
+import {
+  calculateCzechDeadline,
+  DeadlineInputError,
+  type DeadlineInput,
+} from "../../../../lib/czechDeadlines";
 import { log } from "../../../../lib/log";
 
 /**
@@ -2406,6 +2411,51 @@ export async function runToolCalls(
           console.error("[replicate-document] failed", reportToolFailure(e));
           fail("replicate_document failed");
         }
+      }
+    } else if (tc.function.name === "calculate_czech_deadline") {
+      // Dates are computed here, never by the model (lib/czechDeadlines.ts).
+      const delivery = args.deemed_delivery as Record<string, unknown> | undefined;
+      const input: DeadlineInput = {
+        eventDate: typeof args.event_date === "string" ? args.event_date : undefined,
+        deemedDelivery: delivery
+          ? {
+              channel: delivery.channel === "post" ? "post" : "data_box",
+              availableOn: String(delivery.available_on ?? ""),
+              collectedOn:
+                typeof delivery.collected_on === "string" && delivery.collected_on
+                  ? delivery.collected_on
+                  : undefined,
+            }
+          : undefined,
+        count: Number(args.count),
+        unit: args.unit as DeadlineInput["unit"],
+        regime: args.regime === "tax" ? "tax" : "civil",
+      };
+      try {
+        const result = calculateCzechDeadline(input);
+        toolResults.push({
+          role: "tool",
+          tool_call_id: tc.id,
+          content: JSON.stringify({
+            end_date: result.endDate,
+            end_date_czech: result.endDateCzech,
+            trigger_date: result.triggerDate,
+            steps: result.steps,
+            note: "A draft for the lawyer to verify. State whether filing on the last day suffices or the filing must reach the court by then.",
+          }),
+        });
+      } catch (error) {
+        toolResults.push({
+          role: "tool",
+          tool_call_id: tc.id,
+          content: JSON.stringify({
+            error:
+              error instanceof DeadlineInputError
+                ? error.message
+                : "The deadline could not be calculated.",
+          }),
+        });
+        if (!(error instanceof DeadlineInputError)) reportToolFailure(error);
       }
     } else if (tc.function.name === "generate_docx") {
       const title = args.title as string;

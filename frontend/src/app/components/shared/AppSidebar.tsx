@@ -95,8 +95,8 @@ const RECENT_PROJECT_PAGE_SIZE = 10;
 // A cap, not a fixed height: a few projects take only the room they need,
 // and many scroll, which is what pages in the rest.
 const RECENT_PROJECT_LIST_HEIGHT_CLASS = "max-h-44";
-// Room for an expanded project's recent chats and reviews.
-const RECENT_PROJECT_LIST_EXPANDED_HEIGHT_CLASS = "max-h-64";
+// Room for an expanded project's three sections and their recent items.
+const RECENT_PROJECT_LIST_EXPANDED_HEIGHT_CLASS = "max-h-96";
 const recentProjectsCache = new Map<
     string,
     { projects: Project[]; hasMore: boolean }

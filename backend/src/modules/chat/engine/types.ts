@@ -16,6 +16,8 @@ export type DocStore = Map<
     filename: string;
     /** Identifies source material that must be copied before it is edited. */
     source_kind?: "document" | "library_template" | "workflow_asset";
+    /** An email whose attachments are documents of their own: read its message alone. */
+    email_attachments_separate?: boolean;
     /**
      * Request-scoped plain text that is already available in memory. Inline
      * documents still flow through read_document so their body only reaches

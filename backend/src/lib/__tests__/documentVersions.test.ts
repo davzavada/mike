@@ -99,6 +99,7 @@ describe("loadActiveVersion", () => {
             size_bytes: 1024,
             page_count: 12,
             textless_page_count: 2,
+            email_attachments_separate: false,
         });
     });
 
@@ -178,6 +179,7 @@ describe("loadActiveVersion", () => {
             size_bytes: null,
             page_count: null,
             textless_page_count: null,
+            email_attachments_separate: false,
         });
     });
 });
@@ -207,6 +209,7 @@ describe("attachActiveVersionPaths", () => {
             size_bytes: null,
             page_count: null,
             textless_page_count: null,
+            email_attachments_separate: false,
         });
     });
 
@@ -239,6 +242,7 @@ describe("attachActiveVersionPaths", () => {
             size_bytes: 1024,
             page_count: 12,
             textless_page_count: 2,
+            email_attachments_separate: false,
         });
         expect(docs[1]).toMatchObject({
             storage_path: "documents/u/doc-2/source.docx",

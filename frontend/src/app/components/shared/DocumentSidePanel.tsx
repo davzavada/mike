@@ -38,6 +38,10 @@ import {
     LIQUID_GLASS_SUBTLE_CLASS,
 } from "@/app/components/ui/liquid-surface";
 import { formatBytes } from "@/app/components/projects/ProjectPageParts";
+import {
+    EmailLinksSection,
+    hasEmailLinks,
+} from "@/app/components/documents/EmailLinksSection";
 
 const MIN_DOC_COLUMN_WIDTH = 420;
 const DEFAULT_DOC_COLUMN_WIDTH = 620;
@@ -86,6 +90,11 @@ interface DocumentSidePanelProps {
     /** Read-only panels only: copies the document into the caller's collection. */
     onAdd?: (doc: Document) => void;
     addLabel?: string;
+    /**
+     * Opens another document in this panel: an email's attachment, or the
+     * email an attachment came from. Without it those links are not shown.
+     */
+    onOpenDocument?: (documentId: string) => void;
 }
 
 export function DocumentSidePanel({
@@ -110,6 +119,7 @@ export function DocumentSidePanel({
     onDelete,
     onAdd,
     addLabel = "Add",
+    onOpenDocument,
 }: DocumentSidePanelProps) {
     const [mounted, setMounted] = useState(false);
     const [uploading, setUploading] = useState(false);
@@ -781,6 +791,12 @@ export function DocumentSidePanel({
                                 </p>
                             )}
                         </div>
+                        {onOpenDocument && hasEmailLinks(doc) && (
+                            <EmailLinksSection
+                                doc={doc}
+                                onOpenDocument={onOpenDocument}
+                            />
+                        )}
                     </div>
 
                     {!readOnly && (

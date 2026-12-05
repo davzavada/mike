@@ -47,6 +47,8 @@ interface VersionPathRow extends DocRow {
     size_bytes?: number | null;
     page_count?: number | null;
     textless_page_count?: number | null;
+    /** An email whose attachments are documents of their own. */
+    email_attachments_separate?: boolean;
 }
 
 export interface ActiveVersion {
@@ -61,6 +63,8 @@ export interface ActiveVersion {
     size_bytes: number | null;
     page_count: number | null;
     textless_page_count: number | null;
+    /** An email whose attachments are documents of their own. */
+    email_attachments_separate?: boolean;
 }
 
 /**
@@ -90,7 +94,7 @@ export async function loadActiveVersion(
     const { data: v } = await db
         .from("document_versions")
         .select(
-            "id, document_id, storage_path, pdf_storage_path, version_number, filename, source, file_type, size_bytes, page_count, textless_page_count, text_revision",
+            "id, document_id, storage_path, pdf_storage_path, version_number, filename, source, file_type, size_bytes, page_count, textless_page_count, text_revision, email_attachments_separate",
         )
         .eq("id", targetVersionId)
         .is("deleted_at", null)
@@ -109,6 +113,7 @@ export async function loadActiveVersion(
         page_count: (v.page_count as number | null) ?? null,
         textless_page_count:
             (v.textless_page_count as number | null) ?? null,
+        email_attachments_separate: v.email_attachments_separate === true,
     };
 }
 
@@ -160,6 +165,7 @@ export async function attachActiveVersionPaths<T extends VersionPathRow>(
             d.page_count = null;
             d.textless_page_count = null;
             d.content_sha256 = null;
+            d.email_attachments_separate = false;
         }
         return docs;
     }
@@ -172,7 +178,7 @@ export async function attachActiveVersionPaths<T extends VersionPathRow>(
             db
                 .from("document_versions")
                 .select(
-                    "id, storage_path, pdf_storage_path, version_number, filename, source, file_type, size_bytes, page_count, textless_page_count, content_sha256, text_revision",
+                    "id, storage_path, pdf_storage_path, version_number, filename, source, file_type, size_bytes, page_count, textless_page_count, content_sha256, text_revision, email_attachments_separate",
                 )
                 .in("id", batch)
                 .is("deleted_at", null),
@@ -191,6 +197,7 @@ export async function attachActiveVersionPaths<T extends VersionPathRow>(
             textless_page_count: number | null;
             text_revision?: string;
             content_sha256: string | null;
+            email_attachments_separate: boolean;
         }
     >();
     for (const r of (rows ?? []) as {
@@ -206,6 +213,7 @@ export async function attachActiveVersionPaths<T extends VersionPathRow>(
         textless_page_count: number | null;
         text_revision?: string;
         content_sha256: string | null;
+        email_attachments_separate?: boolean | null;
     }[]) {
         byId.set(r.id, {
             text_revision: r.text_revision,
@@ -219,6 +227,7 @@ export async function attachActiveVersionPaths<T extends VersionPathRow>(
             page_count: r.page_count ?? null,
             textless_page_count: r.textless_page_count ?? null,
             content_sha256: r.content_sha256 ?? null,
+            email_attachments_separate: r.email_attachments_separate === true,
         });
     }
     for (const d of docs) {
@@ -234,6 +243,7 @@ export async function attachActiveVersionPaths<T extends VersionPathRow>(
         d.page_count = v?.page_count ?? null;
         d.textless_page_count = v?.textless_page_count ?? null;
         d.content_sha256 = v?.content_sha256 ?? null;
+        d.email_attachments_separate = v?.email_attachments_separate ?? false;
     }
     return docs;
 }
