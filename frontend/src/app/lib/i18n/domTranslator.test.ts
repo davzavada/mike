@@ -149,6 +149,23 @@ describe("a name a person gave something", () => {
         expect(named("Search warrant memo: Was it specific?", own)).toBeNull();
     });
 
+    it("does not look for a one-character name, nor read the whole page for one", () => {
+        const filler = Array.from({ length: 1600 }, (_, index) => `<i>${index}</i>`).join("");
+        document.body.innerHTML = `
+            <div><button aria-label="Delete X">x</button><span>X</span></div>
+            <div>${filler}<button aria-label="Delete Far.pdf">x</button></div>
+            <span>Far.pdf</span>`;
+        const stop = translatePage(document.body, { translate: guarded });
+        const [short, far] = document.querySelectorAll("button");
+        // Too short to tell a name from a word: nothing proves the label was
+        // built around it, so it stays whole.
+        expect(short.getAttribute("aria-label")).toBe("Delete X");
+        // The name is shown, but past the text the search reads.
+        expect(far.getAttribute("aria-label")).toBe("Delete Far.pdf");
+        stop();
+        document.body.innerHTML = "";
+    });
+
     it("keeps its text, its tooltip and a label that repeats it", () => {
         document.body.innerHTML = `
             <ul>
@@ -293,5 +310,82 @@ describe("translatePage", () => {
         document.querySelector("p")!.firstChild!.nodeValue = "Save";
         await settled();
         expect(document.querySelector("p")!.textContent).toBe("Save");
+    });
+});
+
+describe("createTranslator edge cases", () => {
+    it("ignores plural forms given for a string without a count", () => {
+        const plural = createTranslator({
+            Files: { one: "Soubor", few: "Soubory", other: "Souborů" },
+        });
+        expect(plural("Files")).toBeNull();
+    });
+
+    it("leaves an empty ending empty and a missing value blank", () => {
+        expect(translate("delete 1 project")).toBe("smazat 1 projekt");
+        const extra = createTranslator({ "Open the file {1}": "Otevřít soubor {1}{2}" });
+        expect(extra("Open the file 7")).toBe("Otevřít soubor 7");
+    });
+
+    it("keeps translating after its cache fills up", () => {
+        for (let index = 0; index < 5002; index += 1) translate(`Unknown ${index}`);
+        expect(translate("Save")).toBe("Uložit");
+    });
+});
+
+describe("translatePage bookkeeping", () => {
+    let stop: (() => void) | undefined;
+    const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    afterEach(() => {
+        stop?.();
+        stop = undefined;
+        document.body.innerHTML = "";
+    });
+
+    it("forgets an attribute React removes, translated or not", async () => {
+        document.body.innerHTML = '<button title="Save">Save</button><a title="Elsewhere">x</a>';
+        stop = translatePage(document.body, { translate });
+        const button = document.querySelector("button")!;
+        const link = document.querySelector("a")!;
+        button.removeAttribute("title");
+        link.removeAttribute("title");
+        await settled();
+        expect(button.hasAttribute("title")).toBe(false);
+        // Stopping restores nothing that is gone.
+        stop();
+        stop = undefined;
+        expect(button.hasAttribute("title")).toBe(false);
+        expect(button.textContent).toBe("Save");
+    });
+
+    it("translates a text node added on its own and ignores comments", async () => {
+        document.body.innerHTML = "<div></div>";
+        stop = translatePage(document.body, { translate });
+        const comment = document.createComment("Save");
+        document.body.append(document.createTextNode("Save"), comment);
+        await settled();
+        comment.data = "Save again";
+        await settled();
+        expect(document.body.lastChild).toBe(comment);
+        expect(comment.data).toBe("Save again");
+        expect(document.body.childNodes[1].nodeValue).toBe("Uložit");
+    });
+
+    it("forgets nodes React dropped once it has seen many", async () => {
+        document.body.innerHTML = Array.from(
+            { length: 2001 },
+            () => '<button title="Save">Save</button>',
+        ).join("");
+        stop = translatePage(document.body, { translate });
+        document.body.innerHTML = "";
+        const added = document.createElement("p");
+        added.textContent = "Save";
+        document.body.append(added);
+        await settled();
+        expect(added.textContent).toBe("Uložit");
+        stop();
+        stop = undefined;
+        expect(added.textContent).toBe("Save");
     });
 });

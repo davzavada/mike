@@ -83,3 +83,18 @@ describe("interface language", () => {
         expect(getInterfaceLanguage()).toBe("cs");
     });
 });
+
+describe("interface language without storage", () => {
+    it("is English when the browser blocks storage", () => {
+        const getItem = vi
+            .spyOn(Storage.prototype, "getItem")
+            .mockImplementation(() => {
+                throw new Error("blocked");
+            });
+        try {
+            expect(loadInterfaceLanguage()).toBe("en");
+        } finally {
+            getItem.mockRestore();
+        }
+    });
+});

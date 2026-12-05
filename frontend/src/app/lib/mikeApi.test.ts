@@ -8,6 +8,7 @@ import type { AssistantEvent, Chat } from "@/app/components/shared/types";
 import { subscribeTabularReviewChanges } from "./tabularReviewChanges";
 import { getTabularReviewHistoryStatuses } from "./mikeApi";
 import { getEmailLinks, importGmailMessages, importGoogleDriveFiles, listGmailMessagesForImport } from "./mikeApi";
+import { completeClaudeSubscriptionLogin, disconnectClaudeSubscription, getClaudeSubscriptionUsage, startClaudeSubscriptionLogin } from "./mikeApi";
 
 // Backend 5xx responses are reported to Sentry from the client with the
 // request id; the reporter is mocked so these tests assert the call, and
@@ -3962,6 +3963,32 @@ describe("email links and imports", () => {
             project_id: "p1",
             folder_id: null,
             file_ids: ["d1"],
+        });
+    });
+});
+
+describe("Claude subscription", () => {
+    it("reads usage, starts and completes a login, and disconnects", async () => {
+        fetchMock.mockImplementation(async () => jsonResponse({}));
+
+        await getClaudeSubscriptionUsage();
+        expect(lastFetchCall().url).toBe("/api/user/claude-subscription/usage");
+
+        await startClaudeSubscriptionLogin();
+        expect(lastFetchCall()).toMatchObject({
+            url: "/api/user/claude-subscription/login",
+            init: expect.objectContaining({ method: "POST" }),
+        });
+
+        await completeClaudeSubscriptionLogin("code-1");
+        const complete = lastFetchCall();
+        expect(complete.url).toBe("/api/user/claude-subscription/login/complete");
+        expect(JSON.parse(String(complete.init.body))).toEqual({ code: "code-1" });
+
+        await disconnectClaudeSubscription();
+        expect(lastFetchCall()).toMatchObject({
+            url: "/api/user/claude-subscription",
+            init: expect.objectContaining({ method: "DELETE" }),
         });
     });
 });
