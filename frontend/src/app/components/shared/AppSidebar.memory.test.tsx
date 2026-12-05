@@ -249,12 +249,12 @@ describe("AppSidebar account dropdown", () => {
 
     expect(
       await screen.findByRole("button", {
-        name: "Hide recent chats and reviews in Open matter",
+        name: "Hide the agent, files and reviews of Open matter",
       }),
     ).toHaveAttribute("aria-expanded", "true");
     expect(
       screen.getByRole("button", {
-        name: "Show recent chats and reviews in Other matter",
+        name: "Show the agent, files and reviews of Other matter",
       }),
     ).toHaveAttribute("aria-expanded", "false");
     // The expanded button can render before the row's loading effect runs.
@@ -273,11 +273,11 @@ describe("AppSidebar account dropdown", () => {
     render(<AppSidebar isOpen onToggle={vi.fn()} />);
 
     const toggle = await screen.findByRole("button", {
-      name: "Hide recent chats and reviews in Open matter",
+      name: "Hide the agent, files and reviews of Open matter",
     });
     const list = toggle.closest(".overflow-y-auto");
-    expect(list).toHaveClass("max-h-64");
-    expect(list).not.toHaveClass("h-64");
+    expect(list).toHaveClass("max-h-80");
+    expect(list).not.toHaveClass("h-80");
 
     await user.click(toggle);
 

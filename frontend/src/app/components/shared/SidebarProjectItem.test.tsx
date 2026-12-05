@@ -109,7 +109,7 @@ describe("SidebarProjectItem", () => {
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Show recent chats and reviews in Atlas",
+        name: "Show the agent, files and reviews of Atlas",
       }),
     );
 
@@ -121,12 +121,25 @@ describe("SidebarProjectItem", () => {
     const current = project();
     renderItem(current);
 
-    const links = await screen.findAllByRole("link");
+    await screen.findByRole("link", { name: "Chat: Due diligence" });
+    const links = screen.getAllByRole("link");
     expect(links.map((link) => link.getAttribute("aria-label"))).toEqual([
+      "Agent: Atlas",
+      "Files: Atlas",
+      "Tabular Reviews: Atlas",
       "Tabular review: Lease review",
       "Chat: Due diligence",
     ]);
     expect(links[0]).toHaveAttribute(
+      "href",
+      `/projects/${current.id}/assistant/chat`,
+    );
+    expect(links[1]).toHaveAttribute("href", `/projects/${current.id}`);
+    expect(links[2]).toHaveAttribute(
+      "href",
+      `/projects/${current.id}/tabular-reviews`,
+    );
+    expect(links[3]).toHaveAttribute(
       "href",
       `/projects/${current.id}/tabular-reviews/r1`,
     );
@@ -343,14 +356,28 @@ describe("SidebarProjectItem", () => {
     );
   });
 
-  it("shows an empty state", async () => {
+  it("shows only the project's sections when it has no chats or reviews", async () => {
     vi.mocked(listProjectChats).mockResolvedValue([]);
     vi.mocked(listTabularReviews).mockResolvedValue([]);
     renderItem(project());
 
+    await waitFor(() => expect(listTabularReviews).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.getAllByRole("link")).toHaveLength(3),
+    );
+    expect(screen.getByRole("link", { name: "Agent: Atlas" })).toBeInTheDocument();
+  });
+
+  it("highlights the section the reader is in", async () => {
+    const current = project();
+    renderItem(current, { pathname: `/projects/${current.id}/tabular-reviews` });
+
     expect(
-      await screen.findByText("No chats or reviews yet"),
-    ).toBeInTheDocument();
+      await screen.findByRole("link", { name: "Tabular Reviews: Atlas" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(
+      screen.getByRole("link", { name: "Agent: Atlas" }),
+    ).not.toHaveAttribute("aria-current");
   });
 
   it("still lists chats when only the reviews request fails, with a retry", async () => {
@@ -379,9 +406,6 @@ describe("SidebarProjectItem", () => {
     expect(
       await screen.findByRole("button", { name: "Retry" }),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByText("No chats or reviews yet"),
-    ).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(

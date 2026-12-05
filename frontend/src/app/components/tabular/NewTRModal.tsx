@@ -82,6 +82,11 @@ interface Props {
     projectId?: string;
     projectName?: string;
     projectCmNumber?: string | null;
+    /**
+     * Preselect only these project documents instead of all of them, for a
+     * review started from a document's row.
+     */
+    initialDocumentIds?: string[];
 }
 
 /** Collects tabular-review configuration and pending access choices before creating a review. */
@@ -95,6 +100,7 @@ function NewTRModalForWorkspace({
     projectId,
     projectName,
     projectCmNumber,
+    initialDocumentIds,
 }: Props) {
     // A document uploaded on its own belongs to the workspace it is
     // uploaded in.
@@ -250,7 +256,13 @@ function NewTRModalForWorkspace({
         if (preselectedProjectDocsRef.current || !projectModeDocs.length)
             return;
         preselectedProjectDocsRef.current = true;
-        setSelectedDocuments(projectModeDocs);
+        const only = initialDocumentIds?.length
+            ? new Set(initialDocumentIds)
+            : null;
+        const chosen = only
+            ? projectModeDocs.filter((doc) => only.has(doc.id))
+            : [];
+        setSelectedDocuments(chosen.length ? chosen : projectModeDocs);
     }, [open, isProjectMode, projectModeDocsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
     if (!open) return null;

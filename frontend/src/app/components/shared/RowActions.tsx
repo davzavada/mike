@@ -11,8 +11,10 @@ import {
     Hash,
     History,
     Loader2,
+    MessageSquare,
     Pencil,
     Plus,
+    Table2,
     Trash2,
     Upload,
     X,
@@ -26,6 +28,7 @@ import {
     Dropdown,
     DropdownContent,
     DropdownItem,
+    DropdownSeparator,
     DropdownTrigger,
 } from "@mike/ui";
 import { notifyError } from "@/app/lib/userFacingError";
@@ -36,6 +39,12 @@ export { CLOSE_ROW_ACTIONS_EVENT, closeRowActionMenus };
 export type RowAddStatus = "idle" | "pending" | "complete";
 
 interface Props {
+    /** Opens the project's agent with this row attached to the message. */
+    onAddToAgent?: () => void;
+    /** Starts a tabular review with this row preselected. */
+    onAddToReview?: () => void;
+    addToAgentLabel?: string;
+    addToReviewLabel?: string;
     onDeselect?: () => void;
     onView?: () => void;
     /** Copies the row into the caller's own collection; `addLabel` names it. */
@@ -83,6 +92,10 @@ type RowActionMenuItemsProps = Props & {
  * `DropdownAtPoint` does for a right-click menu.
  */
 export function RowActionMenuItems({
+    onAddToAgent,
+    onAddToReview,
+    addToAgentLabel = "Add to Agent",
+    addToReviewLabel = "Add to Tabular Review",
     onDeselect,
     onView,
     onAdd,
@@ -139,6 +152,19 @@ export function RowActionMenuItems({
 
     return (
         <>
+            {onAddToAgent && (
+                <DropdownItem onSelect={run(onAddToAgent)}>
+                    <MessageSquare className="h-3.5 w-3.5" />
+                    {addToAgentLabel}
+                </DropdownItem>
+            )}
+            {onAddToReview && (
+                <DropdownItem onSelect={run(onAddToReview)}>
+                    <Table2 className="h-3.5 w-3.5" />
+                    {addToReviewLabel}
+                </DropdownItem>
+            )}
+            {(onAddToAgent || onAddToReview) && <DropdownSeparator />}
             {onDeselect && (
                 <DropdownItem onSelect={run(onDeselect)}>
                     <X className="h-3.5 w-3.5" />
