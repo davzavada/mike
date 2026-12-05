@@ -2,7 +2,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { DocIndex, DocStore } from "../../types";
 import type { Db } from "../../../../../lib/supabase";
 const mocks = vi.hoisted(() => ({ active: vi.fn(), text: vi.fn(), extract: vi.fn(), bytes: vi.fn() }));
-vi.mock("../../../../../lib/documentVersions", async load => ({ ...await load<object>(), loadActiveVersion: mocks.active }));
+// No open assistant draft: reads resolve the active version.
+vi.mock("../../../../../lib/documentVersions", async load => ({ ...await load<object>(), loadActiveVersion: mocks.active, loadOpenDraftVersion: async () => null }));
 vi.mock("../../../../../lib/documentTextCache", async load => ({ ...await load<object>(), loadVersionTextState: mocks.text }));
 vi.mock("../../../../documents/documents.service", async load => ({ ...await load<object>(), loadCurrentVersionBytes: mocks.bytes }));
 vi.mock("../../../../../lib/extraction/isolated", async load => ({ ...await load<object>(), withExtractionRequest: (work: (extract: typeof mocks.extract) => unknown) => work(mocks.extract) }));

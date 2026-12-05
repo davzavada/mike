@@ -399,6 +399,12 @@ export async function runToolCalls(
     /** A subagent scoped to its docStore's documents: searches stay inside them. */
     documentsScoped?: boolean;
     /**
+     * edit_document writes into the document's open draft instead of a new
+     * active version (the web chats). The user then saves, replaces or
+     * downloads the draft; the original stays unchanged until then.
+     */
+    editsAsDrafts?: boolean;
+    /**
      * The turn's abort signal. Calls run one after another, so a turn stopped
      * by Stop or a stream deadline starts none of the batch's remaining tools
      * (their document edits, creations and connector writes included).
@@ -432,6 +438,7 @@ export async function runToolCalls(
   } = results;
   const approvalItems: ConnectorApprovalItem[] = [];
   const documentLocks = options.documentLocks ?? createKeyedLock();
+  const editsAsDrafts = options.editsAsDrafts === true;
   const courtState: CourtlistenerTurnState = courtlistenerState ?? {
     casesByClusterId: new Map(),
   };
@@ -1963,12 +1970,15 @@ export async function runToolCalls(
               userEmail: options.userEmail ?? null,
               edits,
               db,
-              reuseVersion: turnEditState?.get(indexed.document_id),
+              // A draft already collapses every edit into one row.
+              ...(editsAsDrafts
+                ? { asDraft: true }
+                : { reuseVersion: turnEditState?.get(indexed.document_id) }),
               signal: options.signal,
             });
             // Stopped while the source downloaded: nothing was written.
             if (!edited.ok && stopped()) return null;
-            if (edited.ok) {
+            if (edited.ok && !edited.draft) {
               turnEditState?.set(indexed.document_id, {
                 versionId: edited.version_id,
                 versionNumber: edited.version_number,
@@ -2026,7 +2036,19 @@ export async function runToolCalls(
               version_number: result.version_number,
               applied: result.annotations.length,
               errors: result.errors,
+              ...(result.draft
+                ? {
+                    draft: true,
+                    draft_notice:
+                      "These edits are saved as tracked changes in a draft of the document, not in the document itself. The original document is unchanged until the user saves the draft as a new document, replaces the original with it, or downloads it. Further edit_document calls on this document add to the same draft, and read_document now returns the draft's text.",
+                  }
+                : {}),
               next_required_action: [
+                ...(result.draft
+                  ? [
+                      `Tell the user plainly that the edits are in a draft they can save as a new document, use to replace the original, or download, and that the original is unchanged until they do. Do not claim the original document was changed.`,
+                    ]
+                  : []),
                 `The edited document remains available as doc_id "${docId}".`,
                 `Before making factual claims about the edited document's final contents, call read_document with doc_id "${docId}" and base the response on that returned text.`,
                 `Do not include download links or URLs in your prose response; the edited document card is shown automatically by the UI.`,

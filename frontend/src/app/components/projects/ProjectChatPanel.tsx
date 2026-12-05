@@ -916,6 +916,7 @@ export function ProjectChatPanel({
                                             resolvedEditStatuses
                                         }
                                         onOpenDocument={onOpenDocument}
+                                        onDraftSaved={onProjectMutated}
                                         onEditError={onEditError}
                                         onEditResolved={onEditResolved}
                                     />

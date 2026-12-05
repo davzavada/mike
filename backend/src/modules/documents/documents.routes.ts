@@ -31,6 +31,10 @@ import {
     renameVersion,
     deleteVersion,
     resolveEdit,
+    getDraft,
+    replaceWithDraft,
+    saveDraftAsNew,
+    discardDraft,
 } from "./documents.service";
 
 export const documentsRouter = Router();
@@ -439,6 +443,73 @@ documentsRouter.post(
     "/:documentId/edits/:editId/reject",
     requireAuth,
     asyncRoute(async (req, res) => handleEditResolution(req, res, "reject")),
+);
+
+// Assistant drafts. edit_document in a chat writes its tracked changes into
+// one open draft per document; these routes read it and let the user replace
+// the document with it, save it as a new document, or discard it.
+function draftActor(
+    req: import("express").Request<ParamsFlatDictionary>,
+    res: import("express").Response,
+) {
+    return {
+        documentId: req.params.documentId,
+        versionId: req.params.versionId,
+        userId: res.locals.userId as string,
+        userEmail: res.locals.userEmail as string | undefined,
+    };
+}
+
+// GET /single-documents/:documentId/drafts/:versionId
+documentsRouter.get(
+    "/:documentId/drafts/:versionId",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+        setOperation("documents.draft");
+        const result = await getDraft(createServerSupabase(), draftActor(req, res));
+        if (!result.ok) return void sendServiceFailure(res, result);
+        res.json(result.data);
+    }),
+);
+
+// POST /single-documents/:documentId/drafts/:versionId/replace
+documentsRouter.post(
+    "/:documentId/drafts/:versionId/replace",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+        setOperation("documents.draft");
+        const result = await replaceWithDraft(createServerSupabase(), draftActor(req, res));
+        if (!result.ok) return void sendServiceFailure(res, result);
+        res.json(result.data);
+    }),
+);
+
+// POST /single-documents/:documentId/drafts/:versionId/save-as-new
+// Optional body `{ "filename": "…" }`.
+documentsRouter.post(
+    "/:documentId/drafts/:versionId/save-as-new",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+        setOperation("documents.draft");
+        const result = await saveDraftAsNew(createServerSupabase(), {
+            ...draftActor(req, res),
+            filename: req.body?.filename,
+        });
+        if (!result.ok) return void sendServiceFailure(res, result);
+        res.json(result.data);
+    }),
+);
+
+// DELETE /single-documents/:documentId/drafts/:versionId
+documentsRouter.delete(
+    "/:documentId/drafts/:versionId",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+        setOperation("documents.draft");
+        const result = await discardDraft(createServerSupabase(), draftActor(req, res));
+        if (!result.ok) return void sendServiceFailure(res, result);
+        res.json(result.data);
+    }),
 );
 
 documentsRouter.use(routerErrorHandler("[documents]"));

@@ -19,6 +19,7 @@ import { buildDownloadUrl } from "../../../../lib/downloadTokens";
 import {
   contentSha256,
   loadActiveVersion,
+  loadOpenDraftVersion,
 } from "../../../../lib/documentVersions";
 import {
   type DocStore,
@@ -1142,7 +1143,11 @@ export async function getTurnReadIdentity(params: {
     };
   }
   if (documentId && db) {
-    const active = await loadActiveVersion(documentId, db);
+    // An open assistant draft wins over the active version, so the model
+    // reads (and finds in) the edits it made, in this turn or an earlier one.
+    const active =
+      (await loadOpenDraftVersion(documentId, db)) ??
+      (await loadActiveVersion(documentId, db));
     if (active?.storage_path) {
       return {
         // A reused version keeps its id but moves to a new file.

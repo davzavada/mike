@@ -148,15 +148,18 @@ describe("DocDownloadBlock", () => {
         );
 
         const name = screen.getByText("agreement");
-        // Compact by default; the full size applies only in a wide container.
-        expect(name).toHaveClass("truncate", "text-sm", "@md:text-lg");
+        // One modest size at every width: the name is a label, not a heading.
+        expect(name).toHaveClass("truncate", "text-sm");
+        expect(name).not.toHaveClass("@md:text-lg");
         expect(name).toHaveAttribute("title", "agreement");
         expect(screen.queryByText("DOCX")).not.toBeInTheDocument();
+        // Documents have no visible versions.
+        expect(screen.queryByText("V2")).not.toBeInTheDocument();
         expect(
             container.querySelector(
                 'img[src*="/icons/file-types/word.svg"]',
             ),
-        ).toHaveClass("h-3.5", "w-3.5", "@md:h-4", "@md:w-4");
+        ).toHaveClass("h-5", "w-5");
     });
 });
 

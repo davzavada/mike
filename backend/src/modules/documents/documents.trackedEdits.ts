@@ -2,12 +2,21 @@
 // document version with one document_edits row per change, which the user
 // later accepts or rejects. The assistant's edit_document tool and playbook
 // reviews both write through here, so version creation stays in this module.
+//
+// The chat assistant writes with `asDraft`: its edits land in the document's
+// one open draft (a version row that is never current until the user replaces
+// the document with it, saves it as a new document, or discards it), and the
+// active version is left untouched.
 
 import crypto from "node:crypto";
 import type { EditAnnotation } from "@mike/contracts";
 import { can, ensureDocAccess } from "../../lib/access";
 import { applyTrackedEdits, type EditInput } from "../../lib/docxTrackedChanges";
-import { contentSha256, loadActiveVersion } from "../../lib/documentVersions";
+import {
+  contentSha256,
+  loadActiveVersion,
+  loadOpenDraftVersion,
+} from "../../lib/documentVersions";
 import { buildDownloadUrl } from "../../lib/downloadTokens";
 import { deleteFileBestEffort, downloadFile, uploadFile } from "../../lib/storage";
 import { reportError } from "../../lib/observability/sentry";
@@ -61,6 +70,13 @@ export async function applyTrackedEditsToDocument(params: {
     storagePath: string;
   };
   /**
+   * Write the edits into the document's open draft (creating one on top of
+   * the active version if none is open) instead of publishing a new active
+   * version. The chat assistant's edit_document passes this; playbook reviews,
+   * review publication and the Word add-in do not.
+   */
+  asDraft?: boolean;
+  /**
    * The assistant turn's signal. Checked once the edit is computed and before
    * anything is written: a turn stopped while the source was downloading
    * publishes no new version.
@@ -75,10 +91,15 @@ export async function applyTrackedEditsToDocument(params: {
       download_url: string;
       annotations: EditAnnotation[];
       errors: { index: number; reason: string }[];
+      /** The edits are in a draft; the active version is unchanged. */
+      draft: boolean;
     }
   | { ok: false; error: string }
 > {
-  const { documentId, userId, userEmail, edits, db, reuseVersion } = params;
+  const { documentId, userId, userEmail, edits, db } = params;
+  const asDraft = params.asDraft === true;
+  // A draft collapses every edit into one row by itself.
+  const reuseVersion = asDraft ? undefined : params.reuseVersion;
 
   const { data: doc } = await db
     .from("documents")
@@ -113,7 +134,10 @@ export async function applyTrackedEditsToDocument(params: {
         "You do not have permission to edit this document. Use replicate_document to make an editable copy instead.",
     };
 
-  const activeVersion = await loadActiveVersion(documentId, db);
+  // With drafts, further edits build on the open draft's bytes, not on the
+  // active version the draft started from.
+  const openDraft = asDraft ? await loadOpenDraftVersion(documentId, db) : null;
+  const activeVersion = openDraft ?? await loadActiveVersion(documentId, db);
   if (params.expectedVersion && (
     activeVersion?.id !== params.expectedVersion.id ||
     activeVersion.storage_path !== params.expectedVersion.storagePath
@@ -168,7 +192,23 @@ export async function applyTrackedEditsToDocument(params: {
   let newPath: string;
   let nextVersionNumber: number;
 
-  if (reuseVersion) {
+  if (openDraft) {
+    // Same immutable-object swap as reuseVersion: the draft keeps its id and
+    // number but points at new bytes, published only if nobody moved it.
+    newPath = `documents/${userId}/${documentId}/edits/${crypto.randomUUID().replace(/-/g, "")}.docx`;
+    versionRowId = openDraft.id;
+    nextVersionNumber = openDraft.version_number ?? 0;
+    await uploadFile(newPath, ab, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    const updated = await updateDocumentVersion(db, documentId, versionRowId, {
+      storage_path: newPath,
+      file_type: "docx", size_bytes: editedBytes.byteLength, page_count: null,
+      content_sha256: contentSha256(editedBytes), pdf_storage_path: null,
+    }, { expectedStoragePath: openDraft.storage_path });
+    if (updated.error || !updated.data) {
+      if (!updated.error) await deleteFileBestEffort(newPath, "assistant-edit-conflict");
+      return { ok: false, error: "This document's draft changed. Read the latest version and try again." };
+    }
+  } else if (reuseVersion) {
     // Reuse the version number, but never overwrite bytes an extraction job
     // may be reading. Publish the new path/hash together after storage succeeds.
     if (activeVersion?.id !== reuseVersion.versionId || current.storage_path !== reuseVersion.storagePath) {
@@ -205,13 +245,17 @@ export async function applyTrackedEditsToDocument(params: {
     // legacy rows without a filename get a neutral placeholder, not the
     // parent document filename. We intentionally do NOT append "[Edited Vn]"
     // — the version number is surfaced separately as a tag in the UI.
-    const { data: prevRow } = await db
-      .from("document_versions")
-      .select("filename, created_at")
-      .eq("document_id", documentId)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    // A new draft starts from the active version, so it takes its name.
+    const { data: prevRow } = asDraft
+      ? { data: { filename: activeVersion.filename } }
+      : await db
+          .from("document_versions")
+          .select("filename, created_at")
+          .eq("document_id", documentId)
+          .not("is_draft", "is", true)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
     const inheritedFilename =
       (prevRow?.filename as string | null)?.trim() || "Untitled document";
     versionFilename = inheritedFilename;
@@ -226,8 +270,12 @@ export async function applyTrackedEditsToDocument(params: {
         size_bytes: editedBytes.byteLength,
         page_count: null,
         content_sha256: contentSha256(editedBytes),
+        ...(asDraft ? { is_draft: true } : {}),
       }, { activate: false });
     if (verErr || !versionRow) {
+      // 23505: another chat opened this document's draft at the same moment.
+      if (asDraft && (verErr as { code?: string } | null)?.code === "23505")
+        return { ok: false, error: "This document's draft changed. Read the latest version and try again." };
       return { ok: false, error: "Failed to record document version." };
     }
     versionRowId = versionRow.id as string;
@@ -258,9 +306,13 @@ export async function applyTrackedEditsToDocument(params: {
     return { ok: false, error: "Failed to record edits." };
   }
 
-  const activation = await activateDocumentVersion(db, documentId, versionRowId);
-  if (activation.error || !activation.activated) {
-    return { ok: false, error: "Failed to activate document version." };
+  // A draft stays unpublished: the user decides whether it replaces the
+  // document, becomes a new one, or is discarded.
+  if (!asDraft) {
+    const activation = await activateDocumentVersion(db, documentId, versionRowId);
+    if (activation.error || !activation.activated) {
+      return { ok: false, error: "Failed to activate document version." };
+    }
   }
 
   const annotations: EditAnnotation[] = insertedEdits.map(
@@ -288,6 +340,7 @@ export async function applyTrackedEditsToDocument(params: {
         context_after: r.context_after ?? "",
         reason: src?.reason,
         status: "pending",
+        ...(asDraft ? { draft: true } : {}),
       };
     },
   );
@@ -305,5 +358,6 @@ export async function applyTrackedEditsToDocument(params: {
     download_url: permalink,
     annotations,
     errors,
+    draft: asDraft,
   };
 }

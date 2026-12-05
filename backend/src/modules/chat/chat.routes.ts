@@ -767,6 +767,8 @@ chatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
                 db,
                 write,
                 allowDocumentMutation,
+                // The assistant's edits are drafts the user saves or discards.
+                documentEditsAsDrafts: true,
                 workflowStore,
                 includeResearchTools: legalResearchUs,
                 webSearch,

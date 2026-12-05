@@ -84,6 +84,8 @@ function database(options: { throwReadErrors?: boolean } = {}) {
       const value = filter.slice(dot + 1);
       if (operator === "eq") selected = selected.filter(row => String(row[column]) === value);
       else if (operator === "is" && value === "null") selected = selected.filter(row => row[column] === null);
+      // Filename inheritance skips assistant drafts (is_draft is not true).
+      else if (operator === "not" && value === "is.true") selected = selected.filter(row => row[column] !== true);
       else throw new Error(`Unsupported fixture filter: ${column}=${filter}`);
     }
     const order = call.params.get("order");

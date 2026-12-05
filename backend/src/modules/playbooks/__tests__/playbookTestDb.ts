@@ -99,6 +99,11 @@ export function database(
         predicates.push((row) => values.includes(row[key]));
         return query;
       },
+      // Only the `is` form the document code uses (`not is_draft is true`).
+      not: (key: string, operator: string, value: unknown) => {
+        if (operator === "is") predicates.push((row) => (row[key] ?? null) !== value);
+        return query;
+      },
       lt: (key: string, value: unknown) => {
         predicates.push((row) => String(row[key]) < String(value));
         return query;

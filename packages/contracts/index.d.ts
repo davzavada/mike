@@ -235,6 +235,12 @@ export type EditAnnotation = {
   context_after: string;
   reason?: string;
   status: "pending" | "accepted" | "rejected";
+  /**
+   * The change lives in an assistant draft (version_id), not in the active
+   * version: the user saves the draft over the document, saves it as a new
+   * document, or downloads it.
+   */
+  draft?: boolean;
 };
 
 export type CourtlistenerToolEvent =

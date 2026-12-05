@@ -185,6 +185,13 @@ export interface DocTableQuery {
     sort: DocumentSort | null;
 }
 
+/**
+ * Document versions are not shown: an assistant edit is a draft the reader
+ * saves over the document or as a new one. Version history, "Upload new
+ * version" and dropping a file onto a document as its new version are off.
+ */
+const DOCUMENT_VERSIONS_ENABLED = false;
+
 const SORT_KEY_LABELS: Record<DocumentSortKey, string> = {
     name: "Name",
     size: "Size",
@@ -348,9 +355,6 @@ function ProjectTableLoadingHeader({ showCreator }: { showCreator: boolean }) {
             <TableHeaderCell className="flex w-24 items-center gap-1">
                 <span>Size</span>
             </TableHeaderCell>
-            <TableHeaderCell className="flex w-20 items-center gap-1">
-                <span>Version</span>
-            </TableHeaderCell>
             {showCreator && (
                 <TableHeaderCell className="flex w-32 items-center gap-1">
                     <span>Creator</span>
@@ -387,9 +391,6 @@ function ProjectTableLoading({ showCreator }: { showCreator: boolean }) {
                     </div>
                     <div className="w-24 shrink-0">
                         <div className="h-3 w-12 rounded bg-gray-100 animate-pulse" />
-                    </div>
-                    <div className="w-20 shrink-0">
-                        <div className="h-3 w-5 rounded bg-gray-100 animate-pulse" />
                     </div>
                     {showCreator && (
                         <div className="w-32 shrink-0">
@@ -678,10 +679,6 @@ export function DocTable({
         }
     }
 
-    function handleUploadNewVersion(doc: Document) {
-        setVersionUploadTargetDoc(doc);
-        window.setTimeout(() => versionUploadInputRef.current?.click(), 0);
-    }
 
     async function handleVersionUploadInputChange(e: React.ChangeEvent<HTMLInputElement>) {
         const file = e.target.files?.[0] ?? null;
@@ -2175,6 +2172,9 @@ export function DocTable({
     }
 
     function handleDocumentVersionDragOver(e: DragEvent<HTMLDivElement>, docId: string) {
+        // Versions are not offered: a file dropped on a document is not
+        // turned into its new version.
+        if (!DOCUMENT_VERSIONS_ENABLED) return;
         if (dataTransferHasDirectory(e.dataTransfer)) return;
         if (!hasFilePayload(e.dataTransfer) && !hasDocumentPayload(e.dataTransfer)) {
             return;
@@ -2309,7 +2309,6 @@ export function DocTable({
                 </div>
                 <div className="ml-auto w-20 shrink-0" />
                 <div className="w-24 shrink-0" />
-                <div className="w-20 shrink-0" />
                 {showCreator && <div className="w-32 shrink-0" />}
                 <div className="w-32 shrink-0" />
                 <div className="w-32 shrink-0" />
@@ -2374,7 +2373,6 @@ export function DocTable({
                               : "file")}
                 </div>
                 <div className="w-24 shrink-0 text-xs text-gray-300">{statusLabel}</div>
-                <div className="w-20 shrink-0 text-xs text-gray-300">—</div>
                 {renderCreatorCell({ user_id: user?.id })}
                 <div className="w-32 shrink-0 text-xs text-gray-300">—</div>
                 <div className="w-32 shrink-0 text-xs text-gray-300">—</div>
@@ -2799,7 +2797,6 @@ export function DocTable({
                     const isError = doc.status === "error";
                     const isVersionsOpen = expandedVersionDocIds.has(doc.id);
                     const versionNumber = currentVersionNumber(doc);
-                    const hasVersions = typeof versionNumber === "number" && versionNumber > 1;
                     const isVersionDragOver = dragOverVersionDocId === doc.id;
                     const isUploadingVersion = uploadingVersionDocIds.has(doc.id);
                     const isSelected = effectiveSelectedDocIdSet.has(doc.id);
@@ -2939,26 +2936,6 @@ export function DocTable({
                                                     <span className="text-gray-300">—</span>
                                                 )}
                                             </div>
-                                            <div
-                                                className="w-20 shrink-0 text-xs text-gray-500 flex items-center gap-1"
-                                                onClick={(e) => e.stopPropagation()}
-                                            >
-                                                {hasVersions ? (
-                                                    <button
-                                                        onClick={() => void toggleVersions(doc.id)}
-                                                        className={`flex items-center gap-1 rounded px-1 py-0.5 transition-colors ${LIQUID_GLASS_HOVER_CLASS}`}
-                                                    >
-                                                        <span>{versionNumber}</span>
-                                                        {isVersionsOpen ? (
-                                                            <ChevronDown className="h-3 w-3 text-gray-400" />
-                                                        ) : (
-                                                            <ChevronRight className="h-3 w-3 text-gray-400" />
-                                                        )}
-                                                    </button>
-                                                ) : (
-                                                    <span className="text-gray-300 pl-1">—</span>
-                                                )}
-                                            </div>
                                             {renderCreatorCell(doc)}
                                             <div className="w-32 shrink-0 text-xs text-gray-500 truncate">
                                                 {doc.created_at ? (
@@ -2991,12 +2968,6 @@ export function DocTable({
                                                             }}
                                                             renameLabel="Rename document"
                                                             onDownload={() => downloadDoc(doc.id)}
-                                                            onShowAllVersions={
-                                                                hasVersions && !isVersionsOpen
-                                                                    ? () => void toggleVersions(doc.id)
-                                                                    : undefined
-                                                            }
-                                                            onUploadNewVersion={() => void handleUploadNewVersion(doc)}
                                                             onRemoveFromFolder={
                                                                 doc.folder_id
                                                                     ? () => handleRemoveDocFromFolder(doc.id)
@@ -3262,7 +3233,6 @@ export function DocTable({
                                 </div>
                                 <div className="ml-auto w-20 shrink-0 text-xs text-gray-300">—</div>
                                 <div className="w-24 shrink-0 text-xs text-gray-300">—</div>
-                                <div className="w-20 shrink-0 text-xs text-gray-300">—</div>
                                 {renderCreatorCell(folder)}
                                 <div className="w-32 shrink-0 truncate text-xs text-gray-500">
                                     {formatDate(folder.created_at)}
@@ -3876,7 +3846,6 @@ export function DocTable({
 
     const nameSortDirection = effectiveSort?.key === "name" ? effectiveSort.direction : null;
     const sizeSortDirection = effectiveSort?.key === "size" ? effectiveSort.direction : null;
-    const versionSortDirection = effectiveSort?.key === "version" ? effectiveSort.direction : null;
     const createdSortDirection = effectiveSort?.key === "created" ? effectiveSort.direction : null;
     const updatedSortDirection = effectiveSort?.key === "updated" ? effectiveSort.direction : null;
     const resetSortLabel = defaultSort
@@ -3944,14 +3913,6 @@ export function DocTable({
             value={sizeSortDirection}
             allLabel={resetSortLabel}
             onChange={(direction) => handleSortChange("size", direction)}
-        />
-    ) : null;
-    const versionFilterButton = enableHeaderFilters ? (
-        <TableSortFilter
-            label="Sort by version"
-            value={versionSortDirection}
-            allLabel={resetSortLabel}
-            onChange={(direction) => handleSortChange("version", direction)}
         />
     ) : null;
     const createdFilterButton = enableHeaderFilters ? (
@@ -4139,12 +4100,6 @@ export function DocTable({
         onClose?: () => void,
     ) => {
         const menuDoc = docId ? docs.find((doc) => doc.id === docId) : null;
-        const menuDocVersionNumber = menuDoc ? currentVersionNumber(menuDoc) : null;
-        const menuDocHasVersions =
-            typeof menuDocVersionNumber === "number" && menuDocVersionNumber > 1;
-        const menuDocVersionsOpen = menuDoc
-            ? expandedVersionDocIds.has(menuDoc.id)
-            : false;
         const menuDocIsSelected =
             !!menuDoc && effectiveSelectedDocIdSet.has(menuDoc.id);
         const menuAppliesToSelection = menuDocIsSelected && selectedItemCount > 1;
@@ -4221,12 +4176,6 @@ export function DocTable({
                 }}
                 renameLabel="Rename document"
                 onDownload={() => downloadDoc(menuDoc.id)}
-                onShowAllVersions={
-                    menuDocHasVersions && !menuDocVersionsOpen
-                        ? () => void toggleVersions(menuDoc.id)
-                        : undefined
-                }
-                onUploadNewVersion={() => void handleUploadNewVersion(menuDoc)}
                 onRemoveFromFolder={
                     menuDoc.folder_id
                         ? () => void handleRemoveDocFromFolder(menuDoc.id)
@@ -4573,10 +4522,6 @@ export function DocTable({
                                 <span>Size</span>
                                 {sizeFilterButton}
                             </TableHeaderCell>
-                            <TableHeaderCell className="flex w-20 items-center gap-1">
-                                <span>Version</span>
-                                {versionFilterButton}
-                            </TableHeaderCell>
                             {showCreator && (
                                 <TableHeaderCell className="flex w-32 items-center gap-1">
                                     <span>Creator</span>
@@ -4761,8 +4706,6 @@ export function DocTable({
                                                 const isError = doc.status === "error";
                                                 const isVersionsOpen = expandedVersionDocIds.has(doc.id);
                                                 const versionNumber = currentVersionNumber(doc);
-                                                const hasVersions =
-                                                    typeof versionNumber === "number" && versionNumber > 1;
                                                 const isVersionDragOver = dragOverVersionDocId === doc.id;
                                                 const isUploadingVersion = uploadingVersionDocIds.has(doc.id);
                                                 const isSelected = effectiveSelectedDocIdSet.has(doc.id);
@@ -4901,26 +4844,6 @@ export function DocTable({
                                                                     <span className="text-gray-300">—</span>
                                                                 )}
                                                             </div>
-                                                            <div
-                                                                className="w-20 shrink-0 text-xs text-gray-500 flex items-center gap-1"
-                                                                onClick={(e) => e.stopPropagation()}
-                                                            >
-                                                                {hasVersions ? (
-                                                                    <button
-                                                                        onClick={() => void toggleVersions(doc.id)}
-                                                                        className={`flex items-center gap-1 rounded px-1 py-0.5 transition-colors ${LIQUID_GLASS_HOVER_CLASS}`}
-                                                                    >
-                                                                        <span>{versionNumber}</span>
-                                                                        {isVersionsOpen ? (
-                                                                            <ChevronDown className="h-3 w-3 text-gray-400" />
-                                                                        ) : (
-                                                                            <ChevronRight className="h-3 w-3 text-gray-400" />
-                                                                        )}
-                                                                    </button>
-                                                                ) : (
-                                                                    <span className="text-gray-300 pl-1">—</span>
-                                                                )}
-                                                            </div>
                                                             {renderCreatorCell(doc)}
                                                             <div className="w-32 shrink-0 text-xs text-gray-500 truncate">
                                                                 {doc.created_at ? (
@@ -4953,14 +4876,6 @@ export function DocTable({
                                                                             }}
                                                                             renameLabel="Rename document"
                                                                             onDownload={() => downloadDoc(doc.id)}
-                                                                            onShowAllVersions={
-                                                                                hasVersions && !isVersionsOpen
-                                                                                    ? () => void toggleVersions(doc.id)
-                                                                                    : undefined
-                                                                            }
-                                                                            onUploadNewVersion={() =>
-                                                                                void handleUploadNewVersion(doc)
-                                                                            }
                                                                             onDelete={() => requestRemoveDoc(doc)}
                                                                             deleteDisabled={!canDeleteDocument(doc)}
                                                                         />

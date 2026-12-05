@@ -61,6 +61,9 @@ export async function listVersions(
             "id, version_number, source, created_at, filename, file_type, size_bytes, page_count, textless_page_count, deleted_at, deleted_by",
         )
         .eq("document_id", documentId)
+        // Assistant drafts are reached through their chat card, not the
+        // document's version history, until the user replaces the document.
+        .not("is_draft", "is", true)
         .order("created_at", { ascending: true });
 
     return {
