@@ -30,6 +30,7 @@ import { needsMfaVerification } from "@/app/components/popups/MfaVerificationPop
 const connectorOffer = vi.hoisted(() => ({
     OFFER_PRESET_CONNECTORS: true,
     OFFER_COURTLISTENER: true,
+    ALWAYS_OFFERED_PRESETS: new Set(["Dawmain"]) as ReadonlySet<string>,
 }));
 vi.mock("@/app/components/settings/connectorOffer", () => connectorOffer);
 
@@ -1670,7 +1671,7 @@ describe("Google services the operator switched off", () => {
         expect(discover().queryByRole("button", { name: "Add Gmail connector" })).toBeNull();
     });
 
-    it("offers only Google in Discover when presets and CourtListener are off", async () => {
+    it("offers only Google and Dawmain in Discover when presets and CourtListener are off", async () => {
         connectorOffer.OFFER_PRESET_CONNECTORS = false;
         connectorOffer.OFFER_COURTLISTENER = false;
         try {
@@ -1681,6 +1682,8 @@ describe("Google services the operator switched off", () => {
             render(<ConnectorsPage />);
             await act(flushMicrotasks);
             expect(discover().getByRole("button", { name: "Add Google Drive connector" })).toBeTruthy();
+            // The firm's own research server stays on offer.
+            expect(discover().getByRole("button", { name: "Add Dawmain connector" })).toBeTruthy();
             for (const name of ["Gmail", "Google Calendar", "CourtListener", "Slack", "Notion", "Airtable", "Linear", "Lawve", "Legal Data Hunter"]) {
                 expect(discover().queryByRole("button", { name: `Add ${name} connector` })).toBeNull();
             }

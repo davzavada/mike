@@ -31,6 +31,7 @@ import {
   normalizedServerUrl,
 } from "@/app/components/settings/connectorPresets";
 import {
+  ALWAYS_OFFERED_PRESETS,
   OFFER_COURTLISTENER,
   OFFER_PRESET_CONNECTORS,
 } from "@/app/components/settings/connectorOffer";
@@ -1378,7 +1379,7 @@ function WorkspaceConnectors({
   );
   const discoverPresets = CONNECTOR_PRESETS.filter(
     (preset) =>
-      OFFER_PRESET_CONNECTORS &&
+      (OFFER_PRESET_CONNECTORS || ALWAYS_OFFERED_PRESETS.has(preset.name)) &&
       !connectors.some(
         (connector) =>
           normalizedServerUrl(connector.serverUrl) ===
