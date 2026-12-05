@@ -1,5 +1,6 @@
 // Tracked-change (assistant edit) operations: accepting / rejecting an
-// individual edit in the active DOCX.
+// individual edit in the active DOCX, or in the open assistant draft the edit
+// was written into.
 
 import { randomUUID } from "node:crypto";
 import { downloadFile, uploadFile, deleteFileBestEffort, versionStorageKey } from "../../lib/storage";
@@ -74,7 +75,7 @@ async function resolveEditOnce(
 
     const { data: edit, error: editErr } = await db
         .from("document_edits")
-        .select("id, document_id, change_id, del_w_id, ins_w_id, status")
+        .select("id, document_id, version_id, change_id, del_w_id, ins_w_id, status")
         .eq("id", editId)
         .eq("document_id", documentId)
         .single();
@@ -105,12 +106,17 @@ async function resolveEditOnce(
             devLog(`[edit-resolution] doc access denied for resolved edit`);
             return { ok: false, detail: "Document not found" };
         }
-        const activeForResolved = await loadActiveVersion(documentId, db);
+        const draftForResolved = await editDraftTarget(db, documentId, edit.version_id, doc.current_version_id);
+        const activeForResolved = draftForResolved.kind === "draft"
+            ? await loadActiveVersion(documentId, db, draftForResolved.versionId)
+            : await loadActiveVersion(documentId, db);
         const payload = {
             ok: true,
             already_resolved: true,
             status: edit.status,
-            version_id: doc.current_version_id ?? null,
+            version_id: draftForResolved.kind === "draft"
+                ? draftForResolved.versionId
+                : (doc.current_version_id ?? null),
             download_url: activeForResolved
                 ? buildDownloadUrl(
                       activeForResolved.storage_path,
@@ -142,7 +148,25 @@ async function resolveEditOnce(
     if (!can(access.projectRole, "content.edit"))
         return { ok: false, status: 403, detail: DOCUMENT_EDIT_FORBIDDEN };
 
-    const active = await loadActiveVersion(documentId, db);
+    // An edit written into an open assistant draft is resolved in the draft;
+    // every other edit in the active version, as before.
+    const target = await editDraftTarget(db, documentId, edit.version_id, doc.current_version_id);
+    if (target.kind === "closed")
+        return {
+            ok: false,
+            status: 409,
+            detail: "This draft was already saved or discarded.",
+        };
+    const active = target.kind === "draft"
+        ? await loadActiveVersion(documentId, db, target.versionId)
+        : await loadActiveVersion(documentId, db);
+    if (target.kind === "draft" && !active)
+        return {
+            ok: false,
+            status: 409,
+            detail: "This draft was already saved or discarded.",
+        };
+    const resolvedVersionId = target.kind === "draft" ? target.versionId : doc.current_version_id;
     const latestPath = active?.storage_path ?? null;
     devLog(`[edit-resolution] resolved latestPath`, {
         latestPath,
@@ -187,7 +211,7 @@ async function resolveEditOnce(
         devLog(`[edit-resolution] status-only update`, { updErr });
         const payload = {
             ok: true,
-            version_id: doc.current_version_id,
+            version_id: resolvedVersionId,
             download_url: buildDownloadUrl(
                 latestPath,
                 downloadFilenameForVersion(
@@ -244,16 +268,18 @@ async function resolveEditOnce(
         newStatus: mode === "accept" ? "accepted" : "rejected",
         statusErr,
     });
-    const { count: remainingPending } = await db
+    let pendingQuery = db
         .from("document_edits")
         .select("id", { count: "exact", head: true })
-        .eq("document_id", documentId)
-        .eq("status", "pending");
+        .eq("document_id", documentId);
+    // A draft's card counts only the changes still pending in that draft.
+    if (target.kind === "draft") pendingQuery = pendingQuery.eq("version_id", target.versionId);
+    const { count: remainingPending } = await pendingQuery.eq("status", "pending");
     devLog(`[edit-resolution] remaining pending count`, { remainingPending });
 
     const payload = {
         ok: true,
-        version_id: doc.current_version_id,
+        version_id: resolvedVersionId,
         download_url: buildDownloadUrl(
             nextPath,
             downloadFilenameForVersion(
@@ -266,4 +292,30 @@ async function resolveEditOnce(
     };
     devLog(`[edit-resolution] returning success payload`, payload);
     return { ok: true, body: payload };
+}
+
+/**
+ * Which version an edit is resolved in. Only an edit whose own version is an
+ * assistant draft is resolved there ("draft"), or refused once that draft was
+ * saved as a new document or discarded ("closed"). Every other edit, including
+ * one from a draft that has since replaced the document, is resolved in the
+ * active version as before ("active"). Edits of the current version, and rows
+ * from before edits recorded their version, cost no extra query.
+ */
+async function editDraftTarget(
+    db: Db,
+    documentId: string,
+    versionId: string | null | undefined,
+    currentVersionId: string | null | undefined,
+): Promise<{ kind: "active" } | { kind: "draft"; versionId: string } | { kind: "closed" }> {
+    if (!versionId || versionId === currentVersionId) return { kind: "active" };
+    const { data } = await db
+        .from("document_versions")
+        .select("id, is_draft, deleted_at")
+        .eq("id", versionId)
+        .eq("document_id", documentId)
+        .maybeSingle();
+    const row = data as { is_draft?: boolean; deleted_at?: string | null } | null;
+    if (!row?.is_draft) return { kind: "active" };
+    return row.deleted_at ? { kind: "closed" } : { kind: "draft", versionId };
 }

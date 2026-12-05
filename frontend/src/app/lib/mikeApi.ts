@@ -2981,6 +2981,56 @@ export async function resolveDocumentEdit(
     );
 }
 
+/** An assistant edit kept as a draft until the reader saves it. */
+export interface AssistantDraft {
+    state: "draft" | "replaced" | "saved_as_new" | "discarded";
+    document_id: string;
+    version_id: string;
+    filename: string | null;
+    download_url: string | null;
+    new_document_id: string | null;
+    document?: Document;
+}
+
+function draftPath(documentId: string, versionId: string) {
+    return `/single-documents/${encodeURIComponent(documentId)}/drafts/${encodeURIComponent(versionId)}`;
+}
+
+export async function getAssistantDraft(
+    documentId: string,
+    versionId: string,
+): Promise<AssistantDraft> {
+    return apiRequest("documents.directory", draftPath(documentId, versionId));
+}
+
+/** Saves the draft over the document; the old content stays as a hidden backup. */
+export async function replaceWithAssistantDraft(
+    documentId: string,
+    versionId: string,
+): Promise<AssistantDraft> {
+    return apiRequest(
+        "documents.directory",
+        `${draftPath(documentId, versionId)}/replace`,
+        { method: "POST" },
+    );
+}
+
+/** Saves the draft as a new document next to the original. */
+export async function saveAssistantDraftAsNew(
+    documentId: string,
+    versionId: string,
+): Promise<AssistantDraft> {
+    return apiRequest(
+        "documents.directory",
+        `${draftPath(documentId, versionId)}/save-as-new`,
+        {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({}),
+        },
+    );
+}
+
 export async function getDocumentUrl(
     documentId: string,
     versionId?: string | null,

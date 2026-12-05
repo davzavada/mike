@@ -113,6 +113,43 @@ export async function loadActiveVersion(
 }
 
 /**
+ * The document's open assistant draft, if one exists: a version row the chat
+ * assistant wrote that is not the document's content until the user saves
+ * it. At most one is open per document (a partial unique index).
+ */
+export async function loadOpenDraftVersion(
+    documentId: string,
+    db: Supa,
+): Promise<ActiveVersion | null> {
+    const { data: v } = await db
+        .from("document_versions")
+        .select(
+            "id, document_id, storage_path, pdf_storage_path, version_number, filename, source, file_type, size_bytes, page_count, textless_page_count, text_revision",
+        )
+        .eq("document_id", documentId)
+        .eq("is_draft", true)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+    if (!v || !v.storage_path) return null;
+    return {
+        id: v.id as string,
+        ...(typeof v.text_revision === "string" ? { text_revision: v.text_revision } : {}),
+        storage_path: v.storage_path as string,
+        pdf_storage_path: (v.pdf_storage_path as string | null) ?? null,
+        version_number: (v.version_number as number | null) ?? null,
+        filename: (v.filename as string | null) ?? null,
+        source: (v.source as string | null) ?? null,
+        file_type: (v.file_type as string | null) ?? null,
+        size_bytes: (v.size_bytes as number | null) ?? null,
+        page_count: (v.page_count as number | null) ?? null,
+        textless_page_count:
+            (v.textless_page_count as number | null) ?? null,
+    };
+}
+
+/**
  * Produce the filename a download should present to the user. Version
  * filenames are expected to include the real extension.
  *
@@ -263,6 +300,8 @@ export async function attachLatestVersionNumbers<T extends DocRow>(
                     .select("id, document_id, version_number")
                     .in("document_id", batch)
                     .eq("source", "assistant_edit")
+                    // An open draft is not the document's latest version.
+                    .not("is_draft", "is", true)
                     .is("deleted_at", null)
                     .not("version_number", "is", null)),
     );

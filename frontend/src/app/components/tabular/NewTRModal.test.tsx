@@ -244,6 +244,37 @@ describe("NewTRModal", () => {
         );
     });
 
+    it("preselects only the documents a review was started from", async () => {
+        const onAdd = vi.fn();
+        const doc = (id: string) =>
+            ({ id, filename: `${id}.pdf`, status: "ready" }) as Document;
+        render(
+            <NewTRModal
+                open
+                onClose={vi.fn()}
+                onAdd={onAdd}
+                projectId="project-1"
+                projectDocs={[doc("doc-a"), doc("doc-b")]}
+                projectFolders={[]}
+                projectName="Acquisition"
+                initialDocumentIds={["doc-b"]}
+            />,
+        );
+
+        fireEvent.change(screen.getByLabelText("Review name"), {
+            target: { value: "One file" },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Next" }));
+        fireEvent.click(screen.getByRole("button", { name: "Next" }));
+        await waitFor(() =>
+            expect(screen.getByRole("button", { name: "Create" })).toBeEnabled(),
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Create" }));
+
+        await waitFor(() => expect(onAdd).toHaveBeenCalled());
+        expect(onAdd.mock.calls[0][2]).toEqual(["doc-b"]);
+    });
+
     it("prevents duplicate review creation while submission is pending", async () => {
         let finishAdd: (() => void) | undefined;
         const onAdd = vi.fn(

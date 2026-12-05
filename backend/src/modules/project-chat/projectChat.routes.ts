@@ -274,6 +274,8 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
                 // (read_document, find_in_document, list/fetch_documents, the
                 // workflow and research tools) and lose only the writers.
                 allowDocumentMutation,
+                // The assistant's edits are drafts the user saves or discards.
+                documentEditsAsDrafts: true,
                 workflowStore,
                 includeResearchTools: legalResearchUs,
                 webSearch,

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Files, MessageSquare, Table2 } from "lucide-react";
 import {
     ChatSkeuoIcon,
     TabularReviewSkeuoIcon,
@@ -23,6 +23,40 @@ import { sortByNewest } from "@/app/lib/sortByNewest";
 
 /** How many more of a project's chats and reviews each "See more" shows. */
 export const PROJECT_RECENT_ITEM_PAGE_SIZE = 5;
+
+/**
+ * The project's own pages, listed under it when it is expanded: the agent
+ * (a new chat with the whole project as context), its files, and its tabular
+ * reviews.
+ */
+export function projectSections(projectId: string, pathname: string) {
+    const base = `/projects/${projectId}`;
+    const under = (path: string) =>
+        pathname === path || pathname.startsWith(`${path}/`);
+    return [
+        {
+            id: "agent",
+            label: "Agent",
+            href: `${base}/assistant/chat`,
+            icon: MessageSquare,
+            active: under(`${base}/assistant`),
+        },
+        {
+            id: "files",
+            label: "Files",
+            href: base,
+            icon: Files,
+            active: pathname === base || under(`${base}/folders`),
+        },
+        {
+            id: "reviews",
+            label: "Tabular Reviews",
+            href: `${base}/tabular-reviews`,
+            icon: Table2,
+            active: under(`${base}/tabular-reviews`),
+        },
+    ];
+}
 
 /** Tabular reviews fetched per request. */
 const REVIEW_PAGE_SIZE = 10;
@@ -180,6 +214,13 @@ export function SidebarProjectItem({
         [data, project.id],
     );
     const visibleItems = items?.slice(0, visibleCount) ?? [];
+    const sections = projectSections(project.id, pathname);
+    // An open chat or review listed below is highlighted itself, so its
+    // section stays plain.
+    const recentItemActive = visibleItems.some(
+        (item) =>
+            pathname === item.href || pathname.startsWith(`${item.href}/`),
+    );
     const canSeeMore =
         !!items && (items.length > visibleCount || !!data?.hasMoreReviews);
 
@@ -261,9 +302,13 @@ export function SidebarProjectItem({
             <div
                 className={cn(
                     "group flex h-7 w-full items-center rounded-md pr-1 text-xs transition-colors",
-                    isActive
+                    // Expanded, the section row underneath carries the
+                    // selection; the project name only turns bold.
+                    isActive && !expanded
                         ? `${LIQUID_GLASS_SELECTED_CLASS} text-gray-900`
-                        : `text-gray-700 ${LIQUID_GLASS_HOVER_CLASS}`,
+                        : isActive
+                          ? `font-medium text-gray-900 ${LIQUID_GLASS_HOVER_CLASS}`
+                          : `text-gray-700 ${LIQUID_GLASS_HOVER_CLASS}`,
                 )}
             >
                 <button
@@ -289,7 +334,11 @@ export function SidebarProjectItem({
                     onClick={() => onExpandedChange(!expanded)}
                     aria-expanded={expanded}
                     aria-controls={expanded ? listId : undefined}
-                    aria-label={`${expanded ? "Hide" : "Show"} recent chats and reviews in ${project.name}`}
+                    aria-label={
+                        expanded
+                            ? `Hide the agent, files and reviews of ${project.name}`
+                            : `Show the agent, files and reviews of ${project.name}`
+                    }
                     className={cn(
                         "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-gray-400 transition-opacity hover:text-gray-700 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40",
                         expanded || isActive
@@ -308,6 +357,47 @@ export function SidebarProjectItem({
 
             {expanded && (
                 <ul id={listId} className="mt-0.5 space-y-0.5">
+                    {sections.map((section) => {
+                        const Icon = section.icon;
+                        const selected = section.active && !recentItemActive;
+                        return (
+                            <li key={section.id}>
+                                <Link
+                                    href={section.href}
+                                    aria-label={`${section.label}: ${project.name}`}
+                                    aria-current={
+                                        section.active ? "page" : undefined
+                                    }
+                                    className={cn(
+                                        "flex h-7 w-full items-center gap-2 rounded-md pl-1.5 pr-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40",
+                                        selected
+                                            ? `${LIQUID_GLASS_SELECTED_CLASS} text-gray-900`
+                                            : section.active
+                                              ? `text-gray-900 ${LIQUID_GLASS_HOVER_CLASS}`
+                                              : `text-gray-600 ${LIQUID_GLASS_HOVER_CLASS}`,
+                                    )}
+                                >
+                                    {/* Empty box under the folder icon, so
+                                        the section icon starts where the
+                                        project name does. */}
+                                    <span
+                                        aria-hidden="true"
+                                        className="h-4 w-4 shrink-0"
+                                    />
+                                    <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                                        <Icon
+                                            aria-hidden="true"
+                                            className="h-3.5 w-3.5"
+                                            strokeWidth={1.75}
+                                        />
+                                    </span>
+                                    <span className="min-w-0 flex-1 truncate">
+                                        {section.label}
+                                    </span>
+                                </Link>
+                            </li>
+                        );
+                    })}
                     {data === null && !loadError ? (
                         [60, 45].map((width) => (
                             <li
@@ -336,11 +426,7 @@ export function SidebarProjectItem({
                                 ? "Could not refresh items."
                                 : "Could not load items.",
                         )
-                    ) : items && items.length === 0 ? (
-                        <li className="flex min-h-7 items-center pl-1.5 pr-1.5 text-xs text-gray-500">
-                            No chats or reviews yet
-                        </li>
-                    ) : (
+                    ) : items && items.length === 0 ? null : (
                         <>
                             {visibleItems.map((item) => {
                                 const itemActive =

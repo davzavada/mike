@@ -255,6 +255,57 @@ export default function ProjectAssistantChatPage({ params }: Props) {
     const [explorerCollapsed, setExplorerCollapsed] = useState(false);
     const workspaceRef = useRef<HTMLDivElement>(null);
 
+    // "Add to Agent" on a project file opens this page with `?add=<ids>`:
+    // attach those documents to the composer once, then drop the parameter
+    // so a reload or the back button does not attach them again.
+    const handledAddParamRef = useRef(false);
+    useEffect(() => {
+        if (!projectLoaded || handledAddParamRef.current) return;
+        handledAddParamRef.current = true;
+        const url = new URL(window.location.href);
+        const ids = (url.searchParams.get("add") ?? "")
+            .split(",")
+            .map((id) => id.trim())
+            .filter(Boolean);
+        if (ids.length === 0) return;
+        url.searchParams.delete("add");
+        window.history.replaceState(
+            window.history.state,
+            "",
+            `${url.pathname}${url.search}${url.hash}`,
+        );
+        void Promise.allSettled(
+            ids.map(
+                (id) =>
+                    project?.documents?.find((document) => document.id === id) ??
+                    getDocument(id),
+            ),
+        ).then((results) => {
+            // After leaving the page the panel ref is null and this is a
+            // no-op.
+            const attach = () => {
+                const panel = primaryChatPanelRef.current;
+                if (!panel) return false;
+                for (const result of results) {
+                    if (result.status === "fulfilled") panel.addDoc(result.value);
+                }
+                return true;
+            };
+            // The composer mounts with the chat panel; wait a frame if it
+            // has not yet.
+            if (!attach()) requestAnimationFrame(() => void attach());
+            if (results.some((result) => result.status === "rejected")) {
+                setChatActionError({
+                    title: "Some files were not added",
+                    message:
+                        "Some of the files could not be added to the chat. Add them again from the file list.",
+                });
+            }
+        });
+        // Runs once, when the project has loaded; `project` is read then.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [projectLoaded]);
+
     // Upload state
     const fileInputRef = useRef<HTMLInputElement>(null);
     const folderInputRef = useRef<HTMLInputElement>(null);

@@ -1350,6 +1350,9 @@ create table if not exists public.document_versions (
   deleted_at timestamptz,
   deleted_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
+  -- An assistant edit kept as a draft: never the current version until the
+  -- user saves it (20261205_01_assistant_edit_drafts).
+  is_draft boolean not null default false,
   constraint document_versions_source_check
     check (source = any (array[
       'upload'::text,
@@ -1370,6 +1373,17 @@ create index if not exists document_versions_active_document_id_idx
 
 create index if not exists document_versions_doc_vnum_idx
   on public.document_versions(document_id, version_number);
+
+alter table public.document_versions
+  add column if not exists draft_saved_as_document_id uuid
+    references public.documents(id) on delete set null;
+
+create unique index if not exists document_versions_one_open_draft_idx
+  on public.document_versions(document_id)
+  where is_draft and deleted_at is null;
+create index if not exists document_versions_draft_saved_as_idx
+  on public.document_versions(draft_saved_as_document_id)
+  where draft_saved_as_document_id is not null;
 
 create table if not exists public.upload_sessions (
   id uuid primary key,
@@ -7296,6 +7310,7 @@ declare
   v_id uuid := coalesce((p_version->>'id')::uuid, gen_random_uuid());
   v_row public.document_versions%rowtype;
   v_number integer;
+  v_draft boolean := coalesce((p_version->>'is_draft')::boolean, false);
 begin
   perform 1 from public.documents where id = p_document_id for update;
   if not found then raise exception 'document_not_found' using errcode = 'P0002'; end if;
@@ -7318,16 +7333,17 @@ begin
   insert into public.document_versions(
     id, document_id, storage_path, pdf_storage_path, source, version_number,
     filename, file_type, size_bytes, page_count, textless_page_count,
-    content_sha256
+    content_sha256, is_draft
   ) values (
     v_id, p_document_id, p_version->>'storage_path', p_version->>'pdf_storage_path',
     coalesce(p_version->>'source', 'upload'), v_number,
     p_version->>'filename', p_version->>'file_type',
     (p_version->>'size_bytes')::integer, (p_version->>'page_count')::integer,
     (p_version->>'textless_page_count')::integer,
-    p_version->>'content_sha256'
+    p_version->>'content_sha256', v_draft
   ) returning * into v_row;
-  if p_activate then
+  -- A draft is never the document's content until the user saves it.
+  if p_activate and not v_draft then
     update public.documents set current_version_id = v_id, updated_at = now()
       where id = p_document_id;
   end if;
@@ -7345,19 +7361,25 @@ as $$
 declare
   v_current uuid;
   v_next uuid;
+  v_target_draft boolean;
   v_deleted_at timestamptz := now();
 begin
   select current_version_id into v_current from public.documents
     where id = p_document_id for update;
   if not found then return jsonb_build_object('kind', 'doc_not_found'); end if;
-  perform 1 from public.document_versions
+  select is_draft into v_target_draft from public.document_versions
     where id = p_version_id and document_id = p_document_id and deleted_at is null;
   if not found then return jsonb_build_object('kind', 'version_not_found'); end if;
+  -- An open draft is not the document's content: it can neither become
+  -- current nor keep the document from losing its last real version.
   select id into v_next from public.document_versions
     where document_id = p_document_id and id <> p_version_id and deleted_at is null
+      and not is_draft
     order by version_number desc nulls last, created_at desc nulls last, id
     limit 1;
-  if v_next is null then return jsonb_build_object('kind', 'only_version'); end if;
+  if v_next is null and not v_target_draft then
+    return jsonb_build_object('kind', 'only_version');
+  end if;
   if v_current = p_version_id then
     v_current := v_next;
     update public.documents set current_version_id = v_current, updated_at = now()
@@ -7398,12 +7420,29 @@ grant execute on function public.create_document_versions(jsonb) to service_role
 
 create or replace function public.activate_document_version(p_document_id uuid, p_version_id uuid)
 returns boolean language plpgsql security definer set search_path = '' as $$
+declare
+  v_row public.document_versions%rowtype;
+  v_max integer;
 begin
   perform 1 from public.documents where id = p_document_id for update;
   if not found then return false; end if;
-  perform 1 from public.document_versions
+  select * into v_row from public.document_versions
     where id = p_version_id and document_id = p_document_id and deleted_at is null;
   if not found then return false; end if;
+  if v_row.is_draft then
+    -- The draft becomes an ordinary version. Another version may have been
+    -- numbered while it was open; the content the user just saved is the
+    -- newest, so it takes the next number.
+    select max(version_number) into v_max from public.document_versions
+      where document_id = p_document_id and id <> p_version_id;
+    update public.document_versions
+      set is_draft = false,
+          version_number = case
+            when v_max is not null and v_max >= coalesce(v_row.version_number, 0)
+              then v_max + 1
+            else v_row.version_number end
+      where id = p_version_id;
+  end if;
   update public.documents set current_version_id = p_version_id, updated_at = now()
     where id = p_document_id;
   return true;
@@ -7411,6 +7450,39 @@ end;
 $$;
 revoke all on function public.activate_document_version(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.activate_document_version(uuid, uuid) to service_role;
+
+-- Retire an open draft: soft delete like delete_document_version (the
+-- document_version_cleanup trigger queues its objects), optionally recording
+-- the document it was saved as. Never touches the current version.
+create or replace function public.discard_document_draft(
+  p_document_id uuid, p_version_id uuid, p_actor_id uuid,
+  p_saved_as_document_id uuid default null
+) returns jsonb
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_row public.document_versions%rowtype;
+begin
+  perform 1 from public.documents where id = p_document_id for update;
+  if not found then return jsonb_build_object('kind', 'doc_not_found'); end if;
+  select * into v_row from public.document_versions
+    where id = p_version_id and document_id = p_document_id for update;
+  if not found then return jsonb_build_object('kind', 'version_not_found'); end if;
+  if v_row.deleted_at is not null then
+    return jsonb_build_object('kind', 'already_closed',
+      'saved_as_document_id', v_row.draft_saved_as_document_id);
+  end if;
+  if not v_row.is_draft then return jsonb_build_object('kind', 'not_draft'); end if;
+  update public.document_versions set storage_path = null, pdf_storage_path = null,
+    deleted_at = now(), deleted_by = p_actor_id,
+    draft_saved_as_document_id = p_saved_as_document_id
+    where id = p_version_id;
+  return jsonb_build_object('kind', 'discarded',
+    'saved_as_document_id', p_saved_as_document_id);
+end;
+$$;
+revoke all on function public.discard_document_draft(uuid, uuid, uuid, uuid) from public, anon, authenticated;
+grant execute on function public.discard_document_draft(uuid, uuid, uuid, uuid) to service_role;
 
 
 -- Kind-scoped claim scan: the document.cleanup handler coalesces its pending
@@ -12633,5 +12705,6 @@ insert into public.schema_migrations (filename) values
   ('20261118_01_connector_write_approval_default.sql'),
   ('20261123_01_org_workspace_preferences.sql'),
   ('20261124_01_word_chat_workspaces.sql'),
-  ('20261126_01_email_upload_file_types.sql')
+  ('20261126_01_email_upload_file_types.sql'),
+  ('20261205_01_assistant_edit_drafts.sql')
 on conflict (filename) do nothing;

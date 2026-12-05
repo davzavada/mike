@@ -115,17 +115,47 @@ export function DocxReviewActions({
             };
             frame = requestAnimationFrame(resolve);
         };
+        // A plain left click on a tracked change offers Accept / Reject at
+        // once, as a right click does. The click still places the caret; a
+        // drag that selected text, a double click and modified clicks are
+        // left to the editor.
+        const click = (event: MouseEvent) => {
+            if (
+                event.button !== 0 ||
+                event.detail > 1 ||
+                event.shiftKey ||
+                event.altKey ||
+                event.ctrlKey ||
+                event.metaKey
+            )
+                return;
+            if (!(event.target instanceof Element)) return;
+            const selection = surface.ownerDocument.getSelection();
+            if (selection && !selection.isCollapsed) return;
+            const item = docxReviewTarget(event.target, editor.getReviewItems());
+            if (item?.kind !== "revision") return;
+            pending.current = null;
+            setMenu({
+                key: item.key,
+                highlight: false,
+                target: event.target as HTMLElement,
+                x: event.clientX,
+                y: event.clientY,
+            });
+        };
         const roots = panel ? [surface, panel] : [surface];
         for (const root of roots) {
             root.addEventListener("contextmenu", open, true);
             root.addEventListener("keydown", open, true);
         }
+        surface.addEventListener("click", click);
         return () => {
             cancelAnimationFrame(frame);
             for (const root of roots) {
                 root.removeEventListener("contextmenu", open, true);
                 root.removeEventListener("keydown", open, true);
             }
+            surface.removeEventListener("click", click);
         };
     }, [editor, surface, panel]);
     const item = menu
