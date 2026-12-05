@@ -127,6 +127,46 @@ it("disables unsupported changes and supports keyboard context menus", () => {
         screen.getByRole("menuitem", { name: "Accept tracked change" }),
     ).toHaveAttribute("aria-disabled", "true");
 });
+it("offers Accept and Reject when a tracked change is left-clicked", () => {
+    const editor = fixture("revision");
+    render(
+        <DocxReviewActions
+            editor={editor as unknown as Editor}
+            surface={surface}
+            onReply={vi.fn()}
+        />,
+    );
+    fireEvent.click(surface.firstElementChild!, { detail: 1 });
+    fireEvent.click(
+        screen.getByRole("menuitem", { name: "Accept tracked change" }),
+    );
+    expect(editor.acceptReviewItem).toHaveBeenCalledWith("change-2");
+});
+it("leaves a left click on a comment to the editor", () => {
+    const editor = fixture("comment");
+    render(
+        <DocxReviewActions
+            editor={editor as unknown as Editor}
+            surface={surface}
+            onReply={vi.fn()}
+        />,
+    );
+    fireEvent.click(surface.firstElementChild!, { detail: 1 });
+    expect(screen.queryByRole("menuitem")).toBeNull();
+});
+it("leaves a modified or double left click on a tracked change to the editor", () => {
+    const editor = fixture("revision");
+    render(
+        <DocxReviewActions
+            editor={editor as unknown as Editor}
+            surface={surface}
+            onReply={vi.fn()}
+        />,
+    );
+    fireEvent.click(surface.firstElementChild!, { detail: 1, shiftKey: true });
+    fireEvent.click(surface.firstElementChild!, { detail: 2 });
+    expect(screen.queryByRole("menuitem")).toBeNull();
+});
 it("reports a refused delete without exposing internal errors", () => {
     const editor = fixture();
     editor.deleteReviewItem.mockReturnValue({
