@@ -11,6 +11,8 @@
 #   - Only the web app and the storage API listen on the host's internal
 #     address; everything else stays on loopback.
 #   - The backend gets a persistent directory for per-user Claude Code logins.
+#   - The Word add-in runs as its own service on the internal address
+#     (WORD_ADDIN_URL, port 3200), proxying /api to the backend.
 #
 # Needs Compose 2.24+ for `!override`.
 
@@ -66,6 +68,25 @@ services:
   frontend:
     ports: !override
       - "${MIKE_BIND_IP}:${FRONTEND_PORT:-3000}:3000"
+
+  # The Word task pane (word-addin/, docs/deployment.md#building-the-word-add-in-image).
+  # Its public URLs are baked into the bundle and manifest at build time;
+  # the manifest Word loads is served at ${WORD_ADDIN_URL}/manifest.xml.
+  word-addin:
+    build:
+      context: .
+      dockerfile: word-addin/Dockerfile
+      args:
+        REACT_APP_WEB_APP_URL: ${FRONTEND_URL:?set FRONTEND_URL in .env}
+        WORD_ADDIN_PUBLIC_URL: ${WORD_ADDIN_URL:?set WORD_ADDIN_URL in .env}
+        REACT_APP_SENTRY_DISABLED: "true"
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      WORD_ADDIN_BACKEND_ORIGIN: http://backend:3001
+    ports:
+      - "${MIKE_BIND_IP}:${WORD_ADDIN_PORT:-3200}:3200"
 
 volumes:
   claude_data:
