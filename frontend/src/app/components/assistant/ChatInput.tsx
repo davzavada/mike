@@ -755,7 +755,13 @@ function ChatInputForChatImpl(
             setSlashMenuDismissed(true);
             return;
         }
-        if (e.key === "Enter" && !e.shiftKey) {
+        // Cmd+Enter (Ctrl+Enter off the Mac) sends; a plain Enter is a new
+        // line, so a long message can be written without sending it early.
+        if (
+            e.key === "Enter" &&
+            (e.metaKey || e.ctrlKey) &&
+            !e.nativeEvent.isComposing
+        ) {
             e.preventDefault();
             handleSubmit();
         }
@@ -1015,6 +1021,11 @@ function ChatInputForChatImpl(
                                 type="button"
                                 aria-label={
                                     isLoading ? "Stop response" : "Send message"
+                                }
+                                title={
+                                    isLoading
+                                        ? undefined
+                                        : "Send message (⌘/Ctrl + Enter)"
                                 }
                                 className={cn(
                                     COMPOSER_SEND_BUTTON_CLASS,
