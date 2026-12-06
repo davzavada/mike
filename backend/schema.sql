@@ -84,6 +84,15 @@ create table if not exists public.user_profiles (
       jsonb_typeof(response_style) = 'object'
       and octet_length(response_style::text) <= 2000
     ),
+  -- Appearance choices from Settings > Appearance (fonts, sidebar layout,
+  -- interface language), per account so they follow the person to every
+  -- browser. Validated by the backend; the web app owns the defaults.
+  ui_preferences jsonb not null default '{}'::jsonb
+    constraint user_profiles_ui_preferences_check
+    check (
+      jsonb_typeof(ui_preferences) = 'object'
+      and octet_length(ui_preferences::text) <= 4000
+    ),
   -- Web search preferences from Settings > Features, stored like
   -- response_style: only the choices that differ from the default.
   web_search jsonb not null default '{}'::jsonb
@@ -218,6 +227,30 @@ $$;
 revoke all on function public.merge_user_response_style(uuid, jsonb)
   from public, anon, authenticated;
 grant execute on function public.merge_user_response_style(uuid, jsonb)
+  to service_role;
+
+-- Merges a change into one user's appearance choices and returns the result,
+-- or null when the user has no profile. A null value in the patch removes
+-- that key, which is how a choice returns to its default.
+create or replace function public.merge_user_ui_preferences(
+  p_user_id uuid,
+  p_patch jsonb
+)
+returns jsonb
+language sql
+set search_path = ''
+as $$
+  update public.user_profiles
+     set ui_preferences = jsonb_strip_nulls(ui_preferences || p_patch),
+         updated_at = now()
+   where user_id = p_user_id
+     and jsonb_typeof(p_patch) = 'object'
+  returning ui_preferences;
+$$;
+
+revoke all on function public.merge_user_ui_preferences(uuid, jsonb)
+  from public, anon, authenticated;
+grant execute on function public.merge_user_ui_preferences(uuid, jsonb)
   to service_role;
 
 -- Merges a change into one user's web search settings and returns the result,
@@ -12706,5 +12739,6 @@ insert into public.schema_migrations (filename) values
   ('20261123_01_org_workspace_preferences.sql'),
   ('20261124_01_word_chat_workspaces.sql'),
   ('20261126_01_email_upload_file_types.sql'),
-  ('20261205_01_assistant_edit_drafts.sql')
+  ('20261205_01_assistant_edit_drafts.sql'),
+  ('20261206_01_user_ui_preferences.sql')
 on conflict (filename) do nothing;

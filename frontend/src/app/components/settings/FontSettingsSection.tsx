@@ -15,7 +15,7 @@ import {
 
 /**
  * Settings → Appearance: the two typefaces Mike is shown in. A choice applies
- * at once and is remembered in this browser (lib/fontPreference.ts).
+ * at once and is saved to the account (lib/accountUiPreferences.ts) and cached in this browser (lib/fontPreference.ts).
  */
 export function FontSettingsSection() {
     // The server render cannot see this browser's storage: it renders the
