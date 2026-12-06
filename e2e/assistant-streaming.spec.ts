@@ -121,7 +121,7 @@ for (const scope of ["assistant", "project", "tabular"] as const) {
             for (let turn = 1; turn <= (streamKind === "reasoning" ? 8 : 4); turn++) {
                 await test.step(`Stream follow-up ${turn} in the same conversation`, async () => {
                     await input.fill(`Synthetic follow-up ${turn}`);
-                    await input.press("Enter");
+                    await input.press("ControlOrMeta+Enter");
                     if (streamKind === "reasoning" && turn === 2) {
                         await page.waitForFunction(() => Boolean((window as Window & { finishReasoning?: () => void }).finishReasoning), undefined, { timeout: 180_000 });
                         const reasoning = page.getByRole("region", { name: "Thought process", exact: true }).last();
@@ -244,7 +244,7 @@ test("scoped document search activity streams, renders mocked history after relo
     const input = page.getByPlaceholder("How can I help?");
     await expect(page.getByRole("button", { name: "Choose model", exact: true })).toHaveAttribute("title", "Choose model — Claude Sonnet 5.5");
     await input.fill("Find documents containing a change of control clause in my document library.");
-    await input.press("Enter");
+    await input.press("ControlOrMeta+Enter");
     await expect(page).toHaveURL(/\/assistant\/chat\/search-activity$/);
     await expect(page.getByRole("button", { name: /^Searching the document library for “change of control”\s*\.\.\.$/ })).toBeVisible();
     const progress = testInfo.outputPath("document-search-progress.png");

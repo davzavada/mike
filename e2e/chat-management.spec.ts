@@ -13,7 +13,7 @@ test("chat lifecycle: answer survives reload, rename and delete persist", async 
     await page.goto("/assistant");
     await selectClaudeModel(page);
     await page.getByPlaceholder("How can I help?").fill(`Reply with exactly: ${reply}`);
-    await page.getByPlaceholder("How can I help?").press("Enter");
+    await page.getByPlaceholder("How can I help?").press("ControlOrMeta+Enter");
     await expect(page).toHaveURL(/\/assistant\/chat\/[^/]+$/);
     const chatUrl = page.url();
     const chatId = new URL(chatUrl).pathname.split("/").at(-1);

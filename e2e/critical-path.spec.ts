@@ -35,7 +35,7 @@ test("project document: read uploaded PDF and reload the saved answer", async ({
     await selectClaudeModel(page);
     const input = page.getByPlaceholder("How can I help?");
     await input.fill("Read test.pdf and quote its first line.");
-    await input.press("Enter");
+    await input.press("ControlOrMeta+Enter");
     await expect(page).toHaveURL(/\/projects\/[^/]+\/assistant\/chat\/[^/]+$/);
     // This text exists only in the PDF, never in the question. The fixture must
     // request read_document and receive the real extracted text before answering.
