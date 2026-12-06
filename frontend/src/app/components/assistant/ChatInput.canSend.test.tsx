@@ -494,7 +494,7 @@ describe("ChatInput canSend gating", () => {
             ]);
         });
 
-        expect(screen.queryByText("old-chat.pdf")).toBeNull();
+        expect(screen.queryByText("old-chat")).toBeNull();
         expect(
             vi.mocked(AddDocumentsModal).mock.calls.at(-1)?.[0]
                 .externalUploadedDocuments,

@@ -310,15 +310,15 @@ describe("AssistantMessage timeline", () => {
             expect(screen.getByText("2 subagents finished")).toBeVisible();
             // Mike's line runs through "Started", beside the card, and on from
             // "finished" to Mike's next step.
-            expect(hasConnector("brief.pdf")).toBe(true);
+            expect(hasConnector("brief")).toBe(true);
             expect(hasConnector("Started 2 subagents")).toBe(true);
             expect(hasConnector("2 subagents finished")).toBe(true);
             // A subagent's steps stay hidden until its pill is selected, and
             // one subagent's details show at a time.
-            expect(screen.queryByText("lease.pdf")).toBeNull();
+            expect(screen.queryByText("lease")).toBeNull();
             fireEvent.click(pill("Review the lease"));
             expect(pill("Review the lease")).toHaveAttribute("aria-pressed", "true");
-            expect(screen.getByRole("region", { name: "Review the lease" })).toHaveTextContent("lease.pdf");
+            expect(within(screen.getByRole("region", { name: "Review the lease" })).getByText("lease")).toBeVisible();
             fireEvent.click(pill("Check the guarantee"));
             expect(screen.queryByRole("region", { name: "Review the lease" })).toBeNull();
             expect(screen.getByRole("region", { name: "Check the guarantee" })).toBeVisible();
@@ -339,7 +339,7 @@ describe("AssistantMessage timeline", () => {
             expect(screen.queryByText(/List every rent review clause/)).toBeNull();
             fireEvent.click(screen.getByRole("button", { name: "Task from Mike" }));
             expect(screen.getByText(/List every rent review clause/)).toBeVisible();
-            expect(screen.getByText("lease.pdf")).toBeVisible();
+            expect(screen.getByText("lease")).toBeVisible();
 
             fireEvent.click(screen.getByRole("button", { name: "Returned a brief to Mike" }));
             expect(screen.getByRole("region", { name: "Brief" }))
@@ -383,7 +383,7 @@ describe("AssistantMessage timeline", () => {
             render(<AssistantMessage events={[delegation(overrides), { type: "content", text: "Done." }]} />);
             openTimeline();
             fireEvent.click(pill("Review the lease"));
-            expect(hasConnector("lease.pdf")).toBe(connected);
+            expect(hasConnector("lease")).toBe(connected);
         });
 
         it.each([
@@ -699,7 +699,7 @@ describe("AssistantMessage citations", () => {
         // Like every step, it folds away once the answer starts.
         fireEvent.click(screen.getByRole("button", { name: /1 step/ }));
         expect(screen.getByText("Recorded 2 citations from")).toBeVisible();
-        expect(screen.getByText("Lease.pdf")).toBeVisible();
+        expect(screen.getByText("Lease")).toBeVisible();
         expect(screen.getByText("Companies Act 2006")).toBeVisible();
         expect(screen.getByText("1 quote not found in the source")).toBeVisible();
         expect(screen.queryByRole("heading", { name: "Citations" })).toBeNull();
@@ -717,9 +717,9 @@ describe("AssistantMessage citations", () => {
         render(<AssistantMessage isStreaming events={[step("Old.pdf"), step("Lease.pdf"), events[1]]}
             citations={[citation]} onOpenCitationSource={onOpenCitationSource} />);
         fireEvent.click(screen.getByRole("button", { name: /2 steps/ }));
-        expect(screen.getByText("Old.pdf")).toBeVisible();
-        expect(screen.queryByRole("button", { name: "Old.pdf" })).toBeNull();
-        fireEvent.click(screen.getByRole("button", { name: "Lease.pdf" }));
+        expect(screen.getByText("Old")).toBeVisible();
+        expect(screen.queryByRole("button", { name: "Old" })).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Lease" }));
         expect(onOpenCitationSource).toHaveBeenCalledExactlyOnceWith(citation);
     });
 
@@ -732,9 +732,9 @@ describe("AssistantMessage citations", () => {
         render(<AssistantMessage isStreaming events={[child, ...events]} citations={[citation]} onOpenCitationSource={vi.fn()} />);
         fireEvent.click(screen.getByRole("button", { name: /2 steps.*1 subagent/ }));
         fireEvent.click(screen.getByRole("button", { name: /^Research,/ }));
-        expect(screen.getByText("Memo.pdf")).toBeVisible();
-        expect(screen.queryByRole("button", { name: "Memo.pdf" })).toBeNull();
-        expect(screen.getByRole("button", { name: "Lease.pdf" })).toBeVisible();
+        expect(screen.getByText("Memo")).toBeVisible();
+        expect(screen.queryByRole("button", { name: "Memo" })).toBeNull();
+        expect(screen.getByRole("button", { name: "Lease" })).toBeVisible();
     });
 
     it("opens a cited source through the citation that cites it", () => {
@@ -748,7 +748,7 @@ describe("AssistantMessage citations", () => {
             />,
         );
         fireEvent.click(screen.getByRole("button", { name: /1 step/ }));
-        fireEvent.click(screen.getByRole("button", { name: "Lease.pdf" }));
+        fireEvent.click(screen.getByRole("button", { name: "Lease" }));
         expect(onOpenCitationSource).toHaveBeenCalledExactlyOnceWith(citation);
         // No citation with ref 2 has arrived yet, so the statute is not a button.
         expect(screen.queryByRole("button", { name: "Companies Act 2006" })).toBeNull();

@@ -14,11 +14,17 @@ describe("DocumentPill", () => {
         expect(onRemove).toHaveBeenCalledOnce();
     });
 
+    it("shows the name without its document extension", () => {
+        render(<DocumentPill filename="msa.docx" onRemove={vi.fn()} />);
+        expect(screen.getByText("msa")).toBeVisible();
+        expect(screen.queryByText("msa.docx")).toBeNull();
+    });
+
     it("reads a status after the name and can hold removal", () => {
         render(
             <DocumentPill filename="nda.pdf" status="Starting…" onRemove={vi.fn()} removeDisabled />,
         );
-        expect(screen.getByTitle("nda.pdf · Starting…")).toHaveTextContent("nda.pdf, Starting…");
+        expect(screen.getByTitle("nda.pdf · Starting…")).toHaveTextContent("nda, Starting…");
         expect(screen.getByRole("button", { name: "Remove nda.pdf" })).toBeDisabled();
         expect(screen.queryByRole("button", { name: "Open nda.pdf" })).toBeNull();
     });
@@ -27,7 +33,7 @@ describe("DocumentPill", () => {
         const { container } = render(
             <DocumentPill filename="lease.pdf" status="Uploading" loading onRemove={vi.fn()} />,
         );
-        expect(screen.getByTitle("lease.pdf · Uploading")).toHaveTextContent("lease.pdf, Uploading");
+        expect(screen.getByTitle("lease.pdf · Uploading")).toHaveTextContent("lease, Uploading");
         expect(screen.queryByRole("button", { name: "Remove lease.pdf" })).toBeNull();
         const spinner = container.querySelector(".animate-spin");
         expect(spinner?.parentElement).toHaveClass("mx-1", "p-0.5");

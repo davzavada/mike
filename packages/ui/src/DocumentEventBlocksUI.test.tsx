@@ -17,7 +17,7 @@ describe("DocumentEventBlocksUI", () => {
             <DocReadBlockUI filename="agreement.docx" onClick={onClick} />,
         );
 
-        await user.click(screen.getByRole("button", { name: "agreement.docx" }));
+        await user.click(screen.getByRole("button", { name: "agreement" }));
         expect(onClick).toHaveBeenCalledOnce();
         expect(screen.getByText("Read")).toBeVisible();
     });
@@ -33,8 +33,10 @@ describe("DocumentEventBlocksUI", () => {
         );
 
         expect(screen.getByText("Finding")).toBeVisible();
-        expect(screen.getByText("agreement.docx").parentElement).toHaveTextContent(
-            "agreement.docx...",
+        // The name is shown without its document extension.
+        expect(screen.queryByText("agreement.docx")).not.toBeInTheDocument();
+        expect(screen.getByText("agreement").parentElement).toHaveTextContent(
+            "agreement...",
         );
 
         rerender(
@@ -44,7 +46,7 @@ describe("DocumentEventBlocksUI", () => {
                 totalMatches={2}
             />,
         );
-        expect(screen.getByText("agreement.docx").parentElement).toHaveTextContent(
+        expect(screen.getByText("agreement").parentElement).toHaveTextContent(
             "2 matches",
         );
     });
@@ -65,7 +67,7 @@ describe("DocumentEventBlocksUI", () => {
             "text-red-500",
         );
         expect(screen.getByTestId("edit-file-icon")).toBeVisible();
-        expect(screen.getByText("agreement.docx")).toBeVisible();
+        expect(screen.getByText("agreement")).toBeVisible();
         expect(screen.getByText("Selection moved")).toBeVisible();
     });
 

@@ -34,16 +34,23 @@ describe("DocumentTitleRow", () => {
                     metadata: [],
                     quotes: [],
                     version_id: "version-1",
-                    version_number: 1,
+                    version_number: 2,
                 }}
                 isReloading={false}
+                onVersionChange={vi.fn()}
             />,
         );
 
-        const title = screen.getByRole("heading", {
-            name: "agreement.docx",
-        });
+        // The heading reads the name without its extension; the title
+        // attribute keeps the full filename.
+        const title = screen.getByRole("heading", { name: "agreement" });
+        expect(title).toHaveAttribute("title", "agreement.docx");
         expect(title).toHaveClass("text-xs", "font-normal");
+        // Versions are no longer shown or switched from the title row.
+        expect(screen.queryByText("V2")).not.toBeInTheDocument();
+        expect(
+            screen.queryByRole("button", { name: /Choose document version/ }),
+        ).not.toBeInTheDocument();
         expect(title).not.toHaveClass("font-serif");
         expect(
             container.querySelector('img[src*="/icons/file-types/word.svg"]'),

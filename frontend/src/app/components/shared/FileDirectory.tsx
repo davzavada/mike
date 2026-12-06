@@ -30,6 +30,7 @@ import {
     LIQUID_GLASS_MODAL_ROW_HOVER_CLASS,
     LIQUID_GLASS_MODAL_ROW_SELECTED_CLASS,
 } from "@/app/components/ui/liquid-surface";
+import { displayFilename } from "@mike/client";
 
 type DirectoryFolder = Pick<
     LibraryFolder,
@@ -632,7 +633,7 @@ function WorkspaceFileDirectory({
                 <span
           className={`min-w-0 truncate ${selected ? "text-gray-900" : "text-gray-700"}`}
                 >
-                    {doc.filename}
+                    {displayFilename(doc.filename)}
                 </span>
                 <FileDirectoryMetaCells
                     version={versionLabel(doc)}
@@ -952,7 +953,7 @@ function WorkspaceFileDirectory({
                                         className="h-3.5 w-3.5"
                                     />
                                     <span className="flex-1 truncate text-gray-400">
-                                        {filename}
+                                        {displayFilename(filename)}
                                     </span>
                                     <FileDirectoryMetaCells
                                         version={null}

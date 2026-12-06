@@ -7,14 +7,13 @@ import { userFacingApiError } from "@/app/lib/userFacingError";
 import { TextButtonUI, textButtonUIClassName } from "@mike/ui";
 import { WarningPopup } from "../popups/WarningPopup";
 import { FileTypeIcon } from "./FileTypeIcon";
-import { DocumentVersionPicker } from "./DocumentVersionPicker";
 import type { DocumentVersion } from "@/app/lib/mikeApi";
-import { VersionChip } from "./VersionChip";
 import type { PanelDocument } from "./types";
 import { documentCapabilities } from "./documentCapabilities";
 import { LegalSourceIcon } from "./LegalSourceIcon";
 import type { DocxSaveState } from "./views/DocxRenderer.types";
 import { DocxSaveErrorPopup } from "./views/DocxSaveErrorPopup";
+import { displayFilename } from "@mike/client";
 
 function isSafeSourceUrl(value: string): boolean {
     try {
@@ -30,8 +29,6 @@ export function DocumentTitleRow({
     isReloading,
     onDownload,
     saveState,
-    onVersionChange,
-    canDeleteVersions = false,
     toolbarVisible,
     onToggleToolbar,
 }: {
@@ -40,8 +37,11 @@ export function DocumentTitleRow({
     /** Export live editor bytes when available; undefined falls back to the server version. */
     onDownload?: () => Promise<void> | undefined;
     saveState?: DocxSaveState | null;
+    /**
+     * Versions are kept as backups but no longer shown or switched here;
+     * callers may still pass these.
+     */
     onVersionChange?: (version: DocumentVersion) => void;
-    /** Whether the viewer may delete this document's versions. */
     canDeleteVersions?: boolean;
     toolbarVisible?: boolean;
     onToggleToolbar?: () => void;
@@ -57,7 +57,6 @@ export function DocumentTitleRow({
     const actions = (document.actions ?? []).filter(
         (action) => !external || isSafeSourceUrl(action.url),
     );
-    const versionNumber = document.version_number;
 
     return (
         <div className="shrink-0 px-3 py-2">
@@ -80,25 +79,8 @@ export function DocumentTitleRow({
                             className="min-w-0 break-words text-xs font-normal text-foreground"
                             title={document.title}
                         >
-                            {document.title}
+                            {displayFilename(document.title)}
                         </h2>
-                        {isFile && onVersionChange ? (
-                            <DocumentVersionPicker
-                                key={document.document_id}
-                                documentId={document.document_id}
-                                versionId={document.version_id}
-                                versionNumber={versionNumber}
-                                onSelect={onVersionChange}
-                                allowDelete={canDeleteVersions}
-                                disabled={
-                                    isReloading ||
-                                    !!saveState?.dirty ||
-                                    saveState?.status === "saving"
-                                }
-                            />
-                        ) : (
-                            <VersionChip n={versionNumber} />
-                        )}
                     </div>
                 </div>
                 <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-end gap-2">

@@ -70,10 +70,10 @@ describe("preset templates page", () => {
     for (const publisher of ["Bonterms", "Common Paper", "General Legal"]) {
       expect(rowLabel(publisher)).toBeInTheDocument();
     }
-    expect(screen.queryByText("Order Form.docx")).not.toBeInTheDocument();
+    expect(screen.queryByText("Order Form")).not.toBeInTheDocument();
 
     await userEvent.click(rowLabel("Common Paper"));
-    await userEvent.click(await screen.findByText("Order Form.docx"));
+    await userEvent.click(await screen.findByText("Order Form"));
 
     const panel = screen.getByTestId("side-panel");
     expect(panel).toHaveTextContent(
@@ -88,8 +88,8 @@ describe("preset templates page", () => {
     } as never);
     render(<PresetTemplatesPage folderId="my-folder" />);
     await userEvent.click(rowLabel("Common Paper"));
-    await screen.findByText("Order Form.docx");
-    await openRowMenu("Order Form.docx");
+    await screen.findByText("Order Form");
+    await openRowMenu("Order Form");
     await userEvent.click(
       await screen.findByRole("menuitem", { name: "Import" }),
     );
@@ -143,7 +143,7 @@ describe("preset templates page", () => {
     vi.mocked(addPresetTemplate).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
     render(<PresetTemplatesPage />);
     await userEvent.click(rowLabel("Common Paper"));
-    const filename = await screen.findByText("Order Form.docx");
+    const filename = await screen.findByText("Order Form");
     if (menu === "selection") {
       const row = filename.closest("[data-collection-row-key]") as HTMLElement;
       await userEvent.click(within(row).getByRole("checkbox"));
@@ -151,7 +151,7 @@ describe("preset templates page", () => {
     } else if (menu === "context") {
       fireEvent.contextMenu(filename, { clientX: 40, clientY: 40 });
     } else {
-      await openRowMenu("Order Form.docx");
+      await openRowMenu("Order Form");
     }
     await userEvent.click(await screen.findByRole("menuitem", { name: "Import" }));
     const pending = await screen.findByRole("menuitem", { name: "Import…" });
@@ -169,7 +169,7 @@ describe("preset templates page", () => {
     fireEvent.click(imported);
     expect(addPresetTemplate).toHaveBeenCalledOnce();
     await userEvent.keyboard("{Escape}");
-    await openRowMenu("Order Form.docx");
+    await openRowMenu("Order Form");
     expect(await screen.findByRole("menuitem", { name: "Imported" })).toBeVisible();
   });
 
@@ -201,8 +201,8 @@ describe("preset templates page", () => {
     ]) {
       await userEvent.click(await screen.findByText(folder));
     }
-    await screen.findByText("delaware.md");
-    await openRowMenu("delaware.md");
+    await screen.findByText("delaware");
+    await openRowMenu("delaware");
     expect(
       await screen.findByRole("menuitem", { name: "Download" }),
     ).toBeInTheDocument();

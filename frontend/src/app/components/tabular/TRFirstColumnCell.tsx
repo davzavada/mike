@@ -7,6 +7,7 @@ import { FileTypeIcon } from "../shared/FileTypeIcon";
 import { ClosedFolderSvgIcon } from "../shared/FolderSvgIcon";
 import { TABLE_CHECKBOX_CLASS } from "../shared/TablePrimitive";
 import { TRExpandedCellSurface } from "./TRExpandedCellSurface";
+import { displayFilename } from "@mike/client";
 
 interface Props {
     row: TabularReviewRow;
@@ -131,7 +132,7 @@ export function TRFirstColumnCell({
                                         className="min-w-0 truncate"
                                         title={document.filename}
                                     >
-                                        {document.filename}
+                                        {displayFilename(document.filename)}
                                     </span>
                                 </button>
                             ))}

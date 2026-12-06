@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { displayFilename } from "@mike/client";
 export { TextCardUI } from "./TextCardUI";
 
 type EventDotColor = "green" | "gray" | "red";
@@ -68,7 +69,7 @@ export function EventSourceUI({
         <>
             {icon}
             <span className="truncate">
-                {name}
+                {displayFilename(name)}
                 {isStreaming && "..."}
             </span>
         </>
@@ -172,10 +173,10 @@ export function DocFindBlockUI({
                         onClick={onClick}
                         className="cursor-pointer text-left text-gray-400 transition-colors hover:text-gray-700"
                     >
-                        {filename}
+                        {displayFilename(filename)}
                     </button>
                 ) : (
-                    <span className="text-gray-400">{filename}</span>
+                    <span className="text-gray-400">{displayFilename(filename)}</span>
                 )}
                 {isStreaming && "..."}
             </span>

@@ -261,7 +261,10 @@ it("detects content changes to the same current version, including a pinned curr
 
 it.each(["Draft.docx", "Brief.pdf", "Budget.xlsx", "Slides.pptx", "Legacy.doc"])("renders %s with the shared compact title bar", (filename) => {
     render(panels([{ documentId: "file", filename }], "file"));
-    expect(screen.getByRole("heading", { name: filename })).toHaveClass("text-xs", "font-normal");
+    // The heading reads the name without its extension; its title keeps the full filename.
+    const heading = screen.getByRole("heading", { name: filename.replace(/\.[^.]+$/, "") });
+    expect(heading).toHaveClass("text-xs", "font-normal");
+    expect(heading).toHaveAttribute("title", filename);
     expect(screen.getByRole("button", { name: "Download" })).toBeVisible();
     expect(screen.getByRole("tabpanel").querySelector('img[src*="/icons/file-types/"]')).toHaveClass("h-3.5", "w-3.5");
 });

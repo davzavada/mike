@@ -32,3 +32,6 @@ export * from "./sentryEvent";
 export * from "./sentryPrivacy";
 
 export * from "./sentryVolume";
+
+// Filenames as shown to people
+export * from "./displayFilename";

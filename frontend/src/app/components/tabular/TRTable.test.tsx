@@ -86,8 +86,9 @@ describe("TRTable", () => {
     it("expands a folder row to list its source documents", () => {
         const { onDocumentOpen } = renderTable();
         fireEvent.click(screen.getByText("Contracts"));
-        expect(screen.getByText("Agreement.pdf")).toBeInTheDocument();
-        expect(screen.getByText("Schedule.docx")).toBeInTheDocument();
+        // Listed without their document extensions.
+        expect(screen.getByText("Agreement")).toBeInTheDocument();
+        expect(screen.getByText("Schedule")).toBeInTheDocument();
 
         fireEvent.click(
             screen.getByRole("button", { name: "Open Agreement.pdf" }),

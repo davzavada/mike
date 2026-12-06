@@ -217,10 +217,10 @@ describe.each(["project", "assistant"] as const)(
 );
 
 it.each([
-    [undefined, 3, 2, "V3"],
-    [4, 3, 2, "V4"],
-    [undefined, null, 2, "V2"],
-] as const)("uses pinned, active, then legacy version numbers (%s, %s, %s)", (pinned, active, legacy, expected) => {
+    [undefined, 3, 2],
+    [4, 3, 2],
+    [undefined, null, 2],
+] as const)("shows no version chip for pinned, active or legacy version numbers (%s, %s, %s)", (pinned, active, legacy) => {
     render(<ProjectDocumentTabs
         tabs={[{ documentId: "a", filename: "First.docx", sourceDocument: pinned == null ? undefined : {
             document_id: "a", title: "First.docx", type: "docx", quotes: [], metadata: [], version_number: pinned,
@@ -228,5 +228,6 @@ it.each([
         documents={[{ id: "a", filename: "First.docx", active_version_number: active, latest_version_number: legacy } as Document]}
         activeTabId="a" onActivate={vi.fn()} onClose={vi.fn()} onReorder={vi.fn()}
     />);
-    expect(screen.getByText(expected)).toBeVisible();
+    expect(screen.getByRole("tab", { name: "First.docx" })).toHaveTextContent("First");
+    expect(screen.queryByText(/^V\d+$/)).not.toBeInTheDocument();
 });

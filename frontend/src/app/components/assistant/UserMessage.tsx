@@ -9,8 +9,7 @@ import type { MessageFile } from "../shared/types";
 import { LIQUID_GLASS_FLAT_CLASS, ExcerptModalUI, ExcerptPillUI } from "@mike/ui";
 import {
     parseExcerpts,
-    type MessageExcerpt,
-} from "@mike/client";
+    type MessageExcerpt, displayFilename } from "@mike/client";
 
 interface Props {
     content: string;
@@ -105,7 +104,7 @@ export function UserMessage({
                                             className="h-2.5 w-2.5"
                                         />
                                         <span className="max-w-[140px] truncate">
-                                            {f.filename}
+                                            {displayFilename(f.filename)}
                                         </span>
                                     </>
                                 );
