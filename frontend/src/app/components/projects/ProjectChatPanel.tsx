@@ -1,5 +1,6 @@
 "use client";
 
+import { greetingName } from "@mike/client";
 import {
     useCallback,
     useEffect,
@@ -204,7 +205,7 @@ export function ProjectChatPanel({
     const { user, authLoading } = useAuth();
     const { profile } = useUserProfile();
     const username =
-        profile?.displayName?.trim() || user?.email?.split("@")[0] || "there";
+        greetingName(profile?.displayName, user?.email);
 
     const activeChatIdRef = useRef(activeChatId);
     useLayoutEffect(() => {

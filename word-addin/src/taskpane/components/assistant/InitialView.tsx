@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import quickActionsIcon from "@icons/features/quick-actions.svg";
+import { greetingName } from "@mike/client";
 import { getUserProfile } from "../../api/mikeApi";
 import { MikeIcon } from "../../../shared/chat/mike-icon";
 import type { QuickAction } from "../../types";
@@ -44,8 +45,7 @@ export function InitialView({
     let cancelled = false;
     void getUserProfile()
       .then((profile) => {
-        const displayName = profile.displayName?.trim();
-        if (!cancelled) setName(displayName || "there");
+        if (!cancelled) setName(greetingName(profile.displayName));
       })
       .catch(() => {
         // Only the greeting's name is at stake; "Hi there" is a complete

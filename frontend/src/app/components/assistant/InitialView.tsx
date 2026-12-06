@@ -1,5 +1,6 @@
 "use client";
 
+import { greetingName } from "@mike/client";
 import { useRef, type RefObject } from "react";
 import { SvgAssetIcon } from "@/app/components/ui/svg-asset-icon";
 import quickActionsIcon from "../../../../public/icons/features/quick-actions.svg";
@@ -41,7 +42,7 @@ export function InitialView({
     const chatInputRef = inputRef ?? localInputRef;
 
     const username =
-        profile?.displayName?.trim() || user?.email?.split("@")[0] || "there";
+        greetingName(profile?.displayName, user?.email);
     const visibleQuickActions = quickActions.filter((action) => action.enabled);
 
     function handleQuickAction(action: QuickAction) {

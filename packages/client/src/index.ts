@@ -35,3 +35,4 @@ export * from "./sentryVolume";
 
 // Filenames as shown to people
 export * from "./displayFilename";
+export * from "./greetingName";
