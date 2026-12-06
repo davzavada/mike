@@ -6,6 +6,9 @@ export const CONNECTOR_PRESETS: ReadonlyArray<{
     { name: "Notion", serverUrl: "https://mcp.notion.com/mcp" },
     { name: "Airtable", serverUrl: "https://mcp.airtable.com/mcp" },
     { name: "Linear", serverUrl: "https://mcp.linear.app/mcp" },
+    // Czech case law, legislation and EU law; OAuth with dynamic client
+    // registration through Dawmain's Clerk instance.
+    { name: "Dawmain", serverUrl: "https://dawmain.davidzavada.cz/api/mcp" },
     { name: "Lawve", serverUrl: "https://mcp.lawve.ai" },
     { name: "Legal Data Hunter", serverUrl: "https://legaldatahunter.com/mcp" },
 ];

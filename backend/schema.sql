@@ -1380,6 +1380,10 @@ create table if not exists public.document_versions (
   -- PDF pages without a text layer (scanned without OCR); null = not measured.
   textless_page_count integer,
   content_sha256 text,
+  -- An email whose attachments are documents of their own (each linked by
+  -- documents.email_parent_document_id): its preview and text are the
+  -- message alone. Emails stored before that keep the combined form.
+  email_attachments_separate boolean not null default false,
   deleted_at timestamptz,
   deleted_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
@@ -1592,6 +1596,16 @@ $$;
 alter table public.documents
   add column if not exists current_version_id uuid
   references public.document_versions(id) on delete set null;
+
+-- An attachment stored from an uploaded email points at that email. The
+-- attachment outlives the email: deleting the email leaves it a document.
+alter table public.documents
+  add column if not exists email_parent_document_id uuid
+  references public.documents(id) on delete set null;
+
+create index if not exists idx_documents_email_parent
+  on public.documents(email_parent_document_id)
+  where email_parent_document_id is not null;
 
 create table if not exists public.document_edits (
   id uuid primary key default gen_random_uuid(),
@@ -7366,14 +7380,15 @@ begin
   insert into public.document_versions(
     id, document_id, storage_path, pdf_storage_path, source, version_number,
     filename, file_type, size_bytes, page_count, textless_page_count,
-    content_sha256, is_draft
+    content_sha256, is_draft, email_attachments_separate
   ) values (
     v_id, p_document_id, p_version->>'storage_path', p_version->>'pdf_storage_path',
     coalesce(p_version->>'source', 'upload'), v_number,
     p_version->>'filename', p_version->>'file_type',
     (p_version->>'size_bytes')::integer, (p_version->>'page_count')::integer,
     (p_version->>'textless_page_count')::integer,
-    p_version->>'content_sha256', v_draft
+    p_version->>'content_sha256', v_draft,
+    coalesce((p_version->>'email_attachments_separate')::boolean, false)
   ) returning * into v_row;
   -- A draft is never the document's content until the user saves it.
   if p_activate and not v_draft then
@@ -12741,5 +12756,6 @@ insert into public.schema_migrations (filename) values
   ('20261126_01_email_upload_file_types.sql'),
   ('20261205_01_assistant_edit_drafts.sql'),
   ('20261206_01_user_ui_preferences.sql'),
-  ('20261206_02_plain_text_upload_types.sql')
+  ('20261206_02_plain_text_upload_types.sql'),
+  ('20261206_03_email_attachment_documents.sql')
 on conflict (filename) do nothing;

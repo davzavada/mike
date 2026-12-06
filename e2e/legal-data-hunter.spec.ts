@@ -1,10 +1,13 @@
 import { test, expect } from "./fixtures";
+import { OFFER_PRESET_CONNECTORS } from "../frontend/src/app/components/settings/connectorOffer";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
 // Browser-boundary regressions only: the API and OAuth provider below are
 // fixtures. These do not establish live LDH authorization or retrieval.
 test("LDH Discover preset uses the shared OAuth popup and Installed controls", async ({ page, context }, testInfo) => {
+    // This deployment offers only Google Drive and Dawmain under Discover.
+    test.skip(!OFFER_PRESET_CONNECTORS, "hosted connector presets are switched off on this deployment");
     let connected = false;
     let created = false;
     const connector = () => ({

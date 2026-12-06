@@ -12,9 +12,11 @@ import {
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import {
+    createGoogleDrivePickerSession,
     createProjectFolder,
     deleteProjectFolder,
     getProject,
+    importGoogleDriveFiles,
     moveDocumentToFolder,
     moveSubfolderToFolder,
     renameProjectDocument,
@@ -33,6 +35,9 @@ import {
 } from "@/app/components/documents/DocTable";
 import { TabPillButtonUI } from "@mike/ui";
 import { ProjectSectionToolbar, useProjectWorkspace } from "./ProjectWorkspace";
+import { GmailImportModal } from "./GmailImportModal";
+import { openGoogleDrivePicker } from "@/app/lib/googlePicker";
+import { notifyError } from "@/app/lib/userFacingError";
 
 interface Props {
     projectId: string;
@@ -249,6 +254,41 @@ export function ProjectDocumentsView({ projectId, folderId = null }: Props) {
         },
         [setDocumentUploadHeaderAction],
     );
+    const [gmailImportOpen, setGmailImportOpen] = useState(false);
+    const canAddDocuments = roleKnown && canDo("content.edit");
+    const projectWorkspace = project?.org_id ?? "personal";
+    // Drive: Google's Picker grants Mike exactly the picked files; the server
+    // then copies them in. The copy is a snapshot of the file as picked.
+    const importFromDrive = useCallback(async () => {
+        try {
+            const picked = await openGoogleDrivePicker(
+                await createGoogleDrivePickerSession(projectWorkspace),
+            );
+            if (picked.length === 0) return;
+            await importGoogleDriveFiles(
+                projectId,
+                folderId,
+                picked.map((file) => file.id),
+            );
+            await refreshCollection();
+        } catch (error) {
+            notifyError(error, { action: "import from Google Drive" });
+        }
+    }, [folderId, projectId, projectWorkspace, refreshCollection]);
+    useEffect(() => {
+        setDocumentUploadHeaderAction(
+            "gmailImport",
+            canAddDocuments ? () => setGmailImportOpen(true) : null,
+        );
+        setDocumentUploadHeaderAction(
+            "driveImport",
+            canAddDocuments ? () => void importFromDrive() : null,
+        );
+        return () => {
+            setDocumentUploadHeaderAction("gmailImport", null);
+            setDocumentUploadHeaderAction("driveImport", null);
+        };
+    }, [canAddDocuments, importFromDrive, setDocumentUploadHeaderAction]);
     const handleFolderBackActionChange = useCallback(
         (action: (() => void) | null) => {
             setFolderBackAction(() => action);
@@ -394,6 +434,15 @@ export function ProjectDocumentsView({ projectId, folderId = null }: Props) {
                 onAddToAgent={(ids) => workspace.createChat(ids)}
                 onAddToReview={(ids) => workspace.openNewReview(ids)}
                 canDo={canDo}
+            />
+            <GmailImportModal
+                open={gmailImportOpen}
+                onClose={() => setGmailImportOpen(false)}
+                projectId={projectId}
+                folderId={folderId}
+                // The emails are stored by the upload worker; refreshing shows
+                // them processing, and the list's own polling follows them.
+                onImported={() => void refreshCollection()}
             />
         </>
     );

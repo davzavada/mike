@@ -31,6 +31,7 @@ import {
     renameVersion,
     deleteVersion,
     resolveEdit,
+    getEmailLinks,
     getDraft,
     replaceWithDraft,
     saveDraftAsNew,
@@ -67,6 +68,25 @@ documentsRouter.get("/:documentId", requireAuth, asyncRoute(async (req, res) => 
         return void res.status(404).json({ detail: "Document not found" });
     }
     res.json(result.doc);
+}));
+
+// GET /single-documents/:documentId/email-links
+// The email a document arrived attached to, and an email's attachments that
+// are documents of their own; each only when the caller may open it.
+documentsRouter.get("/:documentId/email-links", requireAuth, asyncRoute(async (req, res) => {
+    const result = await getEmailLinks(
+        req.params.documentId,
+        res.locals.userId as string,
+        res.locals.userEmail as string | undefined,
+        createServerSupabase(),
+    );
+    if (!result.ok) {
+        if (result.kind === "error") return void sendInternalError(res, result.error);
+        if (result.kind === "forbidden")
+            return void res.status(403).json({ detail: "You do not have access to this document." });
+        return void res.status(404).json({ detail: "Document not found" });
+    }
+    res.json(result.links);
 }));
 
 // POST /single-documents is intentionally absent: multipart upload was

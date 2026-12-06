@@ -180,8 +180,62 @@ export const PLAYBOOK_TOOLS = [
   },
 ];
 
+/** Czech deadlines are computed by code (lib/czechDeadlines.ts), never by the model. */
+export const CZECH_DEADLINE_TOOL = {
+  type: "function",
+  function: {
+    name: "calculate_czech_deadline",
+    description:
+      "Compute the last day of a period under Czech law. Always use this tool for a Czech deadline instead of counting dates yourself, and quote its end_date_czech; never work out a weekday or date by hand. Covers periods in days, weeks, months or years under the civil rule (o. s. ř., tr. ř., s. ř. s., správní řád, občanský zákoník) or the tax rule (daňový řád § 33, which ends one day later for weeks, months and years), moving an end that falls on a weekend or public holiday, and the ten-day deemed delivery (fikce doručení) of a data box (datová schránka) or postal deposit. Returns each step with the provision it rests on: present them so the lawyer can check, and say the result is a draft to verify. Find the legally controlling event (delivery, announcement, legal force) in the documents before calling; if it is missing, ask for it instead of assuming. If the start is uncertain, compute both variants and recommend the earlier. Out of scope, so say so and leave it to the lawyer: periods in hours, limitation (promlčení), execution and insolvency-specific rules, ineffective service, and Slovak law.",
+    parameters: {
+      type: "object",
+      properties: {
+        event_date: {
+          type: "string",
+          description:
+            "The day of the event the period runs from, YYYY-MM-DD (the day itself is not counted). Omit when deemed_delivery is given.",
+        },
+        deemed_delivery: {
+          type: "object",
+          description:
+            "Instead of event_date, when the period runs from a delivery that may be deemed: the ten-day rule is applied first.",
+          properties: {
+            channel: { type: "string", enum: ["data_box", "post"] },
+            available_on: {
+              type: "string",
+              description:
+                "YYYY-MM-DD the document was delivered to the data box, or deposited at the post office for collection.",
+            },
+            collected_on: {
+              type: "string",
+              description:
+                "YYYY-MM-DD the recipient actually logged in or collected it, if known.",
+            },
+          },
+          required: ["channel", "available_on"],
+        },
+        count: {
+          type: "integer",
+          minimum: 0,
+          maximum: 3650,
+          description: "The length of the period.",
+        },
+        unit: { type: "string", enum: ["days", "weeks", "months", "years"] },
+        regime: {
+          type: "string",
+          enum: ["civil", "tax"],
+          description:
+            "civil for o. s. ř., tr. ř., s. ř. s., správní řád and občanský zákoník (default); tax for daňový řád.",
+        },
+      },
+      required: ["count", "unit"],
+    },
+  },
+} as const;
+
 export const TOOLS = [
   TEXT_CARD_TOOL,
+  CZECH_DEADLINE_TOOL,
   {
     type: "function",
     function: {

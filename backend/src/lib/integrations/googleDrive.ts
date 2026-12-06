@@ -21,6 +21,7 @@
 import crypto from "crypto";
 import { z } from "zod";
 import { createReadStream } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { googleDriveLimits } from "./googleDriveLimits";
 import { createServerSupabase } from "../supabase";
 import {
@@ -1423,5 +1424,107 @@ export async function executeGoogleDriveToolCall(
             content: JSON.stringify({ ok: false, error: message }),
             event: driveEvent(toolName, "error", message),
         };
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Importing picked files into Mike
+// ---------------------------------------------------------------------------
+
+/**
+ * Google-native files export to the Office format a lawyer would download;
+ * the rest keep their bytes. Only types Mike stores as documents are listed.
+ */
+const IMPORT_EXPORTS: Record<string, { mimeType: string; extension: string }> = {
+    "application/vnd.google-apps.document": { mimeType: DOCX_MIME, extension: "docx" },
+    "application/vnd.google-apps.spreadsheet": {
+        mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        extension: "xlsx",
+    },
+    "application/vnd.google-apps.presentation": {
+        mimeType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        extension: "pptx",
+    },
+};
+
+const IMPORT_DOWNLOADS: Record<string, string> = {
+    "application/pdf": "pdf",
+    [DOCX_MIME]: "docx",
+    "application/msword": "doc",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+    "application/vnd.ms-excel": "xls",
+    "application/vnd.ms-excel.sheet.macroenabled.12": "xlsm",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+    "application/vnd.ms-powerpoint": "ppt",
+    "message/rfc822": "eml",
+    "application/vnd.ms-outlook": "msg",
+};
+
+/** A Drive file's name with the extension of the format it is stored as. */
+export function importedDriveFilename(name: string, extension: string): string {
+    const clean = name
+        .replace(/[\u0000-\u001f\u007f/\\]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    const stem = clean.toLowerCase().endsWith(`.${extension}`)
+        ? clean.slice(0, -(extension.length + 1))
+        : clean;
+    return `${stem.slice(0, 200).replace(/[. ]+$/, "") || "Drive file"}.${extension}`;
+}
+
+/**
+ * The bytes of one picked Drive file, as Mike will store it: a Google Doc,
+ * Sheet or Slides as DOCX, XLSX or PPTX (every sheet, unlike the assistant's
+ * text read), anything else as it is. The connection's drive.file grant only
+ * reaches files the person picked, so this cannot read the rest of Drive.
+ */
+export async function downloadGoogleDriveFileForImport(
+    owner: ConnectorOwner,
+    fileId: string,
+    db: Db = createServerSupabase(),
+): Promise<{ filename: string; bytes: Buffer }> {
+    assertGoogleDriveAvailable();
+    const row = await loadTokenRow(owner, db);
+    if (!row?.encrypted_access_token) throw new GoogleDriveAuthRequiredError();
+    const token = await getAccessToken(owner, db, row.grant_id);
+    const metaResponse = await driveFetch(
+        token,
+        `/files/${encodeURIComponent(fileId)}`,
+        { fields: FILE_FIELDS, supportsAllDrives: "true" },
+    );
+    if (!metaResponse.ok) throw googleDriveHttpError(metaResponse.status);
+    const file = (await metaResponse.json()) as DriveFile;
+    const mimeType = file.mimeType ?? "";
+    const exported = IMPORT_EXPORTS[mimeType];
+    const extension =
+        exported?.extension ??
+        IMPORT_DOWNLOADS[mimeType] ??
+        // Drive often labels uploaded files by extension only.
+        (/\.(pdf|docx?|xlsx|xlsm|xls|pptx?|eml|msg)$/i.exec(file.name ?? "")?.[1]?.toLowerCase());
+    if (!extension)
+        throw new GoogleDriveUserError(
+            `"${file.name ?? "This file"}" is not a type Mike can store (PDF, Word, Excel, PowerPoint or email).`,
+        );
+    const limit = googleDriveLimits().downloadBytes;
+    if (!exported && Number(file.size) > limit)
+        throw new GoogleDriveUserError(
+            `"${file.name ?? "This file"}" exceeds this server's ${limit / 1024 / 1024} MiB download limit.`,
+        );
+    const url = new URL(
+        `${DRIVE_API}/files/${encodeURIComponent(fileId)}${exported ? "/export" : ""}`,
+    );
+    if (exported) url.searchParams.set("mimeType", exported.mimeType);
+    else {
+        url.searchParams.set("alt", "media");
+        url.searchParams.set("supportsAllDrives", "true");
+    }
+    const download = await downloadGoogleDriveFile(url, token);
+    try {
+        return {
+            filename: importedDriveFilename(file.name ?? "", extension),
+            bytes: await readFile(download.filename),
+        };
+    } finally {
+        await download.cleanup();
     }
 }

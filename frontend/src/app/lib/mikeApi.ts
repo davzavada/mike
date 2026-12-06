@@ -2,6 +2,7 @@ import { BACKEND_REPORTING_OWNER } from "@mike/client";
 import type { Operation } from "@mike/client";
 import { settleWithConcurrency } from "@mike/client";
 import type {
+    EmailLinks,
     TabularReviewHistoryStatus,
     AuditActor,
     AuditActorPage,
@@ -12,6 +13,8 @@ import type {
 export type {
     AuditActor,
     AuditActorPage,
+    EmailLinkedDocument,
+    EmailLinks,
     OrgMemberHandover,
     OrgDeparture,
     OrgDepartureItem,
@@ -2983,6 +2986,83 @@ export async function getDocumentStatuses(documentIds: string[], signal?: AbortS
 
 export async function getDocument(documentId: string): Promise<Document> {
     return apiRequest<Document>("documents.directory", `/single-documents/${documentId}`);
+}
+
+/** A Gmail message as the import picker lists it. */
+export interface GmailMessageSummary {
+    id: string;
+    threadId: string;
+    subject: string;
+    from: string;
+    date: string;
+    snippet: string;
+    hasAttachments: boolean;
+}
+
+/** Messages in the caller's Gmail (for this project's workspace) matching a Gmail search. */
+export async function listGmailMessagesForImport(
+    projectId: string,
+    query: string,
+    pageToken?: string | null,
+    signal?: AbortSignal,
+): Promise<{ messages: GmailMessageSummary[]; next_page_token: string | null }> {
+    const params = new URLSearchParams({ project_id: projectId, q: query });
+    if (pageToken) params.set("page_token", pageToken);
+    return apiRequest("documents.directory", `/imports/gmail/messages?${params}`, {
+        signal,
+    });
+}
+
+/**
+ * Store Gmail messages in a project, each whole (.eml) with its attachments
+ * as documents of their own. Processing continues on the server.
+ */
+export async function importGmailMessages(
+    projectId: string,
+    folderId: string | null,
+    messageIds: string[],
+): Promise<{ files: Array<{ filename: string; document_id: string }> }> {
+    return apiRequest("documents.directory", "/imports/gmail", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            project_id: projectId,
+            folder_id: folderId,
+            message_ids: messageIds,
+        }),
+    });
+}
+
+/**
+ * Store files picked in Google's Picker in a project: Google Docs, Sheets and
+ * Slides as DOCX, XLSX and PPTX, anything else as it is.
+ */
+export async function importGoogleDriveFiles(
+    projectId: string,
+    folderId: string | null,
+    fileIds: string[],
+): Promise<{ files: Array<{ filename: string; document_id: string }> }> {
+    return apiRequest("google.drive", "/imports/google-drive", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            project_id: projectId,
+            folder_id: folderId,
+            file_ids: fileIds,
+        }),
+    });
+}
+
+/** An email's attachments stored as documents, or the email an attachment came from. */
+export async function getEmailLinks(
+    documentId: string,
+    signal?: AbortSignal,
+): Promise<EmailLinks> {
+    return apiRequest<EmailLinks>(
+        "documents.directory",
+        `/single-documents/${encodeURIComponent(documentId)}/email-links`,
+        { signal },
+    );
 }
 
 export async function deleteDocument(documentId: string): Promise<void> {

@@ -370,6 +370,29 @@ caller-specific permissions and response contracts. The rename route and
 folder-service compatibility suites also pass against the pre-consolidation
 PR snapshot (`54d067d3`), so their assertions characterize existing behavior.
 
+### Email documents
+
+An uploaded email (`.eml`, `.msg`) is stored unchanged. Since migration
+`20261206_03_email_attachment_documents.sql` the upload worker
+(`uploads.processing.ts`, `storeEmailAttachmentDocuments`) also stores each
+attachment it can keep (and each attached `.eml` message) as a document of its
+own in the email's place, linked by `documents.email_parent_document_id`, and
+marks the email's version `email_attachments_separate`. Attachment document and
+version ids are derived from the email's id and the attachment's position, so
+a retried job finds what an earlier attempt stored. One attachment that fails
+is reported and left out; it never fails the email.
+
+That flag decides how the email reads everywhere: its preview
+(`emailToPdf(..., "separate")`) and its text (the `emailMessageText`
+extraction op) are the message alone, and the model opens each attachment as
+the document it is, with its own pages, OCR state and citations. Search
+indexing, `read_document` and tabular review all pick the op from the flag,
+which `attachActiveVersionPaths` and `loadActiveVersion` carry. Emails stored
+before keep the combined form (message followed by every attachment), whose
+text now counts a scanned PDF attachment's textless pages and says so.
+`GET /single-documents/:id/email-links` lists an email's attachments, or an
+attachment's email, each only when the caller may open it.
+
 ### Provider-backed source documents
 
 A source that is read from a provider rather than uploaded (CourtListener case

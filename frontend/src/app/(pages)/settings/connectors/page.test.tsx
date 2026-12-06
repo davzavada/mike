@@ -30,6 +30,7 @@ import { needsMfaVerification } from "@/app/components/popups/MfaVerificationPop
 const connectorOffer = vi.hoisted(() => ({
     OFFER_PRESET_CONNECTORS: true,
     OFFER_COURTLISTENER: true,
+    ALWAYS_OFFERED_PRESETS: new Set(["Dawmain"]) as ReadonlySet<string>,
 }));
 vi.mock("@/app/components/settings/connectorOffer", () => connectorOffer);
 
@@ -623,6 +624,35 @@ describe("ConnectorsPage suggested connectors", () => {
         expect(within(dialog).getByRole("switch", { name: "Read-only" })).toBeInTheDocument();
         expect(within(dialog).getByRole("button", { name: "Refresh" })).toBeInTheDocument();
         expect(within(dialog).queryByRole("button", { name: "Details" })).toBeNull();
+    });
+
+    it("adds Dawmain through Discover and the OAuth flow", async () => {
+        const connector = makeSummary({
+            id: "dawmain-1",
+            name: "Dawmain",
+            serverUrl: "https://dawmain.davidzavada.cz/api/mcp",
+            authType: "oauth",
+        });
+        vi.mocked(createMcpConnector).mockResolvedValue({ connector, oauthRequired: true });
+        vi.mocked(refreshMcpConnectorTools).mockResolvedValue({ ...connector, oauthConnected: true });
+
+        render(<ConnectorsPage />);
+        await act(async () => { await flushMicrotasks(); });
+        await act(async () => {
+            fireEvent.click(screen.getByRole("button", { name: "Add Dawmain connector" }));
+            await flushMicrotasks();
+        });
+
+        expect(createMcpConnector).toHaveBeenCalledWith(
+            {
+                name: "Dawmain",
+                serverUrl: "https://dawmain.davidzavada.cz/api/mcp",
+                bearerToken: null,
+            },
+            "personal",
+        );
+        expect(startMcpConnectorOAuth).toHaveBeenCalledWith("dawmain-1");
+        expect(screen.getByRole("switch", { name: "Dawmain connector" })).toBeInTheDocument();
     });
 
     it("recognizes an existing Legal Data Hunter connector without reprovisioning it", async () => {
@@ -1641,7 +1671,7 @@ describe("Google services the operator switched off", () => {
         expect(discover().queryByRole("button", { name: "Add Gmail connector" })).toBeNull();
     });
 
-    it("offers only Google in Discover when presets and CourtListener are off", async () => {
+    it("offers only Google and Dawmain in Discover when presets and CourtListener are off", async () => {
         connectorOffer.OFFER_PRESET_CONNECTORS = false;
         connectorOffer.OFFER_COURTLISTENER = false;
         try {
@@ -1652,6 +1682,8 @@ describe("Google services the operator switched off", () => {
             render(<ConnectorsPage />);
             await act(flushMicrotasks);
             expect(discover().getByRole("button", { name: "Add Google Drive connector" })).toBeTruthy();
+            // The firm's own research server stays on offer.
+            expect(discover().getByRole("button", { name: "Add Dawmain connector" })).toBeTruthy();
             for (const name of ["Gmail", "Google Calendar", "CourtListener", "Slack", "Notion", "Airtable", "Linear", "Lawve", "Legal Data Hunter"]) {
                 expect(discover().queryByRole("button", { name: `Add ${name} connector` })).toBeNull();
             }

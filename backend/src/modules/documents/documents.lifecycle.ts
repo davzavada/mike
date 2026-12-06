@@ -20,6 +20,8 @@ export type NewDocumentVersion = {
   page_count?: number | null;
   textless_page_count?: number | null;
   content_sha256?: string | null;
+  /** An email whose attachments are documents of their own. */
+  email_attachments_separate?: boolean;
   /** An assistant draft: never activated by create_document_version. */
   is_draft?: boolean;
 };

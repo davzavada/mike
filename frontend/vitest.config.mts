@@ -130,7 +130,9 @@ export default defineConfig({
             // frontend half of the SSE contract), upload validation, model
             // availability, utils, and the cookie-session auth wrapper.
             include: ["src/app/lib/**"],
-            exclude: ["src/app/lib/**/*.test.*"],
+            // Dictionaries (i18n/*.json) are data the translator reads, not
+            // code: v8 counts their lines as statements no test can execute.
+            exclude: ["src/app/lib/**/*.test.*", "src/app/lib/**/*.json"],
             // No-regression RATCHET floor, not a target. The lib layer is
             // effectively fully tested: every mikeApi endpoint wrapper has a
             // route/method/body assertion, and the remaining gap is only the

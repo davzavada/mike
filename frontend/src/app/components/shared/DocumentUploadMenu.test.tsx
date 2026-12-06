@@ -33,6 +33,38 @@ describe("DocumentUploadMenu", () => {
         expect(onUploadFolder).toHaveBeenCalledOnce();
     });
 
+    it("offers Gmail import only where the caller supports it", async () => {
+        const user = userEvent.setup();
+        const onGmailImport = vi.fn();
+        render(
+            <DocumentUploadMenu
+                onUploadFiles={vi.fn()}
+                onGmailImport={onGmailImport}
+            />,
+        );
+
+        await user.click(screen.getByRole("button", { name: "Upload" }));
+        await user.click(screen.getByRole("menuitem", { name: "Import from Gmail" }));
+        expect(onGmailImport).toHaveBeenCalledOnce();
+    });
+
+    it("offers Google Drive import only where the caller supports it", async () => {
+        const user = userEvent.setup();
+        const onDriveImport = vi.fn();
+        render(
+            <DocumentUploadMenu
+                onUploadFiles={vi.fn()}
+                onDriveImport={onDriveImport}
+            />,
+        );
+
+        await user.click(screen.getByRole("button", { name: "Upload" }));
+        await user.click(
+            screen.getByRole("menuitem", { name: "Import from Google Drive" }),
+        );
+        expect(onDriveImport).toHaveBeenCalledOnce();
+    });
+
     it("omits saved files when the caller does not support them", async () => {
         const user = userEvent.setup();
         render(

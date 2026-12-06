@@ -15,6 +15,8 @@ export interface DocumentDisplaySource {
   fileType?: string | null;
   storagePath: string;
   pdfStoragePath?: string | null;
+  /** An email whose attachments are documents of their own. */
+  emailAttachmentsSeparate?: boolean;
 }
 
 export interface DocumentDisplayPayload {
@@ -44,12 +46,19 @@ export async function prepareDocumentDisplay(source: {
   filename: string;
   fileType?: string | null;
   sourceBytes: ArrayBuffer | ArrayBufferView;
+  emailAttachmentsSeparate?: boolean;
 }): Promise<DocumentDisplayPayload> {
   const fileType = normalizedFileType(source);
   if (isEmailDocumentType(fileType)) {
-    // An email is previewed as its message followed by its attachments.
+    // An email is previewed as its message, followed by its attachments
+    // unless they are documents of their own.
     return {
-      bytes: await emailToPdf(toBuffer(source.sourceBytes), fileType),
+      bytes: await emailToPdf(
+        toBuffer(source.sourceBytes),
+        fileType,
+        undefined,
+        source.emailAttachmentsSeparate ? "separate" : "inline",
+      ),
       contentType: "application/pdf",
       filename: pdfFilename(source.filename),
     };
@@ -113,6 +122,7 @@ export async function loadDocumentDisplay(
       filename: source.filename,
       fileType,
       sourceBytes,
+      emailAttachmentsSeparate: source.emailAttachmentsSeparate,
     });
   }
 

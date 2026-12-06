@@ -38,11 +38,17 @@ import {
 } from "../../lib/observability/pollFailureGate";
 import { asReportableError, withResponseStatus } from "../../lib/httpError";
 import {
+  contentTypeForDocumentType,
+  documentSuffix,
   isEmailDocumentType,
   isPlainTextDocumentType,
   shouldConvertToPdf,
 } from "../../lib/documentTypes";
-import { emailToPdf } from "../../lib/emailDocument";
+import {
+  emailToPdf,
+  type EmailAttachmentMode,
+} from "../../lib/emailDocument";
+import { parseEmailFile, type EmailAttachment } from "../../lib/emailFile";
 import { plainTextToPdf } from "../../lib/plainTextDocument";
 import { countPagesWithoutText } from "../../lib/pdfText";
 import { uploadJobWallClockMs } from "../../lib/runtimeConfig";
@@ -304,6 +310,8 @@ async function buildPdfRendition(args: {
   documentId: string;
   versionSlug?: string;
   sourceStoragePath: string;
+  /** For an email: whether its attachments are separate documents. */
+  emailAttachmentMode?: EmailAttachmentMode;
 }): Promise<string | null> {
   if (args.fileType === "pdf") return args.sourceStoragePath;
   const isEmail = isEmailDocumentType(args.fileType);
@@ -322,11 +330,17 @@ async function buildPdfRendition(args: {
         await plainTextToPdf(await readFile(args.sourceFilePath)),
       );
     } else if (isEmail) {
-      // The message followed by its attachments (lib/emailDocument.ts).
+      // The message, followed by its attachments unless they are
+      // documents of their own (lib/emailDocument.ts).
       pdfPath = join(args.workingDirectory, "email-rendition.pdf");
       await writeFile(
         pdfPath,
-        await emailToPdf(await readFile(args.sourceFilePath), args.fileType),
+        await emailToPdf(
+          await readFile(args.sourceFilePath),
+          args.fileType,
+          undefined,
+          args.emailAttachmentMode,
+        ),
       );
     } else {
       pdfPath = await officeFileToPdf(
@@ -446,6 +460,154 @@ async function requireSealedFile(
   }
 }
 
+/**
+ * A stable id for an email's nth attachment, so a retried upload job finds
+ * the documents an earlier attempt stored instead of storing them twice.
+ */
+export function emailAttachmentId(
+  parentDocumentId: string,
+  index: number,
+  kind: "document" | "version",
+): string {
+  const hex = createHash("sha256")
+    .update(`email-attachment:${kind}:${parentDocumentId}:${index}`)
+    .digest("hex");
+  // Shaped as a version-4 UUID so every uuid column and validator takes it.
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    `4${hex.slice(13, 16)}`,
+    `${((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16)}${hex.slice(17, 20)}`,
+    hex.slice(20, 32),
+  ].join("-");
+}
+
+type EmailAttachmentContainer = {
+  project_id: string | null;
+  org_id: string | null;
+  folder_id: string | null;
+  library_kind: string;
+  library_folder_id: string | null;
+  workflow_id: string | null;
+};
+
+/**
+ * Store each attachment of an uploaded email as a document in the email's
+ * own place (project folder, library folder, workflow), linked back to it.
+ * Each goes through what an upload of that file would: its bytes, its PDF
+ * rendition, its page counts, its text. One attachment that fails is
+ * reported and left out; it never costs the email or the others, which name
+ * it in their header anyway.
+ */
+async function storeEmailAttachmentDocuments(
+  db: Db,
+  args: {
+    userId: string;
+    parentDocumentId: string;
+    container: EmailAttachmentContainer;
+    attachments: EmailAttachment[];
+    workingDirectory: string;
+  },
+): Promise<void> {
+  for (const [index, attachment] of args.attachments.entries()) {
+    const documentId = emailAttachmentId(args.parentDocumentId, index, "document");
+    const versionId = emailAttachmentId(args.parentDocumentId, index, "version");
+    const fileType = documentSuffix(attachment.filename);
+    try {
+      const { data: existing, error: existingError } = await db
+        .from("documents")
+        .select("id")
+        .eq("id", documentId)
+        .maybeSingle();
+      if (existingError) throw existingError;
+      // Stored by an earlier attempt of this job.
+      if (existing) continue;
+
+      const directory = join(args.workingDirectory, `attachment-${index}`);
+      await mkdir(directory, { recursive: true });
+      // A fixed name: the attachment's own name never touches the filesystem.
+      const filePath = join(directory, `source.${fileType}`);
+      await writeFile(filePath, attachment.content);
+
+      const { error: documentError } = await db.from("documents").insert({
+        id: documentId,
+        user_id: args.userId,
+        status: "processing",
+        email_parent_document_id: args.parentDocumentId,
+        ...args.container,
+      });
+      if (documentError) throw documentError;
+
+      const sourcePath = storageKey(args.userId, documentId, attachment.filename);
+      await uploadFileFromPath(
+        sourcePath,
+        filePath,
+        contentTypeForDocumentType(fileType),
+      );
+      const pdfPath = await buildPdfRendition({
+        sourceFilePath: filePath,
+        workingDirectory: directory,
+        fileType,
+        userId: args.userId,
+        documentId,
+        sourceStoragePath: sourcePath,
+      });
+      const isPdf = fileType === "pdf";
+      const { error: versionError } = await createDocumentVersion(db, {
+        id: versionId,
+        document_id: documentId,
+        storage_path: sourcePath,
+        pdf_storage_path: pdfPath,
+        source: "upload",
+        version_number: 1,
+        filename: attachment.filename,
+        file_type: fileType,
+        size_bytes: attachment.content.byteLength,
+        page_count: isPdf ? await countPdfPages(filePath) : null,
+        textless_page_count: isPdf ? await countTextlessPdfPages(filePath) : null,
+        content_sha256: createHash("sha256").update(attachment.content).digest("hex"),
+      });
+      if (versionError) throw versionError;
+
+      const { error: readyError } = await db
+        .from("documents")
+        .update({ status: "ready", updated_at: new Date().toISOString() })
+        .eq("id", documentId);
+      if (readyError) throw readyError;
+    } catch (error) {
+      reportError(error, {
+        level: "warning",
+        tags: {
+          component: "upload-worker",
+          stage: "email-attachment",
+          file_type: fileType,
+        },
+        extra: { document_id: args.parentDocumentId },
+        fingerprint: ["upload-email-attachment-failed", fileType],
+      });
+      // A half-written attachment would show as a document stuck in
+      // processing; take it out, with any bytes it stored, so the email's
+      // header is the only trace.
+      const { data: removed } = await db
+        .from("documents")
+        .delete()
+        .eq("id", documentId)
+        .eq("status", "processing")
+        .select("id")
+        .maybeSingle();
+      if (removed) {
+        await deleteFilesBestEffort(
+          [
+            storageKey(args.userId, documentId, attachment.filename),
+            convertedPdfKey(args.userId, documentId),
+          ],
+          "email-attachment-remove",
+        );
+      }
+    }
+  }
+}
+
 async function processCreatedDocument(
   db: Db,
   session: UploadSessionRow,
@@ -560,6 +722,14 @@ async function processCreatedDocument(
 
   const sourcePath = storageKey(session.user_id, documentId, file.filename);
   await copyFile(file.sealed_storage_path, sourcePath);
+  // An email's attachments become documents of their own beside it. An email
+  // that cannot be read keeps the older combined form; its rendition and text
+  // fail the same way they always did.
+  const email = isEmailDocumentType(file.file_type)
+    ? await parseEmailFile(file.filename, await readFile(artifact.filePath)).catch(
+        () => null,
+      )
+    : null;
   const pdfPath = await buildPdfRendition({
     sourceFilePath: artifact.filePath,
     workingDirectory: artifact.directory,
@@ -567,6 +737,7 @@ async function processCreatedDocument(
     userId: session.user_id,
     documentId,
     sourceStoragePath: sourcePath,
+    emailAttachmentMode: email ? "separate" : "inline",
   });
   const pageCount =
     file.file_type === "pdf" ? await countPdfPages(artifact.filePath) : null;
@@ -588,12 +759,30 @@ async function processCreatedDocument(
     page_count: pageCount,
     textless_page_count: textlessPageCount,
     content_sha256: artifact.sha256,
+    email_attachments_separate: email !== null,
   });
   // The document went while we were converting: stop, and hand the bytes we
   // just uploaded to cleanup rather than leaving them for a retry to adopt.
   if (versionError && isMissingDocumentError(versionError))
     throw new DeletedDocumentError(documentId, [sourcePath, pdfPath]);
   if (versionError) throw versionError;
+
+  if (email) {
+    await storeEmailAttachmentDocuments(db, {
+      userId: session.user_id,
+      parentDocumentId: documentId,
+      container: {
+        project_id: projectId,
+        org_id: orgId,
+        folder_id: folderId,
+        library_kind: libraryKind,
+        library_folder_id: libraryFolderId,
+        workflow_id: workflowId,
+      },
+      attachments: [...email.attachments, ...email.attachedMessages],
+      workingDirectory: artifact.directory,
+    });
+  }
 
   const { data: document, error: updateError } = await db
     .from("documents")

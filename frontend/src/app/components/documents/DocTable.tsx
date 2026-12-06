@@ -18,6 +18,7 @@ import { Loader2, AlertCircle, ChevronDown, ChevronRight, MessageSquare } from "
 import {
     UploadBatchError,
     deleteDocument,
+    getDocument,
     getDocumentUrl,
     downloadDocumentsZip,
     listDocumentVersions,
@@ -3709,6 +3710,19 @@ export function DocTable({
     }, []);
 
     const sidePanelDoc = viewingDoc ? (docs.find((doc) => doc.id === viewingDoc.id) ?? viewingDoc) : null;
+
+    // An email's attachment, or the email an attachment came from. Usually
+    // already listed here; one that has since moved is fetched on its own.
+    async function openLinkedDocument(documentId: string) {
+        const listed = docs.find((doc) => doc.id === documentId);
+        try {
+            const linked = listed ?? (await getDocument(documentId));
+            setViewingDocVersion(null);
+            setViewingDoc(linked);
+        } catch (error) {
+            notifyError(error, { action: "open the document" });
+        }
+    }
     const versionUploadAccept = ".pdf,.docx,.doc,.xlsx,.xlsm,.xls,.pptx,.ppt";
     const q = serverQueryActive ? "__server_results__" : search.toLowerCase();
     const viewedFolder = viewedFolderId
@@ -5005,6 +5019,7 @@ export function DocTable({
                 onDelete={async (doc) => {
                     await handleRemoveDoc(doc.id);
                 }}
+                onOpenDocument={catalog ? undefined : (documentId) => void openLinkedDocument(documentId)}
             />
         </div>
     );

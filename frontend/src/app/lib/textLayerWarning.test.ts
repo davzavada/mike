@@ -25,3 +25,14 @@ describe("textLayerWarning", () => {
         );
     });
 });
+
+describe("textLayerWarning without a page count", () => {
+    it("counts the scanned pages alone, in the singular for one", () => {
+        expect(textLayerWarning(null, 1)).toBe(
+            "1 page has no text layer (likely scanned), so the assistant cannot read it.",
+        );
+        expect(textLayerWarning(undefined, 4)).toBe(
+            "4 pages have no text layer (likely scanned), so the assistant cannot read them.",
+        );
+    });
+});

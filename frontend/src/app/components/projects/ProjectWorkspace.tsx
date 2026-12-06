@@ -119,7 +119,7 @@ type ProjectWorkspaceValue = {
     /** Opens the new-review dialog, preselecting these documents if given. */
     openNewReview: (documentIds?: string[]) => void;
     setDocumentUploadHeaderAction: (
-        kind: "savedFiles" | "uploadFiles" | "uploadFolder",
+        kind: DocumentUploadActionKind,
         action: (() => void) | null,
     ) => void;
     setDocumentFolderBreadcrumbs: React.Dispatch<
@@ -143,6 +143,14 @@ type ProjectWorkspaceValue = {
 
 const ProjectWorkspaceContext =
     createContext<ProjectWorkspaceValue | null>(null);
+
+/** The document sources the project header's Upload menu offers. */
+export type DocumentUploadActionKind =
+    | "savedFiles"
+    | "uploadFiles"
+    | "uploadFolder"
+    | "gmailImport"
+    | "driveImport";
 
 export function useProjectWorkspace() {
     const value = useContext(ProjectWorkspaceContext);
@@ -212,7 +220,15 @@ export function ProjectWorkspaceProvider({
         savedFiles: (() => void) | null;
         uploadFiles: (() => void) | null;
         uploadFolder: (() => void) | null;
-    }>({ savedFiles: null, uploadFiles: null, uploadFolder: null });
+        gmailImport: (() => void) | null;
+        driveImport: (() => void) | null;
+    }>({
+        savedFiles: null,
+        uploadFiles: null,
+        uploadFolder: null,
+        gmailImport: null,
+        driveImport: null,
+    });
     const [documentFolderBreadcrumbs, setDocumentFolderBreadcrumbs] = useState<
         Array<{ label: string; onClick: () => void }>
     >([]);
@@ -243,7 +259,7 @@ export function ProjectWorkspaceProvider({
 
     const setDocumentUploadHeaderAction = useCallback(
         (
-            kind: "savedFiles" | "uploadFiles" | "uploadFolder",
+            kind: DocumentUploadActionKind,
             action: (() => void) | null,
         ) => {
             setDocumentUploadActions((current) => ({
@@ -626,6 +642,8 @@ export function ProjectWorkspaceProvider({
                         onSavedFiles={documentUploadActions.savedFiles}
                         onUploadFiles={documentUploadActions.uploadFiles}
                         onUploadFolder={documentUploadActions.uploadFolder}
+                        onGmailImport={documentUploadActions.gmailImport}
+                        onDriveImport={documentUploadActions.driveImport}
                         documentFolderBreadcrumbs={documentFolderBreadcrumbs}
                     />
 

@@ -86,6 +86,7 @@ vi.mock("../../../lib/supabase", () => ({
 import {
   cleanupUploadProcessingTempFiles,
   cleanupUploadSessions,
+  emailAttachmentId,
   processUploadFile,
   processUploadJob,
   startUploadProcessingWorkers,
@@ -100,7 +101,8 @@ function fakeDb(singleResults: Record<string, QueryResult[]> = {}) {
     select() {
       return this;
     }
-    insert() {
+    insert(payload: unknown) {
+      calls.push({ table: this.table, operation: "insert", payload });
       return this;
     }
     update(payload: unknown) {
@@ -1082,6 +1084,238 @@ describe("upload processing", () => {
       expect.stringMatching(/source\.pdf$/),
       "application/pdf",
     );
+  });
+
+  it("stores an email's attachments as documents of their own beside it", async () => {
+    const attachment = buildOnePagePdf();
+    const eml = Buffer.from(
+      [
+        "From: Jan Novák <jan@example.cz>",
+        "To: bob@example.com",
+        "Subject: Smlouva",
+        "Message-ID: <m1@example.cz>",
+        "MIME-Version: 1.0",
+        'Content-Type: multipart/mixed; boundary="b1"',
+        "",
+        "--b1",
+        "Content-Type: text/plain",
+        "",
+        "V příloze smlouva.",
+        "--b1",
+        'Content-Type: application/pdf; name="smlouva.pdf"',
+        'Content-Disposition: attachment; filename="smlouva.pdf"',
+        "Content-Transfer-Encoding: base64",
+        "",
+        attachment.toString("base64"),
+        "--b1--",
+        "",
+      ].join("\r\n"),
+    );
+    mocks.createFileReadStream.mockImplementation(() => Readable.from([eml]));
+    // The message page: LibreOffice is mocked, so write a real one-page PDF.
+    mocks.officeFileToPdf.mockImplementation(
+      async (_inputPath: string, outputDirectory: string) => {
+        await mkdir(outputDirectory, { recursive: true });
+        const output = join(outputDirectory, "message.pdf");
+        await (await import("node:fs/promises")).writeFile(output, buildOnePagePdf());
+        return output;
+      },
+    );
+    const emailFile = {
+      ...baseFile,
+      filename: "smlouva.eml",
+      file_type: "eml",
+      content_type: "message/rfc822",
+      expected_size_bytes: eml.length,
+    };
+    const projectId = "66666666-6666-4666-8666-666666666666";
+    const document = {
+      id: emailFile.resource_id,
+      user_id: baseSession.user_id,
+      project_id: projectId,
+      folder_id: null,
+      library_folder_id: null,
+    };
+    // documents.single(): the attachment is not stored yet; then the email's
+    // own ready update returns its row.
+    const db = fakeDb({
+      projects: [{ data: { id: projectId, org_id: null }, error: null }],
+      documents: [{ data: null, error: null }, { data: document, error: null }],
+    });
+
+    await processUploadFile(
+      db as never,
+      { ...baseSession, destination: { scope: "project", project_id: projectId } },
+      emailFile,
+    );
+
+    const versions = db.rpc.mock.calls
+      .filter(([name]) => name === "create_document_version")
+      .map(([, args]) => args as { p_document_id: string; p_version: Record<string, unknown> });
+    expect(versions).toHaveLength(2);
+    expect(versions[0]).toMatchObject({
+      p_document_id: emailFile.resource_id,
+      p_version: { file_type: "eml", email_attachments_separate: true },
+    });
+    const attachmentId = emailAttachmentId(emailFile.resource_id, 0, "document");
+    expect(versions[1]).toMatchObject({
+      p_document_id: attachmentId,
+      p_version: {
+        id: emailAttachmentId(emailFile.resource_id, 0, "version"),
+        filename: "smlouva.pdf",
+        file_type: "pdf",
+        size_bytes: attachment.length,
+        page_count: 1,
+      },
+    });
+    expect(db.calls).toContainEqual({
+      table: "documents",
+      operation: "insert",
+      payload: expect.objectContaining({
+        id: attachmentId,
+        project_id: projectId,
+        email_parent_document_id: emailFile.resource_id,
+      }),
+    });
+    expect(mocks.uploadFileFromPath).toHaveBeenCalledWith(
+      `documents/${baseSession.user_id}/${attachmentId}/source.pdf`,
+      expect.stringMatching(/attachment-0[\\/]source\.pdf$/),
+      "application/pdf",
+    );
+    // The email's own preview is the message alone: one page.
+    const renditionUpload = mocks.uploadFileFromPath.mock.calls.find(
+      ([key]) => String(key).startsWith("converted-pdfs/"),
+    );
+    expect(renditionUpload).toBeDefined();
+    expect(mocks.reportError).not.toHaveBeenCalled();
+  });
+
+  it("leaves out an attachment that fails, with its bytes, and keeps the email", async () => {
+    const eml = Buffer.from(
+      [
+        "From: a@example.com",
+        "Subject: Broken",
+        'Content-Type: multipart/mixed; boundary="b1"',
+        "",
+        "--b1",
+        "Content-Type: text/plain",
+        "",
+        "Body",
+        "--b1",
+        'Content-Type: application/pdf; name="a.pdf"',
+        'Content-Disposition: attachment; filename="a.pdf"',
+        "Content-Transfer-Encoding: base64",
+        "",
+        buildOnePagePdf().toString("base64"),
+        "--b1--",
+        "",
+      ].join("\r\n"),
+    );
+    mocks.createFileReadStream.mockImplementation(() => Readable.from([eml]));
+    mocks.officeFileToPdf.mockImplementation(
+      async (_inputPath: string, outputDirectory: string) => {
+        await mkdir(outputDirectory, { recursive: true });
+        const output = join(outputDirectory, "message.pdf");
+        await (await import("node:fs/promises")).writeFile(output, buildOnePagePdf());
+        return output;
+      },
+    );
+    // The email's own rendition stores; the attachment's source upload fails.
+    mocks.uploadFileFromPath.mockImplementation(async (key: string) => {
+      if (key.startsWith("documents/")) throw new Error("storage down");
+    });
+    const emailFile = {
+      ...baseFile,
+      filename: "broken.eml",
+      file_type: "eml",
+      content_type: "message/rfc822",
+      expected_size_bytes: eml.length,
+    };
+    const attachmentId = emailAttachmentId(emailFile.resource_id, 0, "document");
+    const db = fakeDb({
+      documents: [
+        { data: null, error: null },
+        { data: { id: attachmentId }, error: null },
+        { data: { id: emailFile.resource_id, user_id: baseSession.user_id }, error: null },
+      ],
+    });
+
+    await processUploadFile(db as never, baseSession, emailFile);
+
+    expect(mocks.reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({
+        tags: expect.objectContaining({ stage: "email-attachment" }),
+      }),
+    );
+    expect(db.calls).toContainEqual({ table: "documents", operation: "delete" });
+    expect(mocks.deleteFile).toHaveBeenCalledWith(
+      `documents/${baseSession.user_id}/${attachmentId}/source.pdf`,
+    );
+    // The email itself still became ready.
+    expect(db.calls).toContainEqual(
+      expect.objectContaining({
+        table: "documents",
+        operation: "update",
+        payload: expect.objectContaining({ status: "ready" }),
+      }),
+    );
+  });
+
+  it("does not store an email's attachment twice when the job is retried", async () => {
+    const eml = Buffer.from(
+      [
+        "From: a@example.com",
+        "Subject: Retry",
+        'Content-Type: multipart/mixed; boundary="b1"',
+        "",
+        "--b1",
+        "Content-Type: text/plain",
+        "",
+        "Body",
+        "--b1",
+        'Content-Type: application/pdf; name="a.pdf"',
+        'Content-Disposition: attachment; filename="a.pdf"',
+        "Content-Transfer-Encoding: base64",
+        "",
+        buildOnePagePdf().toString("base64"),
+        "--b1--",
+        "",
+      ].join("\r\n"),
+    );
+    mocks.createFileReadStream.mockImplementation(() => Readable.from([eml]));
+    mocks.officeFileToPdf.mockImplementation(
+      async (_inputPath: string, outputDirectory: string) => {
+        await mkdir(outputDirectory, { recursive: true });
+        const output = join(outputDirectory, "message.pdf");
+        await (await import("node:fs/promises")).writeFile(output, buildOnePagePdf());
+        return output;
+      },
+    );
+    const emailFile = {
+      ...baseFile,
+      filename: "retry.eml",
+      file_type: "eml",
+      content_type: "message/rfc822",
+      expected_size_bytes: eml.length,
+    };
+    const attachmentId = emailAttachmentId(emailFile.resource_id, 0, "document");
+    const db = fakeDb({
+      documents: [
+        // An earlier attempt stored the attachment.
+        { data: { id: attachmentId }, error: null },
+        { data: { id: emailFile.resource_id, user_id: baseSession.user_id }, error: null },
+      ],
+    });
+
+    await processUploadFile(db as never, baseSession, emailFile);
+
+    expect(
+      db.rpc.mock.calls.filter(([name]) => name === "create_document_version"),
+    ).toHaveLength(1);
+    expect(
+      db.calls.some((call) => call.operation === "insert" && call.table === "documents"),
+    ).toBe(false);
   });
 
   it("keeps the upload and reports a missing LibreOffice once, as a warning grouped by file type", async () => {
