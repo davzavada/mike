@@ -6,10 +6,12 @@ import { spreadsheetToLLMText } from "../spreadsheet";
 import {
   documentSuffix,
   isEmailDocumentType,
+  isPlainTextDocumentType,
   isSpreadsheetDocumentType,
   requiresLibreOfficeTextExtraction,
 } from "../documentTypes";
 import { parseEmailFile } from "../emailFile";
+import { decodePlainText } from "../plainTextDocument";
 
 /**
  * An email's text: its headers and body, then the text of each attachment
@@ -62,6 +64,9 @@ export async function extractDocumentText(raw: ArrayBuffer, fileType: string) {
   const type = fileType.toLowerCase();
   if (type === "pdf") return extractPdfTextForIndex(raw);
   if (isEmailDocumentType(type)) return extractEmailText(raw, type);
+  if (isPlainTextDocumentType(type)) {
+    return { text: decodePlainText(raw), textlessPageCount: null };
+  }
   if (requiresLibreOfficeTextExtraction(type)) {
     const pdf = await docxToPdf(Buffer.from(raw));
     return extractPdfTextForIndex(Uint8Array.from(pdf).buffer);

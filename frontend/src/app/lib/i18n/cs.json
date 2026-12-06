@@ -3073,7 +3073,7 @@
  "Unknown user": "Neznámý uživatel",
  "Unnamed member": "Člen bez jména",
  "Unskip": "Nepřeskakovat",
- "Unsupported file type. Only PDF, Word, Excel, PowerPoint, and email (.eml, .msg) files can be uploaded.": "Nepodporovaný typ souboru. Nahrát lze jen soubory PDF, Word, Excel, PowerPoint a e-maily (.eml, .msg).",
+ "Unsupported file type. Only PDF, Word, Excel, PowerPoint, email (.eml, .msg) and text (.txt, .md) files can be uploaded.": "Nepodporovaný typ souboru. Nahrát lze jen soubory PDF, Word, Excel, PowerPoint, e-maily (.eml, .msg) a text (.txt, .md).",
  "Unsupported image": "Nepodporovaný obrázek",
  "Untitled Chat": "Chat bez názvu",
  "Untitled Review": "Revize bez názvu",

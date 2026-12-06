@@ -3,9 +3,11 @@ import { docxToPdf } from "./convert";
 import {
   contentTypeForDocumentType,
   isEmailDocumentType,
+  isPlainTextDocumentType,
   shouldConvertToPdf,
 } from "./documentTypes";
 import { emailToPdf } from "./emailDocument";
+import { plainTextToPdf } from "./plainTextDocument";
 import { buildContentDisposition, downloadFile, downloadFileIfAvailable } from "./storage";
 
 export interface DocumentDisplaySource {
@@ -52,6 +54,14 @@ export async function prepareDocumentDisplay(source: {
       filename: pdfFilename(source.filename),
     };
   }
+  if (isPlainTextDocumentType(fileType)) {
+    // A text file is previewed as its text, printed to PDF.
+    return {
+      bytes: await plainTextToPdf(toBuffer(source.sourceBytes)),
+      contentType: "application/pdf",
+      filename: pdfFilename(source.filename),
+    };
+  }
   if (shouldConvertToPdf(fileType)) {
     return {
       bytes: await docxToPdf(toBuffer(source.sourceBytes)),
@@ -82,7 +92,9 @@ export async function loadDocumentDisplay(
 ): Promise<DocumentDisplayPayload | null> {
   const fileType = normalizedFileType(source);
   const convertToPdf =
-    shouldConvertToPdf(fileType) || isEmailDocumentType(fileType);
+    shouldConvertToPdf(fileType) ||
+    isEmailDocumentType(fileType) ||
+    isPlainTextDocumentType(fileType);
 
   if (convertToPdf) {
     if (source.pdfStoragePath) {

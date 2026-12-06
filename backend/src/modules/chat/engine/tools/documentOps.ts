@@ -30,6 +30,7 @@ import {
 import {
   contentTypeForDocumentType,
   isEmailDocumentType,
+  isPlainTextDocumentType,
   isPresentationDocumentType,
   isSpreadsheetDocumentType,
   isWordDocumentType,
@@ -1415,6 +1416,12 @@ export async function readDocumentContent(
         text = await readIsolated("spreadsheet");
         devLog(
           `[read_document] spreadsheet extracted length=${text.length} for filename="${docInfo.filename}"`,
+        );
+      } else if (isPlainTextDocumentType(fileType)) {
+        // A text or Markdown file is its own text.
+        text = (await extract("documentText", source, { fileType })).text;
+        devLog(
+          `[read_document] plain text length=${text.length} for filename="${docInfo.filename}"`,
         );
       } else if (isEmailDocumentType(fileType)) {
         // The message, then each attachment's text under a line naming it.
