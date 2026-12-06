@@ -131,7 +131,7 @@ export function PreResponseWrapperUI({
                     setIsOpen((value) => !value);
                 }}
                 aria-expanded={isOpen}
-                className={`flex w-full items-center justify-between rounded-xl px-3 font-serif text-sm text-gray-500 transition-colors hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${isOpen ? "pt-2" : "py-2"}`}
+                className={`flex w-full items-center justify-between rounded-xl px-3 font-serif text-[13px] text-gray-500 transition-colors hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${isOpen ? "pt-2" : "py-2"}`}
             >
                 <span className="flex min-w-0 items-baseline">
                     <span className="truncate">{label}</span>

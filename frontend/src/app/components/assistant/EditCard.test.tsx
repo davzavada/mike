@@ -54,7 +54,7 @@ describe("EditCard", () => {
         );
         expect(screen.getByText(annotation.reason)).toHaveClass(
             "font-serif",
-            "text-sm",
+            "text-[13px]",
         );
         expect(
             screen.getByText(annotation.inserted_text).parentElement,

@@ -34,7 +34,7 @@ export function EditCardsSectionUI({
     return (
         <div className={className}>
             <div className="flex items-center gap-2 px-3 pt-3">
-                <p className="min-w-0 flex-1 truncate font-serif text-sm text-gray-700">
+                <p className="min-w-0 flex-1 truncate font-serif text-[13px] text-gray-700">
                     {summary}
                 </p>
                 <button

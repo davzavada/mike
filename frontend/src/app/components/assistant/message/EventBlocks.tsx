@@ -62,7 +62,7 @@ export function EventBlock({
               ? "bg-red-400 shadow-[0_1px_3px_rgba(15,23,42,0.15),inset_0_1px_0_rgba(255,255,255,0.5)]"
               : "bg-gray-500 shadow-[0_1px_3px_rgba(15,23,42,0.15)]";
     return (
-        <div className="flex items-start text-sm font-serif text-gray-500 relative">
+        <div className="flex items-start text-[13px] font-serif text-gray-500 relative">
             {showConnector && <EventConnector />}
             {isStreaming ? (
                 <div className="mt-2 w-1.5 h-1.5 shrink-0 rounded-full border border-gray-400 border-t-transparent animate-spin" />
@@ -143,7 +143,7 @@ export function ReasoningContent({
             >
                 <div
                     ref={contentRef}
-                    className="text-sm font-serif text-gray-400 prose prose-sm max-w-none [&>*]:text-gray-400 [&>*]:text-sm"
+                    className="text-[13px] font-serif text-gray-400 prose prose-sm max-w-none [&>*]:text-gray-400 [&>*]:text-[13px]"
                 >
                     <ReasoningMarkdown text={richText} />
                     {plainTail && <span className="whitespace-pre-wrap">{plainTail}</span>}
@@ -864,7 +864,7 @@ export function CourtListenerBlock({
                 </>
             )}
             {isOpen && hasItems && (
-                <ul className="mt-2 flex flex-col gap-1 text-sm font-serif text-gray-500">
+                <ul className="mt-2 flex flex-col gap-1 text-[13px] font-serif text-gray-500">
                     {items!.map((item, idx) => {
                         const label = [item.caseName, item.citation]
                             .filter(Boolean)
