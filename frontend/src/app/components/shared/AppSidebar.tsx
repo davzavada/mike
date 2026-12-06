@@ -8,6 +8,7 @@ import {
     useMemo,
     useCallback,
     useRef,
+    useSyncExternalStore,
     type ReactNode,
     type UIEvent,
 } from "react";
@@ -58,6 +59,13 @@ import { notifyError } from "@/app/lib/userFacingError";
 import { useAssignLatest } from "@/app/hooks/useLatestRef";
 import type { Project } from "@/app/components/shared/types";
 import { cn } from "@/app/lib/utils";
+import {
+    SIDEBAR_ITEM_LABELS,
+    getServerSidebarPreference,
+    getSidebarPreference,
+    subscribeSidebarPreference,
+    type SidebarNavId,
+} from "@/app/lib/sidebarPreference";
 import { organizationAreaName } from "@/app/lib/organizationAreaName";
 import { useAssistantHistoryStatuses } from "@/app/hooks/useAssistantHistoryStatuses";
 import { useSidebarHistory } from "@/app/hooks/useSidebarHistory";
@@ -78,19 +86,21 @@ import {
  */
 const WORKSPACE_HOME = "/assistant";
 
-const NAV_ITEMS = [
-    { href: "/assistant", label: "Assistant", icon: ChatSkeuoIcon },
-    { href: "/ide", label: "IDE", icon: IdeSkeuoIcon },
-    { href: "/projects", label: "Projects", icon: FolderSkeuoIcon },
-    { href: "/library", label: "Library", icon: LibrarySkeuoIcon },
-    {
+const NAV_ITEMS: Record<
+    SidebarNavId,
+    { href: string; icon: typeof ChatSkeuoIcon }
+> = {
+    assistant: { href: "/assistant", icon: ChatSkeuoIcon },
+    ide: { href: "/ide", icon: IdeSkeuoIcon },
+    projects: { href: "/projects", icon: FolderSkeuoIcon },
+    library: { href: "/library", icon: LibrarySkeuoIcon },
+    "tabular-reviews": {
         href: "/tabular-reviews",
-        label: "Tabular Review",
         icon: TabularReviewSkeuoIcon,
     },
-    { href: "/workflows", label: "Workflows", icon: WorkflowSkeuoIcon },
-    { href: "/playbooks", label: "Playbooks", icon: PlaybookSkeuoIcon },
-];
+    workflows: { href: "/workflows", icon: WorkflowSkeuoIcon },
+    playbooks: { href: "/playbooks", icon: PlaybookSkeuoIcon },
+};
 
 const RECENT_PROJECT_PAGE_SIZE = 10;
 // A cap, not a fixed height: a few projects take only the room they need,
@@ -180,6 +190,11 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
     const [toggleHoverSuppressed, setToggleHoverSuppressed] = useState(false);
     const [projectsCollapsed, setProjectsCollapsed] = useState(false);
     const [historyCollapsed, setHistoryCollapsed] = useState(false);
+    const sidebarPreference = useSyncExternalStore(
+        subscribeSidebarPreference,
+        getSidebarPreference,
+        getServerSidebarPreference,
+    );
     const activeProjectId = pathname.match(/^\/projects\/([^/]+)/)?.[1] ?? null;
     const [expandedProjectIds, setExpandedProjectIds] = useState<
         ReadonlySet<string>
@@ -640,7 +655,11 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                     )}
                     {/* Nav items */}
                     <div className="flex flex-col gap-0.5 pt-1">
-                        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+                        {sidebarPreference.nav
+                            .filter((id) => !sidebarPreference.hidden.includes(id))
+                            .map((id) => {
+                            const { href, icon: Icon } = NAV_ITEMS[id];
+                            const label = SIDEBAR_ITEM_LABELS[id];
                             const isActive =
                                 href === "/assistant"
                                     ? pathname === href
@@ -687,7 +706,14 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                     {isOpen && (
                         <div className="mt-4 flex min-h-0 flex-1 flex-col gap-4">
                             {/* Recent Projects */}
-                            <div>
+                            {!sidebarPreference.hidden.includes("recent-projects") && (
+                            <div
+                                style={{
+                                    order: sidebarPreference.sections.indexOf(
+                                        "recent-projects",
+                                    ),
+                                }}
+                            >
                                 <button
                                     onClick={() => setProjectsCollapsed((v) => !v)}
                                     className={`mb-1 flex h-7 w-full items-center justify-between rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40 ${
@@ -785,13 +811,20 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                     </div>
                                 )}
                             </div>
+                            )}
 
                             {/* History */}
+                            {!sidebarPreference.hidden.includes("history") && (
                             <div
                                 className={cn(
                                     "flex min-h-0 flex-col",
                                     !historyCollapsed && "flex-1",
                                 )}
+                                style={{
+                                    order: sidebarPreference.sections.indexOf(
+                                        "history",
+                                    ),
+                                }}
                             >
                                 <button
                                     type="button"
@@ -975,6 +1008,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                     )}
                                 </div>
                             </div>
+                            )}
                         </div>
                     )}
                 </div>
