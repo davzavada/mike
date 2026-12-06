@@ -84,7 +84,7 @@ describe("ChatInput excerpts", () => {
         ).toBeDisabled();
 
         await user.type(screen.getByRole("combobox"), "Is that standard?");
-        await user.keyboard("{Enter}");
+        await user.keyboard("{Meta>}{Enter}{/Meta}");
 
         await waitFor(() =>
             expect(onSubmit).toHaveBeenCalledWith(

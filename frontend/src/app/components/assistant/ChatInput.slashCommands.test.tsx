@@ -134,7 +134,7 @@ describe("ChatInput workflow slash commands", () => {
 
         act(() => ref.current?.addDoc(document));
         await user.type(screen.getByRole("combobox"), "Review this");
-        await user.keyboard("{Enter}");
+        await user.keyboard("{Meta>}{Enter}{/Meta}");
 
         expect(onSubmit).toHaveBeenCalledWith(
             expect.objectContaining({
@@ -174,7 +174,7 @@ describe("ChatInput workflow slash commands", () => {
         expect(screen.getByText("Contract Intake")).toBeInTheDocument();
 
         await user.type(input, "Review this agreement");
-        await user.keyboard("{Enter}");
+        await user.keyboard("{Meta>}{Enter}{/Meta}");
 
         await waitFor(() =>
             expect(onSubmit).toHaveBeenCalledWith(
@@ -188,6 +188,26 @@ describe("ChatInput workflow slash commands", () => {
                 }),
             ),
         );
+    });
+
+    it("sends on Cmd+Enter or Ctrl+Enter and keeps a plain Enter for a new line", async () => {
+        const user = userEvent.setup();
+        const onSubmit = vi.fn();
+        render(
+            <ChatInput onSubmit={onSubmit} onCancel={vi.fn()} isLoading={false} />,
+        );
+        const textarea = screen.getByRole("combobox");
+
+        await user.type(textarea, "first line{Enter}second line");
+        expect(textarea).toHaveValue("first line\nsecond line");
+        expect(onSubmit).not.toHaveBeenCalled();
+
+        await user.keyboard("{Meta>}{Enter}{/Meta}");
+        await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+
+        await user.type(textarea, "another");
+        await user.keyboard("{Control>}{Enter}{/Control}");
+        await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
     });
 
     it("offers a command typed mid-message and keeps the rest of the draft", async () => {
@@ -293,7 +313,7 @@ describe("ChatInput workflow slash commands", () => {
         expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
         expect(screen.queryByRole("status")).not.toBeInTheDocument();
 
-        await user.keyboard("{Enter}");
+        await user.keyboard("{Meta>}{Enter}{/Meta}");
 
         await waitFor(() =>
             expect(onSubmit).toHaveBeenCalledWith(
@@ -330,7 +350,7 @@ describe("composer workspace identity", () => {
         expect(screen.queryByText("Private workflow")).toBeNull();
         expect(screen.queryByText("Excerpt")).toBeNull();
         expect(screen.queryByRole("button", { name: "Open private.pdf" })).toBeNull();
-        await user.type(screen.getByRole("combobox"), "New question{Enter}");
+        await user.type(screen.getByRole("combobox"), "New question{Meta>}{Enter}{/Meta}");
         expect(JSON.stringify(props.onSubmit.mock.calls)).not.toContain("Private");
         expect(JSON.stringify(props.onSubmit.mock.calls)).not.toContain("doc-a");
     });
