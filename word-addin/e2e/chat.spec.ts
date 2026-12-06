@@ -331,7 +331,7 @@ test("history button loads and opens a previous chat", async ({
   await expect(page.getByText("The lease has three risks.")).toBeVisible();
   await page.getByRole("button", { name: "Completed in 1 step" }).click();
   await expect(page.getByText("Read", { exact: true })).toBeVisible();
-  await expect(page.getByText("Demo Contract.docx")).toBeVisible();
+  await expect(page.getByText("Demo Contract", { exact: true })).toBeVisible();
 });
 
 test("shows a scroll-to-bottom control while the transcript is scrolled up", async ({
@@ -941,7 +941,7 @@ test("shows Reading and Read only when the model triggers the read tool", async 
   await page.getByRole("button", { name: "Send" }).click();
 
   await expect(page.getByText("Reading", { exact: true })).toBeVisible();
-  await expect(page.getByText("Demo Contract.docx...")).toBeVisible();
+  await expect(page.getByText("Demo Contract...")).toBeVisible();
   await page.evaluate(() => {
     (
       window as typeof window & { __FINISH_DOCUMENT_READ__?: () => void }
@@ -952,7 +952,7 @@ test("shows Reading and Read only when the model triggers the read tool", async 
   ).toBeVisible();
   await page.getByRole("button", { name: "Completed in 1 step" }).click();
   await expect(page.getByText("Read", { exact: true })).toBeVisible();
-  await expect(page.getByText("Demo Contract.docx")).toBeVisible();
+  await expect(page.getByText("Demo Contract", { exact: true })).toBeVisible();
 });
 
 test("removes an unfinished Reading event when the stream is stopped", async ({

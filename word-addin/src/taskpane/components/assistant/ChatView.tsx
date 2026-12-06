@@ -737,6 +737,10 @@ export function ChatView({
                             onSelectedWorkflowChange(action.workflow);
                             chatInputRef.current?.setDraft(action.prompt);
                         }}
+                        onPrompt={(prompt) => {
+                            onSelectedWorkflowChange(null);
+                            chatInputRef.current?.setDraft(prompt);
+                        }}
                     />
                 </div>
             ) : (

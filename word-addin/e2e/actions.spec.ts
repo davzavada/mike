@@ -183,3 +183,16 @@ test("inactive actions disappear from the Assistant initial view", async ({
     page.getByRole("button", { name: "Extract key terms" }),
   ).toBeVisible();
 });
+
+test("the initial view offers a tracked-changes review for any document", async ({
+  addin,
+  page,
+}) => {
+  await addin.gotoTaskpane({ token: TOKEN });
+  await addin.expectAuthedShell();
+
+  await page.getByRole("button", { name: "Review tracked changes" }).click();
+  await expect(page.getByPlaceholder("How can I help?")).toHaveValue(
+    /pending tracked changes and comments/,
+  );
+});

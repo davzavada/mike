@@ -7,13 +7,29 @@ import { useQuickActions } from "../../lib/quickActionStore";
 import { quickActionDisplayName } from "../../lib/quickActions";
 
 const ICON_SIZE = 26;
+
+/**
+ * A suggestion every document gets, beside the user's own quick actions: the
+ * pane reads the document's pending tracked changes and comments along with
+ * its text (lib/reviewMarkup.ts), so the model can go through them.
+ */
+export const REVIEW_MARKUP_PROMPT =
+  "Go through the pending tracked changes and comments in this document. " +
+  "Summarize who changed what, flag the changes that matter legally, and say " +
+  "which I should accept, reject or push back on, and why.";
+
+const CHIP_CLASS =
+  "inline-flex h-8 items-center justify-center rounded-full border border-white/70 bg-white/55 px-3 font-medium text-gray-600 shadow-[0_3px_9px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.86),inset_0_-1px_0_rgba(255,255,255,0.58)] transition-all hover:bg-white hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 active:scale-[0.98]";
 const GREETING_GAP = 6;
 
 export function InitialView({
   onSelect,
+  onPrompt,
   notice = null,
 }: {
   onSelect: (action: QuickAction) => void;
+  /** Puts a built-in suggestion's prompt in the composer. */
+  onPrompt?: (prompt: string) => void;
   /** Why a chat cannot start in this workspace, under the greeting. */
   notice?: string | null;
 }): React.ReactElement {
@@ -128,6 +144,15 @@ export function InitialView({
         </span>
       </div>
       <div className="mt-3 flex flex-wrap justify-center gap-2 text-xs">
+        {onPrompt && (
+          <button
+            type="button"
+            onClick={() => onPrompt(REVIEW_MARKUP_PROMPT)}
+            className={CHIP_CLASS}
+          >
+            Review tracked changes
+          </button>
+        )}
         {quickActions
           .filter((action) => action.enabled)
           .map((action) => (
@@ -135,7 +160,7 @@ export function InitialView({
               key={action.id}
               type="button"
               onClick={() => onSelect(action)}
-              className="inline-flex h-8 items-center justify-center rounded-full border border-white/70 bg-white/55 px-3 font-medium text-gray-600 shadow-[0_3px_9px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.86),inset_0_-1px_0_rgba(255,255,255,0.58)] transition-all hover:bg-white hover:text-gray-900 active:scale-[0.98]"
+              className={CHIP_CLASS}
             >
               {quickActionDisplayName(action)}
             </button>

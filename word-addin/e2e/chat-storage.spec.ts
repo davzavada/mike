@@ -104,7 +104,7 @@ test("cloud is default and local mode persists document chats in IndexedDB", asy
   await expect(page.getByText("A locally stored answer.")).toBeVisible();
   await page.getByRole("button", { name: "Completed in 1 step" }).click();
   await expect(page.getByText("Read", { exact: true })).toBeVisible();
-  await expect(page.getByText("Demo Contract.docx")).toBeVisible();
+  await expect(page.getByText("Demo Contract", { exact: true })).toBeVisible();
   const [userBox, assistantBox] = await Promise.all([
     page.getByTestId("user-message-content").boundingBox(),
     page.getByText("A locally stored answer.").boundingBox(),
