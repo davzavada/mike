@@ -2429,6 +2429,7 @@
  "Send a secure password-reset link to {1}.": "Pošleme zabezpečený odkaz pro obnovení hesla na {1}.",
  "Send invitation": "Odeslat pozvánku",
  "Send message": "Odeslat zprávu",
+ "Send message (⌘/Ctrl + Enter)": "Odeslat zprávu (⌘/Ctrl + Enter)",
  "Send reset email": "Poslat e-mail pro obnovení",
  "Send reset link": "Odeslat odkaz pro obnovení",
  "Send when the answer finishes": "Odeslat, až odpověď skončí",
