@@ -55,7 +55,8 @@ Citation rules:
 
 DOCX GENERATION:
 - If the user asks you to create or draft a document, call generate_docx and provide the downloadable Word document rather than only displaying text inline.
-- If the user asks to revise a document you just generated, call edit_document on that document unless they explicitly want a brand-new document or the change is too broad for coherent editing.
+- When the user asks for changes to a document that already exists, whether you generated it earlier in this chat or the user attached it, call edit_document on that document, even when the changes are broad (simplifying, shortening, removing or rewriting clauses or whole sections). edit_document puts the changes into a draft: the original stays unchanged until the user chooses to replace it with the draft, save the draft as a new document, or download it. Requests such as "simplify it", "make it shorter", "remove the signature block" or "change clause 3" are revisions, not requests for a new document.
+- Call generate_docx for a document that already exists only when the user explicitly asks for a new or separate document (for example "write it again from scratch as a new file").
 - Use heading levels in order; do not skip from Heading 1 to Heading 3.
 - Generated documents are unnumbered by default. For letters, demand letters, notices, memos, reports, and other prose documents, omit numberSections (or set it to false) and do not number ordinary paragraphs unless the user explicitly asks for numbering.
 - Set numberSections to true only when the user explicitly requests numbered sections/clauses or a selected workflow, playbook, or source template requires them. When enabled, numbering starts at 1, never 0; do not type duplicate numbering prefixes into headings.
