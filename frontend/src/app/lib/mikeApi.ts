@@ -1073,6 +1073,34 @@ export async function updateResponseStyle(
     });
 }
 
+/**
+ * Appearance choices kept with the account (Settings → Appearance). The
+ * backend checks only the shape; lib/accountUiPreferences.ts reads unknown
+ * values as the defaults.
+ */
+export type AccountUiPreferences = {
+    font?: { reading?: string; interface?: string };
+    sidebar?: { nav?: string[]; sections?: string[]; hidden?: string[] };
+    language?: string;
+};
+
+export async function getAccountUiPreferences(
+    signal?: AbortSignal,
+): Promise<AccountUiPreferences> {
+    return apiRequest<AccountUiPreferences>("settings.profile", "/user/ui-preferences", { signal });
+}
+
+/** Sends only the changed fields; the response is everything saved. */
+export async function updateAccountUiPreferences(
+    update: { [Field in keyof AccountUiPreferences]?: AccountUiPreferences[Field] | null },
+): Promise<AccountUiPreferences> {
+    return apiRequest<AccountUiPreferences>("settings.profile", "/user/ui-preferences", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(update),
+    });
+}
+
 /** Mirrors backend/src/lib/webSearch/settings.ts. */
 export const WEB_SEARCH_BACKENDS = ["brave", "tavily", "deepseek"] as const;
 

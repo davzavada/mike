@@ -1,7 +1,7 @@
 "use client";
 
-import { Suspense, useLayoutEffect } from "react";
-import { AuthProvider } from "@/app/contexts/AuthContext";
+import { Suspense, useEffect, useLayoutEffect } from "react";
+import { AuthProvider, useAuth } from "@/app/contexts/AuthContext";
 import { UserProfileProvider } from "@/app/contexts/UserProfileContext";
 import { MfaLoginGate } from "@/app/components/shared/MfaLoginGate";
 import { FullScreenLoader } from "@/app/components/shared/FullScreenLoader";
@@ -16,10 +16,21 @@ import {
     applyInterfaceLanguage,
     getInterfaceLanguage,
 } from "@/app/lib/i18n/interfaceLanguage";
+import { startAccountUiPreferencesSync } from "@/app/lib/accountUiPreferences";
+
+/** Keeps Settings → Appearance with the signed-in account. */
+function AccountUiPreferencesSync() {
+    const userId = useAuth().user?.id ?? null;
+    useEffect(
+        () => (userId ? startAccountUiPreferencesSync(userId) : undefined),
+        [userId],
+    );
+    return null;
+}
 
 export function Providers({ children }: { children: React.ReactNode }) {
     useInputModality();
-    // This browser's font choice (Settings → Appearance), before first paint.
+    // The cached font choice (Settings → Appearance), before first paint.
     useLayoutEffect(() => {
         applyFontPreference(getFontPreference());
     }, []);
@@ -30,6 +41,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     }, []);
     return (
         <AuthProvider>
+            <AccountUiPreferencesSync />
             <UserProfileProvider>
                 <Suspense fallback={<FullScreenLoader />}>
                     <MfaLoginGate>

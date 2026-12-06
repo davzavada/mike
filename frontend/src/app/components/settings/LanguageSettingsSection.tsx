@@ -14,7 +14,7 @@ import {
 
 /**
  * Settings → Appearance: the language the interface is shown in. A choice
- * applies at once and is remembered in this browser
+ * applies at once and is saved to the account (lib/accountUiPreferences.ts) and cached in this browser
  * (lib/i18n/interfaceLanguage.ts). The language of the assistant's answers
  * is set separately, under Personalisation.
  */

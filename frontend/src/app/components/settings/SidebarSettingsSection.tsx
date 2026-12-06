@@ -95,8 +95,8 @@ function SidebarItemRow({
 
 /**
  * Settings → Appearance: which links and lists the left sidebar shows, and in
- * what order. A change applies at once and is remembered in this browser
- * (lib/sidebarPreference.ts).
+ * what order. A change applies at once and is saved to the account
+ * (lib/sidebarPreference.ts, lib/accountUiPreferences.ts).
  */
 export function SidebarSettingsSection() {
     const preference = useSyncExternalStore(
@@ -127,7 +127,7 @@ export function SidebarSettingsSection() {
                         <SettingsLabel>Customize the sidebar</SettingsLabel>
                         <SettingsDescription>
                             Choose which links and lists appear on the left and
-                            in what order. Saved in this browser.
+                            in what order. Saved to your account.
                         </SettingsDescription>
                     </div>
                     <button

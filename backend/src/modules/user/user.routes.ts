@@ -70,6 +70,7 @@ import {
     deleteMcpConnector,
     getCustomInstructions,
     getResponseStyle,
+    getUiPreferences,
     getMcpConnector,
     getUserProfile,
     lookupUserByEmail,
@@ -88,6 +89,8 @@ import {
     saveCustomInstructions,
     validateResponseStylePayload,
     saveResponseStyle,
+    saveUiPreferences,
+    validateUiPreferencesPayload,
     getWebSearchSettings,
     validateWebSearchPayload,
     saveWebSearchSettings,
@@ -433,6 +436,31 @@ userRouter.put("/response-style", requireAuth, asyncRoute(async (req, res) => {
         createServerSupabase(),
         userId,
         parsed.update,
+    );
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.json(result.data);
+}));
+
+// GET /user/ui-preferences
+userRouter.get("/ui-preferences", requireAuth, asyncRoute(async (_req, res) => {
+    const userId = res.locals.userId as string;
+    const result = await getUiPreferences(createServerSupabase(), userId);
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.json(result.data);
+}));
+
+// PUT /user/ui-preferences
+userRouter.put("/ui-preferences", requireAuth, asyncRoute(async (req, res) => {
+    const parsed = validateUiPreferencesPayload(req.body);
+    if (!parsed.ok) return void res.status(400).json({ detail: parsed.detail });
+
+    const userId = res.locals.userId as string;
+    const result = await saveUiPreferences(
+        createServerSupabase(),
+        userId,
+        parsed.patch,
     );
     if (!result.ok) return void sendServiceFailure(res, result);
     res.setHeader("Cache-Control", "private, no-store");
