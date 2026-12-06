@@ -10,6 +10,12 @@ import {
   stripStructuralMarkers,
   type DocumentBlock,
 } from "../lib/documentMarkdown";
+import {
+  MAX_ITEMS as MAX_REVIEW_ITEMS,
+  renderReviewMarkup,
+  type ReviewChange,
+  type ReviewComment,
+} from "../lib/reviewMarkup";
 import type { RedlineEdit } from "../lib/redline";
 import { isParagraphStyleFormat } from "../lib/redline";
 import { createSecureUuid } from "../lib/secureUuid";
@@ -330,6 +336,68 @@ async function renderBodyAsMarkdown(
     });
   });
   return renderDocumentMarkdown(blocks);
+}
+
+/** Whether the host supports this WordApi requirement set (false if unknown). */
+function wordApiSupported(version: string): boolean {
+  try {
+    return Office.context.requirements.isSetSupported("WordApi", version);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The document's pending tracked changes and comments as an appendix for the
+ * model (lib/reviewMarkup.ts), or "" when there are none. Each kind is read
+ * on its own and only where the host supports it: markup is a bonus, so a
+ * host that cannot list it still sends the document.
+ */
+async function readReviewMarkup(
+  context: Word.RequestContext,
+  body: Word.Body,
+): Promise<string> {
+  let changes: ReviewChange[] = [];
+  let comments: ReviewComment[] = [];
+  if (wordApiSupported("1.6")) {
+    try {
+      const collection = body.getTrackedChanges();
+      collection.load("items/type,items/author,items/text");
+      await context.sync();
+      changes = collection.items
+        .slice(0, MAX_REVIEW_ITEMS * 2)
+        .map((change) => ({
+          type: String(change.type ?? ""),
+          author: change.author,
+          text: change.text,
+        }));
+    } catch (error) {
+      console.warn("Tracked changes could not be listed", logErrorMessage(error));
+    }
+  }
+  if (wordApiSupported("1.4")) {
+    try {
+      const collection = body.getComments();
+      collection.load("items/authorName,items/content,items/resolved");
+      await context.sync();
+      const items = collection.items.slice(0, MAX_REVIEW_ITEMS * 2);
+      const anchors = items.map((comment) => {
+        const range = comment.getRange();
+        range.load("text");
+        return range;
+      });
+      await context.sync();
+      comments = items.map((comment, index) => ({
+        author: comment.authorName,
+        content: comment.content,
+        anchor: anchors[index]?.text,
+        resolved: comment.resolved,
+      }));
+    } catch (error) {
+      console.warn("Comments could not be listed", logErrorMessage(error));
+    }
+  }
+  return renderReviewMarkup(changes, comments);
 }
 
 /** Word reports paragraph breaks inconsistently (\r, \n, \v) across hosts. */
@@ -2698,7 +2766,9 @@ export function useWordDoc() {
         Word.run(async (context) => {
           const body = context.document.body;
           try {
-            return await renderBodyAsMarkdown(context, body);
+            const markdown = await renderBodyAsMarkdown(context, body);
+            const markup = await readReviewMarkup(context, body);
+            return markup ? `${markdown}\n\n${markup}` : markdown;
           } catch (error) {
             reportWordFailure(error, {
               stage: "document-read",
