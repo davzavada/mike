@@ -51,6 +51,7 @@ const state = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({
     useRouter: () => ({ replace: state.replace, push: state.push }),
     usePathname: () => window.location.pathname,
+    useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 vi.mock("@/app/lib/mikeApi", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/app/lib/mikeApi")>()),
@@ -295,6 +296,32 @@ describe("project side chat menu", () => {
 
         openActions();
         expect(await screen.findByRole("menuitem", { name: "Open side chat" })).toBeInTheDocument();
+    });
+});
+
+describe("classic view from Add to Agent", () => {
+    it("shows the chat alone with the files attached, and the workspace on request", async () => {
+        window.history.replaceState(
+            null,
+            "",
+            "/projects/p1/assistant/chat?add=doc1",
+        );
+        await renderWorkspace();
+        expect(
+            screen.queryByRole("region", { name: "Document viewer" }),
+        ).toBeNull();
+        expect(screen.queryByRole("button", { name: "Open draft" })).toBeNull();
+        const primary = screen
+            .getByRole("button", { name: "Send question" })
+            .closest<HTMLElement>('[data-chat-pane="primary"]')!;
+        expect(primary.style.width).toBe("");
+        expect(window.location.search).toBe("");
+
+        fireEvent.click(screen.getByRole("button", { name: "Expand explorer" }));
+        expect(
+            screen.getByRole("region", { name: "Document viewer" }),
+        ).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Open draft" })).toBeInTheDocument();
     });
 });
 
