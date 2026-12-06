@@ -62,13 +62,11 @@ describe("SettingsLayout", () => {
         settingsScope.current = { kind: "personal" };
     });
 
-    const WORKSPACE_SECTIONS = [
+    const ASSISTANT_SECTIONS = [
+        "Personalisation",
         "Memory",
-        "Connectors",
         "Features",
         "Model Preferences",
-        "API Keys",
-        "Privacy & Data",
     ];
 
     // Settings' own address is its overview: every section as a card.
@@ -89,24 +87,27 @@ describe("SettingsLayout", () => {
 
     it("shows the caller's own keys in Personal", () => {
         renderOverview();
-        expect(sectionNames("Workspace")).toEqual(WORKSPACE_SECTIONS);
+        expect(sectionNames("Integrations")).toEqual(["Connectors", "API Keys"]);
     });
 
     it("shows the organization's Features and Model Preferences to its owners and admins, but not its keys", () => {
         settingsScope.current = { kind: "organization", orgName: "Acme LLP" };
         renderOverview();
         // An organization's keys are managed only in its own settings.
-        expect(sectionNames("Workspace")).toEqual(
-            WORKSPACE_SECTIONS.filter((section) => section !== "API Keys"),
-        );
+        expect(sectionNames("Assistant")).toEqual(ASSISTANT_SECTIONS);
+        expect(sectionNames("Integrations")).toEqual(["Connectors"]);
     });
 
     it("does not show Features, Model Preferences or keys in an organization's workspace the caller does not manage", () => {
         settingsScope.current = { kind: "managed", orgName: "Acme LLP" };
         renderOverview();
-        expect(sectionNames("Workspace")).toEqual([
+        expect(sectionNames("Assistant")).toEqual([
+            "Personalisation",
             "Memory",
-            "Connectors",
+        ]);
+        expect(sectionNames("Integrations")).toEqual(["Connectors"]);
+        expect(sectionNames("Activity & Data")).toEqual([
+            "My Activity",
             "Privacy & Data",
         ]);
     });
@@ -118,20 +119,22 @@ describe("SettingsLayout", () => {
         expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
     });
 
-    it("groups the workspace's own settings apart from the person's, each with its icon and what it holds", () => {
+    it("groups settings by what they are for, each with its icon and what it holds", () => {
         renderOverview();
-        // The person's own settings come first.
         expect(
             screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent),
-        ).toEqual(["Personal", "Workspace"]);
-        expect(sectionNames("Workspace")).toEqual(WORKSPACE_SECTIONS);
-        expect(sectionNames("Personal")).toEqual([
+        ).toEqual(["General", "Assistant", "Integrations", "Activity & Data"]);
+        expect(sectionNames("General")).toEqual([
             "Account",
-            "Personalisation",
             "Appearance",
             "Security",
-            "My Activity",
             "Organizations",
+        ]);
+        expect(sectionNames("Assistant")).toEqual(ASSISTANT_SECTIONS);
+        expect(sectionNames("Integrations")).toEqual(["Connectors", "API Keys"]);
+        expect(sectionNames("Activity & Data")).toEqual([
+            "My Activity",
+            "Privacy & Data",
         ]);
         for (const link of screen.getAllByRole("link")) {
             // The icon is decoration beside the name.
@@ -168,9 +171,7 @@ describe("SettingsLayout", () => {
         dataActions.canDelete = false;
         renderOverview();
         expect(screen.queryByRole("link", { name: "Privacy & Data" })).toBeNull();
-        expect(sectionNames("Workspace")).toEqual(
-            WORKSPACE_SECTIONS.filter((section) => section !== "Privacy & Data"),
-        );
+        expect(sectionNames("Activity & Data")).toEqual(["My Activity"]);
     });
 
     it("names the open section in the header, with Settings leading back to the overview", async () => {

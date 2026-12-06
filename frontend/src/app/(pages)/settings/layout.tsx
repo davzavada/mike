@@ -28,18 +28,19 @@ import {
 import { SettingsSearch } from "@/app/components/settings/SettingsSearch";
 import { SETTINGS_SEARCH_ENTRIES } from "@/app/lib/settingsSearch";
 
-// Settings come in two groups, the person's own first. Workspace settings
+// Settings are grouped by what they are for, so related choices sit
+// together: the account and how Mike looks; how the assistant answers and
+// what it remembers; what it connects to; and the person's data. Memory,
+// Connectors, Features, Model Preferences, API Keys and Privacy & Data
 // belong to the workspace in view (Personal, or one of the person's
-// organizations): each workspace keeps
-// its own, and switching workspace switches them. In Personal they are the
-// person's own; in an organization's workspace, Features and Model
+// organizations): each workspace keeps its own, and switching workspace
+// switches them. In an organization's workspace, Features and Model
 // Preferences are the organization's, and its keys are managed only in its
-// own settings. Personal settings are the person's own and follow them into
-// every workspace. /settings itself is the overview, every section as a card.
+// own settings. /settings itself is the overview, every section as a card.
 const GROUPS: SettingsSectionGroup[] = [
     {
-        id: "personal",
-        label: "Personal",
+        id: "general",
+        label: "General",
         sections: [
             {
                 id: "account",
@@ -49,16 +50,9 @@ const GROUPS: SettingsSectionGroup[] = [
                 icon: AccountSkeuoIcon,
             },
             {
-                id: "personalisation",
-                label: "Personalisation",
-                description: "Your background, and how Mike shapes its answers.",
-                href: "/settings/personalisation",
-                icon: PersonalisationSkeuoIcon,
-            },
-            {
                 id: "appearance",
                 label: "Appearance",
-                description: "Light or dark mode.",
+                description: "Dark mode, fonts, language and the sidebar.",
                 href: "/settings/appearance",
                 icon: AppearanceSkeuoIcon,
             },
@@ -70,16 +64,6 @@ const GROUPS: SettingsSectionGroup[] = [
                 icon: SecuritySkeuoIcon,
             },
             {
-                id: "my-activity",
-                label: "My Activity",
-                description: "A log of what you have done in Mike.",
-                href: "/settings/my-activity",
-                icon: ActivitySkeuoIcon,
-            },
-            // The organizations the person belongs to, and their invitations.
-            // Each organization's own settings are a separate area, opened
-            // from here or from the account menu.
-            {
                 id: "organizations",
                 label: "Organizations",
                 description: "The organizations you belong to, and your invitations.",
@@ -89,22 +73,22 @@ const GROUPS: SettingsSectionGroup[] = [
         ],
     },
     {
-        id: "workspace",
-        label: "Workspace",
+        id: "assistant",
+        label: "Assistant",
         sections: [
+            {
+                id: "personalisation",
+                label: "Personalisation",
+                description: "Your background, and how Mike shapes its answers.",
+                href: "/settings/personalisation",
+                icon: PersonalisationSkeuoIcon,
+            },
             {
                 id: "memory",
                 label: "Memory",
                 description: "What Mike remembers about you, and whether it remembers at all.",
                 href: "/settings/memory",
                 icon: MemorySkeuoIcon,
-            },
-            {
-                id: "connectors",
-                label: "Connectors",
-                description: "The data sources and tools Mike can use in this workspace.",
-                href: "/settings/connectors",
-                icon: ConnectorSkeuoIcon,
             },
             {
                 id: "features",
@@ -120,12 +104,38 @@ const GROUPS: SettingsSectionGroup[] = [
                 href: "/settings/models",
                 icon: ModelsSkeuoIcon,
             },
+        ],
+    },
+    {
+        id: "integrations",
+        label: "Integrations",
+        sections: [
+            {
+                id: "connectors",
+                label: "Connectors",
+                description: "The data sources and tools Mike can use in this workspace.",
+                href: "/settings/connectors",
+                icon: ConnectorSkeuoIcon,
+            },
             {
                 id: "byok",
                 label: "API Keys",
                 description: "Your own keys for model providers such as Anthropic and OpenAI.",
                 href: "/settings/byok",
                 icon: KeysSkeuoIcon,
+            },
+        ],
+    },
+    {
+        id: "data",
+        label: "Activity & Data",
+        sections: [
+            {
+                id: "my-activity",
+                label: "My Activity",
+                description: "A log of what you have done in Mike.",
+                href: "/settings/my-activity",
+                icon: ActivitySkeuoIcon,
             },
             {
                 id: "privacy-data",
@@ -177,7 +187,7 @@ export default function SettingsLayout({
                             PERSONAL_ONLY_TAB_IDS.has(section.id)
                         ),
                 ),
-            })),
+            })).filter((group) => group.sections.length > 0),
         [hideGoverned, hidePersonalOnly, hidePrivacyData],
     );
     // Search only what is listed: an entry on a hidden tab would open a page
