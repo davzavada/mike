@@ -102,6 +102,8 @@ export type AskInputItem =
       id: string;
       kind: "choice";
       question: string;
+      /** A short name for the question, shown on its tab. */
+      title?: string;
       options: AskInputOption[];
       allow_other: boolean;
       other_label: string;
@@ -111,6 +113,8 @@ export type AskInputItem =
       id: string;
       kind: "multi_choice";
       question: string;
+      /** A short name for the question, shown on its tab. */
+      title?: string;
       options: AskInputOption[];
       allow_other: boolean;
       other_label: string;
@@ -120,6 +124,8 @@ export type AskInputItem =
       id: string;
       kind: "text";
       question: string;
+      /** A short name for the question, shown on its tab. */
+      title?: string;
       response_prefix?: string;
     }
   | {

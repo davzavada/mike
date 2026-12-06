@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { AskInputPopup } from "./AskInputPopup";
+import { AskInputPopup, askInputTabLabel } from "./AskInputPopup";
 
 describe("AskInputPopup", () => {
     it("submits an open-ended answer entered in a textarea", async () => {
@@ -96,7 +96,7 @@ describe("AskInputPopup", () => {
         );
         fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
 
-        fireEvent.click(screen.getAllByRole("button", { name: "Question" })[0]);
+        fireEvent.click(screen.getByRole("button", { name: "What is the company name?" }));
         const nameInput = screen.getByRole("textbox", {
             name: "What is the company name?",
         });
@@ -310,4 +310,19 @@ it("caps Other choice answers at the backend limit", () => {
     expect(screen.getByText("1,000 / 1,000")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     expect(onSubmit.mock.calls[0][0].responses[0].answer).toHaveLength(1000);
+});
+
+describe("askInputTabLabel", () => {
+    it("names a question by its title, else by the start of its text", () => {
+        const base = { id: "q", kind: "text" as const };
+        expect(askInputTabLabel({ ...base, question: "Long?", title: "Client" })).toBe("Client");
+        expect(askInputTabLabel({ ...base, question: "Who is the client?" })).toBe("Who is the client?");
+        expect(
+            askInputTabLabel({
+                ...base,
+                question: "Which governing law should the agreement use for disputes?",
+            }),
+        ).toBe("Which governing law should the…");
+        expect(askInputTabLabel({ id: "d", kind: "documents", document_types: [] })).toBe("Documents");
+    });
 });
