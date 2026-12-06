@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { listProjects } from "@/app/lib/mikeApi";
+import { listProjects, listProjectsPage } from "@/app/lib/mikeApi";
 import IdePage from "./page";
 
 const state = vi.hoisted(() => ({
@@ -26,7 +26,7 @@ vi.mock("next/image", () => ({
 
 vi.mock("@/app/lib/mikeApi", async (importOriginal) => {
     const actual = await importOriginal<typeof import("@/app/lib/mikeApi")>();
-    return { ...actual, listProjects: vi.fn() };
+    return { ...actual, listProjects: vi.fn(), listProjectsPage: vi.fn() };
 });
 
 vi.mock("@/app/components/modals/ProjectPickerModal", () => ({
@@ -91,6 +91,8 @@ describe("IDE page", () => {
     beforeEach(() => {
         state.push.mockReset();
         vi.mocked(listProjects).mockReset();
+        vi.mocked(listProjectsPage).mockReset();
+        vi.mocked(listProjectsPage).mockResolvedValue([]);
         vi.mocked(listProjects).mockResolvedValue([
             {
                 id: "project-1",
@@ -103,6 +105,44 @@ describe("IDE page", () => {
                 updated_at: "2026-09-14T00:00:00.000Z",
             },
         ]);
+    });
+
+    it("reopens a recent project in one click", async () => {
+        const user = userEvent.setup();
+        vi.mocked(listProjectsPage).mockResolvedValue([
+            {
+                id: "project-9",
+                user_id: "user-1",
+                name: "Matter Recent",
+                cm_number: null,
+                practice: null,
+                memory_enabled: false,
+                created_at: "2026-09-14T00:00:00.000Z",
+                updated_at: "2026-09-15T00:00:00.000Z",
+            },
+        ]);
+        render(<IdePage />);
+        const recent = await screen.findByRole("navigation", {
+            name: "Recent projects",
+        });
+        expect(listProjectsPage).toHaveBeenCalledWith(
+            expect.objectContaining({ limit: 5, sortKey: "updated", scope: "mine" }),
+        );
+        await user.click(
+            within(recent).getByRole("button", { name: "Matter Recent" }),
+        );
+        expect(state.push).toHaveBeenCalledWith(
+            "/projects/project-9/assistant/chat",
+        );
+    });
+
+    it("leaves the recent list out when nothing comes back", async () => {
+        vi.mocked(listProjectsPage).mockRejectedValue(new Error("offline"));
+        render(<IdePage />);
+        await waitFor(() => expect(listProjectsPage).toHaveBeenCalled());
+        expect(
+            screen.queryByRole("navigation", { name: "Recent projects" }),
+        ).toBeNull();
     });
 
     it("opens a selected project's chats", async () => {
