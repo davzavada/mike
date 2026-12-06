@@ -61,69 +61,15 @@ import { userFacingApiError } from "@/app/lib/userFacingError";
 import type { MessageExcerpt } from "@mike/client";
 
 const ICON_SIZE = 28;
-const GAP = 14;
 const DEFAULT_ASSISTANT_BOTTOM_PADDING = 116;
 const ASSISTANT_HEADER_HEIGHT = 48;
 
 function AssistantGreeting({ username }: { username: string }) {
-    const { profile } = useUserProfile();
-    const [loaded, setLoaded] = useState(false);
-    const [iconOffset, setIconOffset] = useState(0);
-    const [textOffset, setTextOffset] = useState(0);
-    const textRef = useRef<HTMLHeadingElement>(null);
-
-    useLayoutEffect(() => {
-        const heading = textRef.current;
-        if (!profile || !heading) return;
-        const measure = () => {
-            setIconOffset((heading.offsetWidth + GAP) / 2);
-            setTextOffset((ICON_SIZE + GAP) / 2);
-        };
-        measure();
-        // The greeting can change width after this first measure: the
-        // interface translator swaps "Hi," for a longer greeting, and the
-        // serif font may load late. Re-measure so the icon never overlaps it.
-        if (typeof ResizeObserver === "undefined") return;
-        const observer = new ResizeObserver(measure);
-        observer.observe(heading);
-        return () => observer.disconnect();
-    }, [profile]);
-
-    useEffect(() => {
-        if (!iconOffset) return;
-        const t = setTimeout(() => setLoaded(true), 100);
-        return () => clearTimeout(t);
-    }, [iconOffset]);
-
     return (
-        <div className="flex-1 flex items-center justify-center">
-            <div className="relative flex items-center justify-center h-[28px]">
-                <div
-                    className="absolute h-[30px]"
-                    style={{
-                        left: "50%",
-                        transform: loaded
-                            ? `translateX(calc(-50% - ${iconOffset}px))`
-                            : "translateX(-50%)",
-                        transition:
-                            "transform 900ms cubic-bezier(0.25, 0.46, 0.45, 0.94)",
-                    }}
-                >
-                    <MikeIcon size={ICON_SIZE} />
-                </div>
-                <h1
-                    ref={textRef}
-                    className="absolute text-3xl font-serif font-light text-gray-900 whitespace-nowrap"
-                    style={{
-                        left: "50%",
-                        transform: loaded
-                            ? `translateX(calc(-50% + ${textOffset}px))`
-                            : "translateX(-50%)",
-                        opacity: loaded ? 1 : 0,
-                        transition:
-                            "transform 900ms cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity 800ms ease-in-out 300ms",
-                    }}
-                >
+        <div className="flex flex-1 items-center justify-center px-4">
+            <div className="flex min-w-0 items-center gap-3.5">
+                <MikeIcon size={ICON_SIZE} />
+                <h1 className="min-w-0 text-3xl font-serif font-light text-gray-900">
                     Hi, {username}
                 </h1>
             </div>
@@ -157,7 +103,8 @@ interface Props {
      * place rather than leaving the workspace.
      */
     isSideChat?: boolean;
-    width: number;
+    /** A fixed width beside other panels; none fills the row (classic view). */
+    width?: number;
     /** Corner rounding, which depends on where the panel sits in the row. */
     roundedClassName: string;
     /** The project's chats, most recently active first. */
@@ -667,9 +614,10 @@ export function ProjectChatPanel({
             <div
                 ref={panelRef}
                 data-chat-pane={isSideChat ? "side" : "primary"}
-                style={{ width }}
+                style={width === undefined ? undefined : { width }}
                 className={cn(
-                    "relative flex shrink-0 flex-col overflow-hidden",
+                    "relative flex flex-col overflow-hidden",
+                    width === undefined ? "min-w-0 flex-1" : "shrink-0",
                     roundedClassName,
                     LIQUID_GLASS_FLAT_CLASS,
                 )}
@@ -837,7 +785,13 @@ export function ProjectChatPanel({
                 ) : (
                     <div
                         ref={messagesContainerRef}
-                        className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pt-[72px] md:space-y-8 md:pt-20"
+                        className={cn(
+                            "min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pt-[72px] md:space-y-8 md:pt-20",
+                            // Classic view: a readable column in the middle,
+                            // scrolling at the panel's edge.
+                            width === undefined &&
+                                "md:px-[max(1rem,calc((100%_-_48rem)/2))]",
+                        )}
                         style={{
                             paddingBottom: DEFAULT_ASSISTANT_BOTTOM_PADDING,
                             scrollbarGutter: "stable",
@@ -938,7 +892,12 @@ export function ProjectChatPanel({
                 {composerReady && (
                     <div className="absolute bottom-3 left-3 right-3 z-30">
                         <div className="pointer-events-none absolute -bottom-3 inset-x-0 z-0 h-7 bg-app-surface" />
-                        <div className="relative z-20 w-full">
+                        <div
+                            className={cn(
+                                "relative z-20 w-full",
+                                width === undefined && "mx-auto max-w-3xl",
+                            )}
+                        >
                             <ChatInputPrompt
                                 messages={messages}
                                 chatKey={activeChatId}

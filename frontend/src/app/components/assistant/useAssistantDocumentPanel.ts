@@ -9,7 +9,6 @@ import {
     type Dispatch,
     type SetStateAction,
 } from "react";
-import { useSidebar } from "@/app/contexts/SidebarContext";
 import { invalidateDocxBytes } from "@/app/hooks/useFetchDocxBytes";
 import {
     reorderAssistantSidePanelTabs,
@@ -26,13 +25,6 @@ import type { Document } from "../shared/types";
  */
 const ASSISTANT_PANEL_TRANSITION_MS = 300;
 const MOBILE_BREAKPOINT_PX = 768;
-
-function isSmallScreen() {
-    return (
-        typeof window !== "undefined" &&
-        window.innerWidth < MOBILE_BREAKPOINT_PX
-    );
-}
 
 /** What the document panel needs from a chat shown beside it. */
 export type AssistantDocumentPanelPane = {
@@ -54,7 +46,6 @@ export type AssistantDocumentPanelPane = {
  * chat" to the pane the reader last used.
  */
 export function useAssistantDocumentPanel() {
-    const { setSidebarOpen } = useSidebar();
     const [tabs, setTabs] = useState<AssistantSidePanelTab[]>([]);
     const [activeTabId, setActiveTabId] = useState<string | null>(null);
     const [panelMounted, setPanelMounted] = useState(false);
@@ -116,13 +107,8 @@ export function useAssistantDocumentPanel() {
             window.clearTimeout(panelCloseTimerRef.current);
             panelCloseTimerRef.current = null;
         }
-        // The sidebar folds away as the panel slides in. Both start in the
-        // same frame, so the chats between them narrow once and steadily;
-        // started apart, the chats were squeezed and then let out again.
-        const reveal = () => {
-            setSidebarOpen(false);
-            setPanelVisible(true);
-        };
+        // The sidebar stays as the person left it; only the panel moves.
+        const reveal = () => setPanelVisible(true);
         if (panelMounted) {
             reveal();
             return;
@@ -132,7 +118,7 @@ export function useAssistantDocumentPanel() {
         setPanelVisible(false);
         setPanelMounted(true);
         requestAnimationFrame(() => requestAnimationFrame(reveal));
-    }, [panelMounted, setSidebarOpen]);
+    }, [panelMounted]);
 
     useEffect(
         () => () => {
@@ -148,16 +134,13 @@ export function useAssistantDocumentPanel() {
             window.clearTimeout(panelCloseTimerRef.current);
         }
         setPanelVisible(false);
-        // The sidebar comes back as the panel leaves, for the same reason
-        // they start together on the way in.
-        if (!isSmallScreen()) setSidebarOpen(true);
         panelCloseTimerRef.current = window.setTimeout(() => {
             panelCloseTimerRef.current = null;
             setPanelMounted(false);
             setTabs([]);
             setActiveTabId(null);
         }, ASSISTANT_PANEL_TRANSITION_MS);
-    }, [setSidebarOpen]);
+    }, []);
 
     const closeTab = useCallback(
         (id: string) => {

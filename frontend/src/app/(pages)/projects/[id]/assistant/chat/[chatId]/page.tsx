@@ -12,7 +12,7 @@ import {
     useRef,
     useState,
 } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
     ArrowUpRight,
     ChevronLeft,
@@ -86,7 +86,6 @@ import { DocumentUploadMenu } from "@/app/components/shared/DocumentUploadMenu";
 import { ConfirmPopup } from "@/app/components/popups/ConfirmPopup";
 import { WarningPopup } from "@/app/components/popups/WarningPopup";
 import { PermissionDeniedPopup } from "@/app/components/popups/PermissionDeniedPopup";
-import { useSidebar } from "@/app/contexts/SidebarContext";
 import { HeaderActionsMenu } from "@/app/components/shared/HeaderActionsMenu";
 import type {
     Chat,
@@ -191,7 +190,6 @@ export default function ProjectAssistantChatPage({ params }: Props) {
     const { id: projectId } = use(params);
     const router = useRouter();
 
-    const { setSidebarOpen } = useSidebar();
     const explorerDownload = useExplorerDownload();
 
     const [project, setProject] = useState<Project | null>(null);
@@ -252,7 +250,15 @@ export default function ProjectAssistantChatPage({ params }: Props) {
     const activateSideChat = useCallback(() => {
         activeChatPaneRef.current = "side";
     }, []);
-    const [explorerCollapsed, setExplorerCollapsed] = useState(false);
+    // "Add to Agent" on a project file opens the agent the classic way: the
+    // chat alone, full width, with the files attached. The explorer and the
+    // document viewer come back when a document is opened or the explorer is
+    // expanded.
+    const searchParams = useSearchParams();
+    const [classicLayout, setClassicLayout] = useState(() =>
+        Boolean(searchParams.get("add")),
+    );
+    const [explorerCollapsed, setExplorerCollapsed] = useState(classicLayout);
     const workspaceRef = useRef<HTMLDivElement>(null);
 
     // "Add to Agent" on a project file opens this page with `?add=<ids>`:
@@ -327,6 +333,7 @@ export default function ProjectAssistantChatPage({ params }: Props) {
 
     // Tabs
     const [tabs, setTabs] = useState<ProjectDocumentTab[]>([]);
+    const showDocumentPanel = !classicLayout || tabs.length > 0;
     const [activeTabId, setActiveTabId] = useState<string | null>(null);
     const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
     const [resolvingEdits, setResolvingEdits] = useState<
@@ -402,10 +409,6 @@ export default function ProjectAssistantChatPage({ params }: Props) {
     useEffect(() => {
         return () => clearFolderDeleteDismissTimer();
     }, [clearFolderDeleteDismissTimer]);
-
-    useEffect(() => {
-        setSidebarOpen(false);
-    }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
     const projectRequestGeneration = useRef(0);
     const refreshProject = useCallback(
@@ -1600,8 +1603,13 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                 >
                     <div className="flex h-10 shrink-0 items-center justify-center px-1">
                         <button
-                            onClick={() => setExplorerCollapsed(false)}
+                            type="button"
+                            onClick={() => {
+                                setClassicLayout(false);
+                                setExplorerCollapsed(false);
+                            }}
                             title="Expand explorer"
+                            aria-label="Expand explorer"
                             className="p-1 rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
                         >
                             <ChevronRight className="h-3.5 w-3.5" />
@@ -1614,6 +1622,7 @@ export default function ProjectAssistantChatPage({ params }: Props) {
             )}
 
             {/* CENTER: Document Panel */}
+            {showDocumentPanel && (
             <div
                 role="region"
                 aria-label="Document viewer"
@@ -1720,6 +1729,7 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                     onWarningDismiss={dismissTabWarning}
                 />
             </div>
+            )}
 
             {documentViewers.confirmation}
             <ConfirmPopup
@@ -1733,7 +1743,7 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                 onCancel={() => { if (!deletingDocument) setDeleteTarget(null); }}
                 onConfirm={() => { if (deleteTarget) void handleDeleteDoc(deleteTarget.id); }}
             />
-            <Divider onDrag={onChatDividerDrag} />
+            {showDocumentPanel && <Divider onDrag={onChatDividerDrag} />}
 
             {/* RIGHT: Assistant panel, and a second chat beside it */}
             <ProjectChatPanel
@@ -1743,7 +1753,7 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                 openChat={openChat}
                 adoptChat={adoptChat}
                 hiddenChatId={sideChatId}
-                width={panelWidths.chat}
+                width={showDocumentPanel ? panelWidths.chat : undefined}
                 roundedClassName={
                     sideChatOpen ? "rounded-lg" : "rounded-l-lg rounded-r-2xl"
                 }
