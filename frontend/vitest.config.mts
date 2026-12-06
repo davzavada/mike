@@ -3,6 +3,13 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
+// The tests assert English number and date formatting ("5,000"). Node picks
+// its default locale from the environment when a process starts, so on a
+// machine set to another language (cs_CZ: "5 000") toLocaleString() differs.
+// The worker forks inherit this, which pins the suite to one locale.
+process.env.LC_ALL = "en_US.UTF-8";
+process.env.LANG = "en_US.UTF-8";
+
 // Local worker cap. Vitest's default for `vitest run` is one fork per CPU
 // core minus one, so on a 10-12 core laptop a single `npm test` starts 9-11
 // forks, and running the frontend and backend suites together doubles that.
