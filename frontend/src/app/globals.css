@@ -66,20 +66,20 @@
 .dark .bg-white\/25,
 .dark .bg-white\/20,
 .dark .bg-white\/10 {
-    background-color: rgba(19, 25, 34, 0.9);
+    background-color: rgba(23, 23, 23, 0.9);
 }
 
 .dark .bg-gray-50,
 .dark .bg-gray-50\/95,
 .dark .bg-gray-50\/80 {
-    background-color: #0f141c;
+    background-color: #0f0f0f;
 }
 .dark .bg-gray-100,
-.dark .bg-gray-100\/70 { background-color: #19212c; }
+.dark .bg-gray-100\/70 { background-color: #1f1f1f; }
 .dark .bg-gray-200,
 .dark .bg-gray-200\/80,
-.dark .bg-gray-200\/70 { background-color: #253142; }
-.dark .bg-gray-300 { background-color: #364152; }
+.dark .bg-gray-200\/70 { background-color: #2e2e2e; }
+.dark .bg-gray-300 { background-color: #404040; }
 .dark .bg-gray-400 { background-color: #4b5563; }
 
 .dark .text-black,
@@ -87,19 +87,19 @@
 .dark .text-gray-900 { color: #f3f4f6; }
 .dark .text-gray-800 { color: #e5e7eb; }
 .dark .text-gray-700 { color: #d1d5db; }
-.dark .text-gray-600 { color: #b6c0cf; }
+.dark .text-gray-600 { color: #b5b5b5; }
 .dark .text-gray-500 { color: #9ca3af; }
-.dark .text-gray-400 { color: #7f8a99; }
+.dark .text-gray-400 { color: #8a8a8a; }
 .dark .text-gray-300 { color: #6b7280; }
 .dark .text-gray-200 { color: #4b5563; }
 
 .dark .border-gray-50,
 .dark .border-gray-100,
-.dark .divide-gray-100 > :not(:last-child) { border-color: #202936; }
+.dark .divide-gray-100 > :not(:last-child) { border-color: #242424; }
 .dark .border-gray-200,
-.dark .divide-gray-200 > :not(:last-child) { border-color: #2b3645; }
+.dark .divide-gray-200 > :not(:last-child) { border-color: #2e2e2e; }
 .dark .border-gray-300,
-.dark .divide-gray-300 > :not(:last-child) { border-color: #3a4657; }
+.dark .divide-gray-300 > :not(:last-child) { border-color: #3d3d3d; }
 .dark .border-gray-400 { border-color: #4b5563; }
 .dark .border-white,
 .dark .border-white\/90,
@@ -109,18 +109,18 @@
 .dark .border-white\/60,
 .dark .border-white\/40,
 .dark .border-white\/30,
-.dark .border-white\/20 { border-color: rgba(148, 163, 184, 0.2); }
-.dark .ring-white\/70 { --tw-ring-color: rgba(148, 163, 184, 0.2); }
+.dark .border-white\/20 { border-color: rgba(255, 255, 255, 0.12); }
+.dark .ring-white\/70 { --tw-ring-color: rgba(255, 255, 255, 0.12); }
 
 .dark .hover\:bg-white:hover,
-.dark .hover\:bg-gray-50:hover { background-color: #19212c; }
-.dark .hover\:bg-gray-100:hover { background-color: #222c38; }
-.dark .hover\:bg-gray-200:hover { background-color: #2b3747; }
+.dark .hover\:bg-gray-50:hover { background-color: #1f1f1f; }
+.dark .hover\:bg-gray-100:hover { background-color: #262626; }
+.dark .hover\:bg-gray-200:hover { background-color: #303030; }
 .dark .hover\:text-gray-950:hover,
 .dark .hover\:text-gray-900:hover { color: #ffffff; }
 .dark .hover\:text-gray-700:hover { color: #e5e7eb; }
 .dark .focus\:bg-gray-50:focus,
-.dark .focus\:bg-gray-100:focus { background-color: #222c38; }
+.dark .focus\:bg-gray-100:focus { background-color: #262626; }
 
 .dark input,
 .dark textarea,
@@ -566,6 +566,9 @@ html[data-reading-font="inter"] {
     --font-eb-garamond: "Inter", "Inter Fallback", ui-sans-serif, system-ui,
         sans-serif;
 }
+html[data-reading-font="garamond"] {
+    --font-eb-garamond: "EB Garamond", "EB Garamond Fallback", Georgia, serif;
+}
 html[data-reading-font="system-serif"] {
     --font-eb-garamond: ui-serif, "New York", "Iowan Old Style", Georgia,
         Cambria, "Times New Roman", serif;
@@ -610,5 +613,22 @@ html[data-reading-font="system-sans"] {
 
     .markdown-editor-content h3 {
         font-size: 1rem;
+    }
+}
+
+/* The spreadsheet editor's stylesheet ships an unlayered `.sr-only`, which
+   outranks Tailwind's layered `md:not-sr-only`, so a header button's label
+   stayed hidden on wide screens. Restore it, also unlayered and one class
+   more specific. */
+@media (width >= 48rem) {
+    .sr-only.md\:not-sr-only {
+        position: static;
+        width: auto;
+        height: auto;
+        margin: 0;
+        padding: 0;
+        overflow: visible;
+        clip: auto;
+        white-space: normal;
     }
 }

@@ -1202,11 +1202,8 @@ describe("leaving a project chat mid-stream", () => {
         )!;
         await waitFor(() =>
             expect(
-                completedRow.querySelector("img[aria-hidden='true']"),
-            ).toHaveAttribute(
-                "src",
-                expect.stringContaining("features/chat-complete"),
-            ),
+                completedRow.querySelector("svg[data-icon]"),
+            ).toHaveAttribute("data-icon", "chat-complete"),
         );
         // ...and nothing from it lands in the thread now on screen.
         expect(screen.queryByText(/and the rest/)).not.toBeInTheDocument();

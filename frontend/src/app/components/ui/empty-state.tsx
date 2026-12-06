@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/app/lib/utils";
 
 type EmptyStateProps = {
-    /** Rendered at 32px; pass the bare icon, the wrapper sizes it. */
+    /** Rendered at 20px in a muted 40px tile; pass the bare icon, the wrapper sizes it. */
     icon?: ReactNode;
     title: ReactNode;
     description?: ReactNode;
@@ -15,7 +15,7 @@ type EmptyStateProps = {
 };
 
 /**
- * The standard "nothing here yet" block: icon, serif display heading, muted
+ * The standard "nothing here yet" block: icon tile, heading, muted
  * body copy and an optional call to action. Drop it inside `TableEmptyState`
  * for tables, or use it standalone for panels.
  */
@@ -36,20 +36,20 @@ export function EmptyState({
                 <span
                     data-slot="empty-state-icon"
                     aria-hidden="true"
-                    className="mb-4 inline-flex [&>*]:h-8 [&>*]:w-8"
+                    className="mb-4 inline-flex size-10 items-center justify-center rounded-lg bg-muted text-foreground [&>*]:h-5 [&>*]:w-5"
                 >
                     {icon}
                 </span>
             ) : null}
-            <p className="font-serif text-2xl font-medium text-gray-900">
+            <p className="text-lg font-semibold tracking-tight text-foreground">
                 {title}
             </p>
             {description ? (
                 <p
                     data-slot="empty-state-description"
                     className={cn(
-                        "mt-1 max-w-xs text-xs",
-                        tone === "error" ? "text-red-500" : "text-gray-400",
+                        "mt-1 max-w-xs text-sm",
+                        tone === "error" ? "text-red-500" : "text-muted-foreground",
                     )}
                 >
                     {description}

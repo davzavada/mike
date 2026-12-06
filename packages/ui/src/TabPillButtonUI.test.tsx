@@ -18,11 +18,7 @@ describe("TabPillButtonUI", () => {
             "aria-pressed",
             "true",
         );
-        expect(button).toHaveClass(
-            "border-white/80",
-            "bg-white",
-            "text-gray-900",
-        );
+        expect(button).toHaveClass("bg-card", "text-foreground");
         expect(button).not.toHaveClass("liquid-glass-selected");
     });
 

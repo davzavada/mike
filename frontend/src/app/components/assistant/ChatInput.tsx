@@ -741,7 +741,7 @@ function ChatInputForChatImpl(
                 )}
                 <div
                     className={cn(
-                        "rounded-[21px]",
+                        "rounded-xl transition-[border-color,box-shadow] focus-within:border-blue-500/60 focus-within:shadow-[0_0_0_3px_rgba(0,136,255,0.12)]",
                         LIQUID_GLASS_TRANSLUCENT_CLASS,
                     )}
                 >

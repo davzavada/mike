@@ -8,7 +8,7 @@
  * Below the display headings used for empty states: a page title sits beside
  * the header's controls, and at their size it crowded them.
  */
-export const PAGE_HEADER_TITLE_CLASS = "font-serif text-lg font-medium";
+export const PAGE_HEADER_TITLE_CLASS = "text-sm font-medium";
 
 /**
  * The height and padding of the row a page's title sits in, which is what

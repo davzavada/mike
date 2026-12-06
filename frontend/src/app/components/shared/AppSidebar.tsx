@@ -16,6 +16,7 @@ import {
   ChevronsUpDown,
   ChevronDown,
   Loader2,
+  Plus,
 } from "lucide-react";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { useUserProfile } from "@/app/contexts/UserProfileContext";
@@ -507,7 +508,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                     // Collapsed, the ends are full semicircles. The radii are
                     // lengths, not rounded-full, so the change animates with
                     // the width.
-                    isOpen ? "rounded-2xl" : "rounded-[21px]",
+                    isOpen ? "rounded-xl" : "rounded-[21px]",
                     "my-2 ml-2 mr-0 md:my-3 md:ml-3 md:mr-0 overflow-visible",
                     LIQUID_GLASS_FLOAT_CLASS,
                     // The one inset for everything in the sidebar. The header
@@ -619,8 +620,26 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                     scrolls as one when the window is short, so the sidebar
                     never grows past the screen or slides under the footer. */}
                 <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
+                    {/* New chat: the sidebar's one outline button, as in a
+                        shadcn sidebar's header action. */}
+                    {isOpen && (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setCurrentChatId(null);
+                                router.push("/assistant");
+                            }}
+                            className={cn(
+                                "mt-2 mb-1 flex h-8 w-full shrink-0 items-center gap-2 rounded-md border border-border bg-card px-2.5 text-sm font-medium text-foreground shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40",
+                                LIQUID_GLASS_HOVER_CLASS,
+                            )}
+                        >
+                            <Plus aria-hidden="true" className="h-4 w-4 shrink-0" />
+                            <span>New chat</span>
+                        </button>
+                    )}
                     {/* Nav items */}
-                    <div className="flex flex-col gap-1.5 pt-1">
+                    <div className="flex flex-col gap-0.5 pt-1">
                         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
                             const isActive =
                                 href === "/assistant"
@@ -635,23 +654,23 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                     onClick={() => router.push(href)}
                                     title={!isOpen ? label : ""}
                                     className={cn(
-                                        "w-full h-7 flex items-center gap-2 px-1.5 rounded-md transition-colors text-left",
+                                        "w-full h-8 flex items-center gap-2 px-1.5 rounded-md transition-colors text-left",
                                         isActive
-                                            ? `${LIQUID_GLASS_SELECTED_CLASS} text-gray-900`
-                                            : `text-gray-700 ${LIQUID_GLASS_HOVER_CLASS}`,
+                                            ? `${LIQUID_GLASS_SELECTED_CLASS} text-foreground`
+                                            : `text-foreground/80 ${LIQUID_GLASS_HOVER_CLASS}`,
                                         !isOpen ? "hidden md:flex" : "flex",
                                     )}
                                 >
                                     <Icon
                                         className={`h-4 w-4 flex-shrink-0 ${
                                             isActive
-                                                ? "text-gray-900"
-                                                : "text-black"
+                                                ? "text-foreground"
+                                                : "text-muted-foreground"
                                         }`}
                                     />
                                     {isOpen && (
                                         <span
-                                            className={`text-sm font-medium ${
+                                            className={`text-sm ${isActive ? "font-medium" : ""} ${
                                                 shouldAnimate
                                                     ? "sidebar-fade-in-2"
                                                     : ""
@@ -671,7 +690,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                             <div>
                                 <button
                                     onClick={() => setProjectsCollapsed((v) => !v)}
-                                    className={`mb-2 flex w-full items-center justify-between rounded-md px-1.5 text-xs font-semibold text-gray-500 transition-colors hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40 ${
+                                    className={`mb-1 flex h-7 w-full items-center justify-between rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40 ${
                                         shouldAnimate ? "sidebar-fade-in" : ""
                                     }`}
                                 >
@@ -779,7 +798,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                     aria-expanded={!historyCollapsed}
                                     aria-controls="sidebar-history"
                                     onClick={() => setHistoryCollapsed((v) => !v)}
-                                    className={`mb-2 flex w-full items-center justify-between rounded-md px-1.5 text-xs font-semibold text-gray-500 transition-colors hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40 ${
+                                    className={`mb-1 flex h-7 w-full items-center justify-between rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40 ${
                                         shouldAnimate ? "sidebar-fade-in" : ""
                                     }`}
                                 >
@@ -830,7 +849,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                     ) : (
                                         <>
                                             <div
-                                                className={`space-y-1.5 ${
+                                                className={`space-y-0.5 ${
                                                     shouldAnimate
                                                         ? "sidebar-fade-in-2"
                                                         : ""
@@ -856,7 +875,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                                                 onClick={() => reviewStatuses.clearStatus(review.id)}
                                                                 aria-current={active ? "page" : undefined}
                                                                 className={cn(
-                                                                    "flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40",
+                                                                    "flex h-8 w-full items-center gap-2 rounded-md px-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40",
                                                                     active
                                                                         ? `${LIQUID_GLASS_SELECTED_CLASS} text-gray-900`
                                                                         : `${LIQUID_GLASS_HOVER_CLASS} text-gray-700`,
@@ -961,7 +980,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                 </div>
 
                 {/* User Profile */}
-                <div className="shrink-0">
+                <div className={cn("shrink-0", isOpen && "mt-1.5 border-t border-border pt-1.5")}>
                     {user && (
                         <Dropdown
                             open={isDropdownOpen}

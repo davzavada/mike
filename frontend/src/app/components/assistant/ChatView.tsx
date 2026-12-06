@@ -828,20 +828,23 @@ export function AssistantChatColumn({
                             aria-label="Chat history"
                             title="Chat history"
                             className={headerButtonClassName({
-                                iconOnly: true,
+                                collapsesToIcon: true,
                             })}
                         >
                             <History className="h-4 w-4" />
+                            <span className="sr-only md:not-sr-only">
+                                Chat history
+                            </span>
                         </button>,
                     )
                 ) : (
                     <HeaderButtonUI
-                        iconOnly
                         aria-label="New chat"
                         title="New chat"
                         onClick={onNewChat}
                     >
                         <Plus className="h-4 w-4" />
+                        New chat
                     </HeaderButtonUI>
                 )}
                 {/* "Load chat" swaps the actions for the chat history, which

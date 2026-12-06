@@ -65,8 +65,8 @@ describe("CitationsBlock verification states", () => {
   });
 
   it.each([
-    ["legislation", "/icons/legal-sources/legislation.svg"],
-    ["case", "/icons/legal-sources/case-law.svg"],
+    ["legislation", "legislation"],
+    ["case", "case-law"],
   ] as const)(
     "shows the %s icon for an embedded legal source titled without an extension",
     (type, icon) => {
@@ -84,7 +84,7 @@ describe("CitationsBlock verification states", () => {
       };
       const { container } = render(<CitationsBlock citations={[citation]} />);
 
-      expect(container.querySelector(`img[src*="${icon}"]`)).not.toBeNull();
+      expect(container.querySelector(`svg[data-icon="${icon}"]`)).not.toBeNull();
     },
   );
 
@@ -97,7 +97,7 @@ describe("CitationsBlock verification states", () => {
       container.querySelector('img[src*="/icons/file-types/pdf.svg"]'),
     ).not.toBeNull();
     expect(
-      container.querySelector('img[src*="/icons/legal-sources/"]'),
+      container.querySelector('svg[data-icon="case-law"], svg[data-icon="legislation"]'),
     ).toBeNull();
   });
 

@@ -142,9 +142,7 @@ describe("case document", () => {
             "https://example.com/source",
         );
         expect(
-            container.querySelector(
-                'img[src*="/icons/legal-sources/case-law.svg"]',
-            ),
+            container.querySelector('svg[data-icon="case-law"]'),
         ).toHaveClass("h-3.5", "w-3.5");
         expect(screen.getByText("Opinion text.")).toBeInTheDocument();
     });

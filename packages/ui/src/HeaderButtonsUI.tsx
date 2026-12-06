@@ -9,13 +9,12 @@ import {
 import {
     LIQUID_GLASS_HOVER_CLASS,
     LIQUID_GLASS_PRESSED_CLASS,
-    LIQUID_GLASS_SUBTLE_CLASS,
 } from "./LiquidGlassUI";
 
 /**
- * A group of header buttons. The fill is translucent, so a caller that floats
- * the group over scrolling content adds its own `backdrop-blur-*`; in-flow
- * groups on the solid page background do not need one.
+ * A row of header buttons. Each button is its own shadcn-style outline
+ * button, so the row itself draws nothing; a caller that floats it over
+ * scrolling content may still add a `backdrop-blur-*`.
  */
 export function HeaderButtonsUI({
     className = "",
@@ -23,7 +22,7 @@ export function HeaderButtonsUI({
 }: ComponentProps<"div">) {
     return (
         <div
-            className={`flex shrink-0 items-center gap-2 rounded-full px-1 py-1 ${LIQUID_GLASS_SUBTLE_CLASS} ${className}`}
+            className={`flex shrink-0 items-center gap-1.5 ${className}`}
             {...props}
         />
     );
@@ -53,16 +52,17 @@ export function headerButtonClassName({
     className?: string;
 } = {}) {
     return [
-        "flex h-7 items-center justify-center rounded-full text-sm transition-colors disabled:cursor-default disabled:text-gray-300 disabled:hover:bg-transparent disabled:hover:text-gray-300",
+        // shadcn `Button` variant="outline" size="sm".
+        "flex h-8 items-center justify-center rounded-md border border-border bg-card text-sm font-medium shadow-xs transition-colors disabled:cursor-default disabled:text-gray-300 disabled:hover:bg-card disabled:hover:text-gray-300 [&_svg]:shrink-0",
         LIQUID_GLASS_HOVER_CLASS,
         LIQUID_GLASS_PRESSED_CLASS,
         iconOnly
-            ? "w-7"
+            ? "w-8"
             : collapsesToIcon
-              ? "w-7 gap-1.5 px-0 md:w-auto md:px-3"
+              ? "w-8 gap-1.5 px-0 md:w-auto md:px-3"
               : "gap-1.5 px-3",
         disabled ? "cursor-default" : "cursor-pointer",
-        "text-gray-500 hover:text-gray-900",
+        "text-foreground",
         className,
     ]
         .filter(Boolean)

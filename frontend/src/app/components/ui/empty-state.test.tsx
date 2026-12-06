@@ -24,10 +24,9 @@ describe("EmptyState", () => {
     it("applies the shared display heading classes", () => {
         render(<EmptyState title="Workflows" />);
         expect(screen.getByText("Workflows")).toHaveClass(
-            "font-serif",
-            "text-2xl",
-            "font-medium",
-            "text-gray-900",
+            "text-lg",
+            "font-semibold",
+            "text-foreground",
         );
     });
 
@@ -40,7 +39,7 @@ describe("EmptyState", () => {
 
     it("uses the muted tone for the description by default", () => {
         render(<EmptyState title="Projects" description="Add one" />);
-        expect(screen.getByText("Add one")).toHaveClass("text-gray-400");
+        expect(screen.getByText("Add one")).toHaveClass("text-muted-foreground");
     });
 
     it("renders the icon and the action slots", () => {
@@ -73,8 +72,8 @@ describe("EmptyState", () => {
         );
 
         const icon = container.querySelector('[data-slot="empty-state-icon"]');
-        expect(icon?.className).toContain("[&>*]:h-8");
-        expect(icon?.className).toContain("[&>*]:w-8");
+        expect(icon?.className).toContain("[&>*]:h-5");
+        expect(icon?.className).toContain("[&>*]:w-5");
     });
 
     it("merges a caller className onto the root", () => {

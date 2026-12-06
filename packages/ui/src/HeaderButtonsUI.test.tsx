@@ -15,14 +15,12 @@ describe("HeaderButtonsUI", () => {
             </HeaderButtonsUI>,
         );
 
-        expect(screen.getByTestId("actions")).toHaveClass(
-            "rounded-full",
-            "liquid-glass-subtle",
-        );
+        expect(screen.getByTestId("actions")).toHaveClass("flex", "gap-1.5");
         expect(screen.getByRole("button", { name: "New chat" })).toHaveClass(
-            "h-7",
-            "w-7",
-            "rounded-full",
+            "h-8",
+            "w-8",
+            "rounded-md",
+            "border",
             "liquid-glass-hover",
             "liquid-glass-pressed",
         );
@@ -36,7 +34,7 @@ describe("HeaderButtonsUI", () => {
             </HeaderButtonUI>,
         );
         const button = screen.getByRole("button", { name: "Use" });
-        expect(button).toHaveClass("w-7", "px-0", "md:w-auto", "md:px-3");
+        expect(button).toHaveClass("w-8", "px-0", "md:w-auto", "md:px-3");
         expect(screen.getByText("Use")).toHaveClass("sr-only", "md:not-sr-only");
         expect(screen.getByTestId("icon")).toBeInTheDocument();
     });
@@ -45,7 +43,7 @@ describe("HeaderButtonsUI", () => {
         render(<HeaderButtonUI>Compile</HeaderButtonUI>);
         const button = screen.getByRole("button", { name: "Compile" });
         expect(button).toHaveClass("px-3");
-        expect(button).not.toHaveClass("w-7");
+        expect(button).not.toHaveClass("w-8");
         expect(button.querySelector(".sr-only")).toBeNull();
     });
 });

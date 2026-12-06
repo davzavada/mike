@@ -24,7 +24,7 @@ vi.stubGlobal(
 describe("PageHeader title size", () => {
     it("sits below the display headings", () => {
         expect(PAGE_HEADER_TITLE_CLASS.split(" ")).toEqual(
-            expect.arrayContaining(["font-serif", "text-lg", "font-medium"]),
+            expect.arrayContaining(["text-sm", "font-medium"]),
         );
         expect(PAGE_HEADER_TITLE_CLASS).not.toContain("text-2xl");
     });
@@ -40,8 +40,8 @@ describe("PageHeader title size", () => {
         );
         const trail = screen
             .getAllByText("Members")[0]
-            .closest(".font-serif") as HTMLElement;
-        expect(trail).toHaveClass("text-lg", "font-medium", "font-serif");
+            .closest(".relative.font-medium") as HTMLElement;
+        expect(trail).toHaveClass("text-sm", "font-medium");
         expect(trail).not.toHaveClass("text-2xl");
     });
 
@@ -91,8 +91,8 @@ describe("PageHeader title size", () => {
             </PageHeader>,
         );
         expect(screen.getByRole("heading", { name: "Projects" })).toHaveClass(
-            "text-lg",
-            "font-serif",
+            "text-sm",
+            "font-medium",
         );
     });
 });

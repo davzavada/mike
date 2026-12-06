@@ -44,9 +44,10 @@ export function HeaderActionsMenu({
                 <button
                     type="button"
                     className={cn(
-                        "inline-flex h-7 w-7 items-center justify-center rounded-full text-gray-600 transition-all",
+                        // shadcn `Button` variant="ghost" size="icon".
+                        "inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors",
                         LIQUID_GLASS_HOVER_CLASS,
-                        "hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40",
+                        "hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40",
                         triggerClassName,
                     )}
                     aria-label={title}

@@ -1,62 +1,21 @@
-import { SvgAssetIcon, type SvgAssetIconProps } from "@/app/components/ui/svg-asset-icon";
-import folderClosed from "../../../../public/icons/file-system/folder-closed.svg";
-import folderOpen from "../../../../public/icons/file-system/folder-open.svg";
-import projectClosed from "../../../../public/icons/file-system/project-closed.svg";
-import projectOpened from "../../../../public/icons/file-system/project-opened.svg";
+import { FolderClosed, FolderOpen } from "lucide-react";
+import { lineIcon, type LineIconProps } from "./LineIcon";
 
-type FolderSvgIconProps = Omit<SvgAssetIconProps, "width" | "height">;
+// Folder and project icons, drawn as single-colour line icons (lucide) in the
+// shadcn manner. The names are kept from the earlier illustrated set.
 
-const icons = {
-    "folder-closed": folderClosed,
-    "folder-open": folderOpen,
-    "project-closed": projectClosed,
-    "project-opened": projectOpened,
-};
+type FolderStateIconProps = LineIconProps & { open?: boolean };
 
-type FolderStateIconProps = FolderSvgIconProps & { open?: boolean };
+const ClosedSubfolder = lineIcon(FolderClosed, { name: "folder-closed" });
+const OpenSubfolder = lineIcon(FolderOpen, { name: "folder-open" });
+export const ClosedProjectSvgIcon = lineIcon(FolderClosed, { name: "project-closed" });
+export const OpenProjectSvgIcon = lineIcon(FolderOpen, { name: "project-opened" });
+export const ClosedFolderSvgIcon = ClosedSubfolder;
 
-function FolderSvgIcon({ name, ...props }: FolderSvgIconProps & { name: keyof typeof icons }) {
-    return <SvgAssetIcon src={icons[name]} {...props} />;
+export function SubfolderSvgIcon({ open = false, ...props }: FolderStateIconProps) {
+    return open ? <OpenSubfolder {...props} /> : <ClosedSubfolder {...props} />;
 }
 
-function ClosedSubfolderSvgIcon(props: FolderSvgIconProps) {
-    return <FolderSvgIcon name="folder-closed" {...props} />;
-}
-
-function OpenSubfolderSvgIcon(props: FolderSvgIconProps) {
-    return <FolderSvgIcon name="folder-open" {...props} />;
-}
-
-export function SubfolderSvgIcon({
-    open = false,
-    ...props
-}: FolderStateIconProps) {
-    return open ? (
-        <OpenSubfolderSvgIcon {...props} />
-    ) : (
-        <ClosedSubfolderSvgIcon {...props} />
-    );
-}
-
-export function ClosedProjectSvgIcon(props: FolderSvgIconProps) {
-    return <FolderSvgIcon name="project-closed" {...props} />;
-}
-
-export function OpenProjectSvgIcon(props: FolderSvgIconProps) {
-    return <FolderSvgIcon name="project-opened" {...props} />;
-}
-
-export function ProjectSvgIcon({
-    open = false,
-    ...props
-}: FolderStateIconProps) {
-    return open ? (
-        <OpenProjectSvgIcon {...props} />
-    ) : (
-        <ClosedProjectSvgIcon {...props} />
-    );
-}
-
-export function ClosedFolderSvgIcon(props: FolderSvgIconProps) {
-    return <ClosedSubfolderSvgIcon {...props} />;
+export function ProjectSvgIcon({ open = false, ...props }: FolderStateIconProps) {
+    return open ? <OpenProjectSvgIcon {...props} /> : <ClosedProjectSvgIcon {...props} />;
 }
