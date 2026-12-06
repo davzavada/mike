@@ -350,7 +350,7 @@ function ProjectTableLoadingHeader({ showCreator }: { showCreator: boolean }) {
                 <div className="mr-3 h-2.5 w-2.5 rounded bg-gray-100 animate-pulse" />
                 <span className="mr-1">Name</span>
             </TableStickyCell>
-            <TableHeaderCell className="ml-auto flex w-20 items-center gap-1">
+            <TableHeaderCell className="ml-auto flex w-20 items-center gap-1 max-sm:hidden">
                 <span>Type</span>
             </TableHeaderCell>
             <TableHeaderCell className="flex w-24 items-center gap-1">
@@ -387,7 +387,7 @@ function ProjectTableLoading({ showCreator }: { showCreator: boolean }) {
                             />
                         </div>
                     </div>
-                    <div className="ml-auto w-20 shrink-0">
+                    <div className="ml-auto w-20 shrink-0 max-sm:hidden">
                         <div className="h-3 w-8 rounded bg-gray-100 animate-pulse" />
                     </div>
                     <div className="w-24 shrink-0">
@@ -2308,7 +2308,7 @@ export function DocTable({
                         />
                     </div>
                 </div>
-                <div className="ml-auto w-20 shrink-0" />
+                <div className="ml-auto w-20 shrink-0 max-sm:hidden" />
                 <div className="w-24 shrink-0" />
                 {showCreator && <div className="w-32 shrink-0" />}
                 <div className="w-32 shrink-0" />
@@ -2365,7 +2365,7 @@ export function DocTable({
                         )}
                     </div>
                 </div>
-                <div className="ml-auto w-20 shrink-0 text-xs text-gray-300 lowercase truncate">
+                <div className="ml-auto w-20 shrink-0 max-sm:hidden text-xs text-gray-300 lowercase truncate">
                     {entryKind === "folder"
                         ? "folder"
                         : fileType ??
@@ -2927,7 +2927,7 @@ export function DocTable({
                                                     {renamingDocumentId !== doc.id && !isProcessing && agentRowButton(doc)}
                                                 </div>
                                             </div>
-                                            <div className="ml-auto w-20 shrink-0 text-xs text-gray-500 lowercase truncate">
+                                            <div className="ml-auto w-20 shrink-0 max-sm:hidden text-xs text-gray-500 lowercase truncate">
                                                 {doc.file_type ?? <span className="text-gray-300">—</span>}
                                             </div>
                                             <div className="w-24 shrink-0 text-xs text-gray-500 truncate">
@@ -3232,7 +3232,7 @@ export function DocTable({
                                         )}
                                     </div>
                                 </div>
-                                <div className="ml-auto w-20 shrink-0 text-xs text-gray-300">—</div>
+                                <div className="ml-auto w-20 shrink-0 max-sm:hidden text-xs text-gray-300">—</div>
                                 <div className="w-24 shrink-0 text-xs text-gray-300">—</div>
                                 {renderCreatorCell(folder)}
                                 <div className="w-32 shrink-0 truncate text-xs text-gray-500">
@@ -4528,7 +4528,7 @@ export function DocTable({
                                 <span className="mr-1">Name</span>
                                 {nameFilterButton}
                             </TableStickyCell>
-                            <TableHeaderCell className="ml-auto flex w-20 items-center gap-1">
+                            <TableHeaderCell className="ml-auto flex w-20 items-center gap-1 max-sm:hidden">
                                 <span>Type</span>
                                 {typeFilterButton}
                             </TableHeaderCell>
@@ -4846,7 +4846,7 @@ export function DocTable({
                                                                         agentRowButton(doc)}
                                                                 </div>
                                                             </div>
-                                                            <div className="ml-auto w-20 shrink-0 text-xs text-gray-500 lowercase truncate">
+                                                            <div className="ml-auto w-20 shrink-0 max-sm:hidden text-xs text-gray-500 lowercase truncate">
                                                                 {doc.file_type ?? (
                                                                     <span className="text-gray-300">—</span>
                                                                 )}

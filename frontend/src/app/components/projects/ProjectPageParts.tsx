@@ -183,7 +183,7 @@ export function DocVersionHistory({
                                 <div className="h-3 w-32 rounded bg-gray-200 animate-pulse" />
                             </div>
                         </div>
-                        <div className="ml-auto w-20 shrink-0">
+                        <div className="ml-auto w-20 shrink-0 max-sm:hidden">
                             <div className="h-3 w-8 rounded bg-gray-200 animate-pulse" />
                         </div>
                         <div className="w-24 shrink-0">
@@ -334,7 +334,7 @@ export function DocVersionHistory({
                             </div>
                         </div>
                         <div
-                            className={`ml-auto w-20 shrink-0 truncate text-xs uppercase ${
+                            className={`ml-auto w-20 shrink-0 max-sm:hidden truncate text-xs uppercase ${
                                 isDeleted ? "text-gray-300" : "text-gray-500"
                             }`}
                         >
