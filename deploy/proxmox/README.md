@@ -9,10 +9,11 @@ v `/opt/mike/.env` na CT 105 (práva 600).
   6 GB RAM, 4 GB swap, disk 32 GB na `local-lvm`. `eth0` 192.168.0.55 (jen
   odchozí provoz), `eth1` 10.10.10.6 (vnitřní síť `vmbr1`).
 - V něm Docker Compose z `/opt/mike` (větev `deploy` forku `davzavada/mike`):
-  Postgres, Auth (GoTrue), PostgREST, RustFS, Redis, backend, frontend.
+  Postgres, Auth (GoTrue), PostgREST, RustFS, Redis, backend, frontend
+  a Word add-in (`word-addin`, port 3200).
   Databáze i soubory jsou v Docker svazcích na disku CT 105.
-- Ven jde jen web (`10.10.10.6:3000`) a úložiště (`10.10.10.6:9000`), obojí
-  přes Cloudflare Tunnel v CT 102. Ostatní porty poslouchají na loopbacku.
+- Ven jde jen web (`10.10.10.6:3000`), úložiště (`10.10.10.6:9000`) a Word
+  add-in (`10.10.10.6:3200`), vše přes Cloudflare Tunnel v CT 102. Ostatní porty poslouchají na loopbacku.
 - Claude Code běží v kontejneru `backend`. Přihlášení uživatelů k předplatnému
   jsou ve svazku `claude_data` (`/data/claude/<id uživatele>`).
 
@@ -107,11 +108,30 @@ V CT 102, `/etc/cloudflared/config.yml`, tunel `dawmain-databaze`:
     service: http://10.10.10.6:3000
   - hostname: mike-files.davidzavada.cz
     service: http://10.10.10.6:9000
+  - hostname: word.davidzavada.cz
+    service: http://10.10.10.6:3200
 ```
 
 `mike-files` přijímá jen podepsané požadavky: prohlížeč na něj nahrává
 a stahuje soubory přes URL, které vydá backend. Cloudflare omezuje jedno
 nahrání na 100 MB.
+
+## Word add-in
+
+Služba `word-addin` (z `deploy/proxmox/docker-compose.override.yml`) se staví
+při každém `deploy.sh` s adresami z `.env`: `FRONTEND_URL` a
+`WORD_ADDIN_URL=https://word.davidzavada.cz`. Backend k tomu potřebuje
+`AUTH_HANDOFF_ENCRYPTION_SECRET` (aspoň 32 znaků, `openssl rand -hex 32`),
+jinak nenaběhne.
+
+Načtení do Wordu: manifest je na `https://word.davidzavada.cz/manifest.xml`.
+- **Word na webu:** Vložit → Doplňky → Moje doplňky → Nahrát můj doplněk →
+  vybrat stažený `manifest.xml`.
+- **Word pro Mac:** uložit `manifest.xml` do
+  `~/Library/Containers/com.microsoft.Word/Data/Documents/wef/` (složku
+  případně vytvořit), restartovat Word, pak Vložit → Doplňky → Moje doplňky.
+- **Word pro Windows:** sdílená složka jako důvěryhodný katalog doplňků
+  (Centrum zabezpečení → Důvěryhodné katalogy doplňků).
 
 ## Zálohy a místo
 
