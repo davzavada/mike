@@ -1156,7 +1156,7 @@ function AssistantMessageImpl({
                 ) : null}
 
                 {effectiveErrorMessage && (
-                    <p className="mt-2 text-base font-serif leading-7 text-red-700">
+                    <p className="mt-2 text-[15px] font-serif leading-7 text-red-700">
                         {effectiveErrorMessage}
                     </p>
                 )}
@@ -1318,7 +1318,7 @@ function AssistantMessageImpl({
                         </button>
                     )}
                     {!isStreaming && answerDetails?.type === "response_details" && (
-                        <span className="ml-auto min-w-0 text-right font-serif text-sm text-gray-400 [overflow-wrap:anywhere]">
+                        <span className="ml-auto min-w-0 text-right font-serif text-[13px] text-gray-400 [overflow-wrap:anywhere]">
                             {responseDetailsText(answerDetails, subagentUsage(events ?? []))}
                         </span>
                     )}

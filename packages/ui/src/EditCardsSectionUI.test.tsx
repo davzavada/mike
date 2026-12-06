@@ -39,7 +39,7 @@ describe("EditCardsSectionUI", () => {
             </EditCardsSectionUI>,
         );
 
-        expect(screen.getByText("2 tracked changes")).toHaveClass("text-sm");
+        expect(screen.getByText("2 tracked changes")).toHaveClass("text-[13px]");
         expect(
             screen.getByRole("group", { name: "Tracked change actions" }),
         ).toBeInTheDocument();

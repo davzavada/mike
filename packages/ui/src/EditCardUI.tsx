@@ -103,7 +103,7 @@ export function EditCardUI({
                         </span>
                     )}
                     {reason && (
-                        <p className="min-w-0 flex-1 font-serif text-sm text-gray-500">
+                        <p className="min-w-0 flex-1 font-serif text-[13px] text-gray-500">
                             {reason}
                         </p>
                     )}
