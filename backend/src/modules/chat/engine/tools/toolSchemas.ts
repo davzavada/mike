@@ -240,6 +240,11 @@ export const TOOLS = [
                   type: "string",
                   enum: ["choice", "multi_choice", "text", "documents"],
                 },
+                title: {
+                  type: "string",
+                  description:
+                    "For choice, multi_choice, and text items: a short name for the question, 1-3 words (at most 30 characters), shown on its tab so the user can tell the questions apart, e.g. \"Client\", \"Governing law\", \"Deadline\". Write it in the language of the question.",
+                },
                 question: {
                   type: "string",
                   description:

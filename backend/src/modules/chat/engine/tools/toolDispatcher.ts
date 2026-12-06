@@ -179,6 +179,9 @@ function normalizeAskInputsEvent(
                 : "choice"
         }-${index + 1}`;
       const responsePrefix = cleanAskInputString(row.response_prefix);
+      // A short name for the question, shown on its tab.
+      const title = cleanAskInputString(row.title).slice(0, 40);
+      const titleField = title ? { title } : {};
 
       if (row.kind === "documents") {
         const rawDocumentTypes = Array.isArray(row.document_types)
@@ -209,6 +212,7 @@ function normalizeAskInputsEvent(
           id: id.slice(0, 80),
           kind: "text",
           question: question.slice(0, 500),
+          ...titleField,
           ...(responsePrefix
             ? { response_prefix: responsePrefix.slice(0, 200) }
             : {}),
@@ -244,6 +248,7 @@ function normalizeAskInputsEvent(
         id: id.slice(0, 80),
         kind: multiChoice ? "multi_choice" : "choice",
         question: question.slice(0, 500),
+        ...titleField,
         options: normalizedOptions,
         allow_other: row.allow_other !== false,
         other_label: otherLabel.slice(0, 80),
