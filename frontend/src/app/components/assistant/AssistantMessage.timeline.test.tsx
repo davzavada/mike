@@ -177,9 +177,7 @@ describe("AssistantMessage timeline", () => {
         expect(container.querySelector(".bg-gray-500")).toBeNull();
         // The connector step carries a decorative svg icon beside its label.
         const icon = screen.getByTestId("connector-event-icon");
-        expect(icon.getAttribute("src")).toContain(
-            "/icons/features/connector.svg",
-        );
+        expect(icon).toHaveAttribute("data-icon", "connector");
         expect(icon).toHaveAttribute("aria-hidden", "true");
         expect(icon.parentElement).toHaveTextContent("Drive: Search");
         unmount();

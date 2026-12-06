@@ -41,7 +41,7 @@ describe("EditCardUI", () => {
         );
         expect(screen.getByText("Use the defined term.")).toHaveClass(
             "font-serif",
-            "text-sm",
+            "text-[13px]",
         );
         expect(
             screen.getAllByRole("button").map((button) => button.textContent),

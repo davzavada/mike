@@ -135,7 +135,7 @@ describe("SettingsLayout", () => {
         ]);
         for (const link of screen.getAllByRole("link")) {
             // The icon is decoration beside the name.
-            expect(link.querySelector('img[aria-hidden="true"]')).not.toBeNull();
+            expect(link.querySelector('svg[aria-hidden="true"][data-icon]')).not.toBeNull();
             expect(link).toHaveAccessibleDescription(/\w/);
         }
         expect(screen.getByRole("link", { name: "Account" })).toHaveAttribute(

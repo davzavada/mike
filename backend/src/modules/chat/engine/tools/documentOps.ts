@@ -19,6 +19,7 @@ import { buildDownloadUrl } from "../../../../lib/downloadTokens";
 import {
   contentSha256,
   loadActiveVersion,
+  loadOpenDraftVersion,
 } from "../../../../lib/documentVersions";
 import {
   type DocStore,
@@ -29,6 +30,7 @@ import {
 import {
   contentTypeForDocumentType,
   isEmailDocumentType,
+  isPlainTextDocumentType,
   isPresentationDocumentType,
   isSpreadsheetDocumentType,
   isWordDocumentType,
@@ -1142,7 +1144,11 @@ export async function getTurnReadIdentity(params: {
     };
   }
   if (documentId && db) {
-    const active = await loadActiveVersion(documentId, db);
+    // An open assistant draft wins over the active version, so the model
+    // reads (and finds in) the edits it made, in this turn or an earlier one.
+    const active =
+      (await loadOpenDraftVersion(documentId, db)) ??
+      (await loadActiveVersion(documentId, db));
     if (active?.storage_path) {
       return {
         // A reused version keeps its id but moves to a new file.
@@ -1410,6 +1416,12 @@ export async function readDocumentContent(
         text = await readIsolated("spreadsheet");
         devLog(
           `[read_document] spreadsheet extracted length=${text.length} for filename="${docInfo.filename}"`,
+        );
+      } else if (isPlainTextDocumentType(fileType)) {
+        // A text or Markdown file is its own text.
+        text = (await extract("documentText", source, { fileType })).text;
+        devLog(
+          `[read_document] plain text length=${text.length} for filename="${docInfo.filename}"`,
         );
       } else if (isEmailDocumentType(fileType)) {
         // The message alone when its attachments are documents of their own;

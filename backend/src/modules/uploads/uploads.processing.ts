@@ -41,6 +41,7 @@ import {
   contentTypeForDocumentType,
   documentSuffix,
   isEmailDocumentType,
+  isPlainTextDocumentType,
   shouldConvertToPdf,
 } from "../../lib/documentTypes";
 import {
@@ -48,6 +49,7 @@ import {
   type EmailAttachmentMode,
 } from "../../lib/emailDocument";
 import { parseEmailFile, type EmailAttachment } from "../../lib/emailFile";
+import { plainTextToPdf } from "../../lib/plainTextDocument";
 import { countPagesWithoutText } from "../../lib/pdfText";
 import { uploadJobWallClockMs } from "../../lib/runtimeConfig";
 import {
@@ -313,11 +315,21 @@ async function buildPdfRendition(args: {
 }): Promise<string | null> {
   if (args.fileType === "pdf") return args.sourceStoragePath;
   const isEmail = isEmailDocumentType(args.fileType);
-  if (!isEmail && !shouldConvertToPdf(args.fileType)) return null;
+  const isPlainText = isPlainTextDocumentType(args.fileType);
+  if (!isEmail && !isPlainText && !shouldConvertToPdf(args.fileType)) {
+    return null;
+  }
   try {
     markStage("conversion");
     let pdfPath: string;
-    if (isEmail) {
+    if (isPlainText) {
+      // The text printed to PDF (lib/plainTextDocument.ts).
+      pdfPath = join(args.workingDirectory, "text-rendition.pdf");
+      await writeFile(
+        pdfPath,
+        await plainTextToPdf(await readFile(args.sourceFilePath)),
+      );
+    } else if (isEmail) {
       // The message, followed by its attachments unless they are
       // documents of their own (lib/emailDocument.ts).
       pdfPath = join(args.workingDirectory, "email-rendition.pdf");

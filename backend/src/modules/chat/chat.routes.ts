@@ -71,6 +71,7 @@ import {
     prepareChatStream,
     revokeChatAccess,
     leaveChat,
+    moveChatToProject,
     withChatLeaveAccess,
     updateChatSettings,
     updateChatTitle,
@@ -80,6 +81,9 @@ import {
     sendWorkspaceFailure,
 } from "../../lib/workspace";
 import { log } from "../../lib/log";
+
+const UUID_RE =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const chatRouter = Router();
 
@@ -211,6 +215,25 @@ chatRouter.post("/:chatId/leave", requireAuth, asyncRoute(async (req, res) => {
     });
     if (!result.ok) return void sendServiceFailure(res, result);
     res.status(204).end();
+}));
+
+// POST /chat/:chatId/project — move a standalone chat into a project.
+chatRouter.post("/:chatId/project", requireAuth, asyncRoute(async (req, res) => {
+    const body =
+        req.body && typeof req.body === "object" && !Array.isArray(req.body)
+            ? (req.body as Record<string, unknown>)
+            : {};
+    const projectId = body.project_id;
+    if (typeof projectId !== "string" || !UUID_RE.test(projectId))
+        return void res.status(400).json({ detail: "project_id is required" });
+    const result = await moveChatToProject(createServerSupabase(), {
+        chatId: req.params.chatId,
+        projectId,
+        userId: res.locals.userId as string,
+        userEmail: res.locals.userEmail as string | undefined,
+    });
+    if (!result.ok) return void sendServiceFailure(res, result);
+    res.json(result.data);
 }));
 
 // GET /chat/:chatId/turn/:turnId/stream?from=<seq>
@@ -767,6 +790,8 @@ chatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
                 db,
                 write,
                 allowDocumentMutation,
+                // The assistant's edits are drafts the user saves or discards.
+                documentEditsAsDrafts: true,
                 workflowStore,
                 includeResearchTools: legalResearchUs,
                 webSearch,

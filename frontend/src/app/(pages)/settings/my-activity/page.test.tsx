@@ -313,7 +313,7 @@ describe("MyActivitySettingsPage", () => {
     );
     // Playbooks carries its sidebar icon like the other features.
     expect(
-      screen.getByRole("menuitem", { name: "Playbooks" }).querySelector("img"),
+      screen.getByRole("menuitem", { name: "Playbooks" }).querySelector("svg[data-icon]"),
     ).not.toBeNull();
     await user.click(
       screen.getByRole("menuitem", { name: "Word add-in" }),
@@ -866,8 +866,8 @@ describe("MyActivitySettingsPage", () => {
       "text-left",
     );
     expect(screen.getByTestId("history-empty-icon")).toHaveAttribute(
-      "src",
-      expect.stringContaining("/icons/features/history.svg"),
+      "data-icon",
+      "history",
     );
   });
 

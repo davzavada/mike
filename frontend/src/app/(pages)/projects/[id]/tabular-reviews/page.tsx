@@ -261,7 +261,7 @@ export default function ProjectTabularReviewsPage({ params }: Props) {
                 }}
                 onLoadMore={() => void loadMore()}
                 onRetry={retry}
-                onCreateReview={workspace.openNewReview}
+                onCreateReview={() => workspace.openNewReview()}
                 onOpenReview={(review) =>
                     router.push(
                         `/projects/${projectId}/tabular-reviews/${review.id}`,

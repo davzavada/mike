@@ -431,6 +431,8 @@ export function ProjectDocumentsView({ projectId, folderId = null }: Props) {
                     ) : null
                 }
                 onOwnerOnlyAction={setOwnerOnlyAction}
+                onAddToAgent={(ids) => workspace.createChat(ids)}
+                onAddToReview={(ids) => workspace.openNewReview(ids)}
                 canDo={canDo}
             />
             <GmailImportModal

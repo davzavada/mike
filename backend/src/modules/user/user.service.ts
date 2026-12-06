@@ -33,6 +33,12 @@ export {
 } from "./user.responseStyle";
 
 export {
+    getUiPreferences,
+    saveUiPreferences,
+    validateUiPreferencesPayload,
+} from "./user.uiPreferences";
+
+export {
     getWebSearchSettings,
     saveWebSearchSettings,
     validateWebSearchPayload,

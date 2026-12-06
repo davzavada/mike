@@ -182,7 +182,7 @@ export function CitationsBlock({
                                     title={row.label}
                                     // The name takes whatever the pills leave and
                                     // wraps to two lines before truncating.
-                                    className="flex min-w-0 flex-1 items-start gap-2 rounded-lg text-left text-sm font-serif text-gray-700 transition-colors enabled:hover:text-gray-950 disabled:cursor-default"
+                                    className="flex min-w-0 flex-1 items-start gap-2 rounded-lg text-left text-[13px] font-serif text-gray-700 transition-colors enabled:hover:text-gray-950 disabled:cursor-default"
                                 >
                                     <span className="mt-[3px] flex shrink-0">
                                         <CitationSourceIcon

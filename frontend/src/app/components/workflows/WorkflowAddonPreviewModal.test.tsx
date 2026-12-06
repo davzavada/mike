@@ -98,7 +98,7 @@ describe("WorkflowAddonPreviewModal", () => {
     await user.click(assetsTab);
 
     expect(assetsTab).toHaveAttribute("aria-pressed", "true");
-    expect(assetsTab).toHaveClass("h-7", "rounded-full");
+    expect(assetsTab).toHaveClass("h-7", "rounded-md");
     expect(screen.getByText("Precedent.docx")).toBeVisible();
     const assetButton = screen.getByRole("button", {
       name: /Precedent\.docx/,

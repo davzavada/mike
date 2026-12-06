@@ -151,11 +151,8 @@ describe("AppSidebar account dropdown", () => {
       name: "Quarterly filing (Response complete)",
     });
     expect(
-      completedRow.parentElement?.querySelector("span[aria-hidden='true']"),
-    ).toHaveAttribute(
-      "data-src",
-      expect.stringContaining("features/chat-complete"),
-    );
+      completedRow.parentElement?.querySelector("svg[data-icon]"),
+    ).toHaveAttribute("data-icon", "chat-complete");
 
     await user.click(completedRow);
 
@@ -163,11 +160,8 @@ describe("AppSidebar account dropdown", () => {
       screen.getByRole("button", { name: "Quarterly filing" }),
     ).toBeInTheDocument();
     expect(
-      completedRow.parentElement?.querySelector("span[aria-hidden='true']"),
-    ).not.toHaveAttribute(
-      "data-src",
-      expect.stringContaining("features/chat-complete"),
-    );
+      completedRow.parentElement?.querySelector("svg[data-icon]"),
+    ).not.toHaveAttribute("data-icon", "chat-complete");
   });
 
   it("does not mark a selected response green when it completes", async () => {
@@ -200,11 +194,8 @@ describe("AppSidebar account dropdown", () => {
       name: "Quarterly filing",
     });
     expect(
-      selectedRow.parentElement?.querySelector("span[aria-hidden='true']"),
-    ).not.toHaveAttribute(
-      "data-src",
-      expect.stringContaining("features/chat-complete"),
-    );
+      selectedRow.parentElement?.querySelector("svg[data-icon]"),
+    ).not.toHaveAttribute("data-icon", "chat-complete");
   });
 
   it.each([
@@ -249,12 +240,12 @@ describe("AppSidebar account dropdown", () => {
 
     expect(
       await screen.findByRole("button", {
-        name: "Hide recent chats and reviews in Open matter",
+        name: "Hide the agent, files and reviews of Open matter",
       }),
     ).toHaveAttribute("aria-expanded", "true");
     expect(
       screen.getByRole("button", {
-        name: "Show recent chats and reviews in Other matter",
+        name: "Show the agent, files and reviews of Other matter",
       }),
     ).toHaveAttribute("aria-expanded", "false");
     // The expanded button can render before the row's loading effect runs.
@@ -273,11 +264,11 @@ describe("AppSidebar account dropdown", () => {
     render(<AppSidebar isOpen onToggle={vi.fn()} />);
 
     const toggle = await screen.findByRole("button", {
-      name: "Hide recent chats and reviews in Open matter",
+      name: "Hide the agent, files and reviews of Open matter",
     });
     const list = toggle.closest(".overflow-y-auto");
-    expect(list).toHaveClass("max-h-96");
-    expect(list).not.toHaveClass("h-96");
+    expect(list).toHaveClass("max-h-80");
+    expect(list).not.toHaveClass("h-80");
 
     await user.click(toggle);
 

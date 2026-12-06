@@ -21,6 +21,7 @@ vi.mock("../../../../lib/integrations/googleDrive", () => ({ buildGoogleDriveToo
 vi.mock("../../../../lib/integrations/googleWorkspace", () => ({ buildGoogleWorkspaceTools: async () => [] }));
 vi.mock("../../../../lib/documentVersions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../../lib/documentVersions")>()),
+  loadOpenDraftVersion: async () => null,
   loadActiveVersion: async () => ({
     id: "version-1", version_number: 1, storage_path: "synthetic/agreement.txt",
   }),

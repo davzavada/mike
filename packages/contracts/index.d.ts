@@ -102,6 +102,8 @@ export type AskInputItem =
       id: string;
       kind: "choice";
       question: string;
+      /** A short name for the question, shown on its tab. */
+      title?: string;
       options: AskInputOption[];
       allow_other: boolean;
       other_label: string;
@@ -111,6 +113,8 @@ export type AskInputItem =
       id: string;
       kind: "multi_choice";
       question: string;
+      /** A short name for the question, shown on its tab. */
+      title?: string;
       options: AskInputOption[];
       allow_other: boolean;
       other_label: string;
@@ -120,6 +124,8 @@ export type AskInputItem =
       id: string;
       kind: "text";
       question: string;
+      /** A short name for the question, shown on its tab. */
+      title?: string;
       response_prefix?: string;
     }
   | {
@@ -235,6 +241,12 @@ export type EditAnnotation = {
   context_after: string;
   reason?: string;
   status: "pending" | "accepted" | "rejected";
+  /**
+   * The change lives in an assistant draft (version_id), not in the active
+   * version: the user saves the draft over the document, saves it as a new
+   * document, or downloads it.
+   */
+  draft?: boolean;
 };
 
 export type CourtlistenerToolEvent =

@@ -1,4 +1,4 @@
--- Migration date: 2026-12-04
+-- Migration date: 2026-12-06
 --
 -- An email's attachments as documents of their own.
 --
@@ -33,6 +33,7 @@ declare
   v_id uuid := coalesce((p_version->>'id')::uuid, gen_random_uuid());
   v_row public.document_versions%rowtype;
   v_number integer;
+  v_draft boolean := coalesce((p_version->>'is_draft')::boolean, false);
 begin
   perform 1 from public.documents where id = p_document_id for update;
   if not found then raise exception 'document_not_found' using errcode = 'P0002'; end if;
@@ -55,17 +56,19 @@ begin
   insert into public.document_versions(
     id, document_id, storage_path, pdf_storage_path, source, version_number,
     filename, file_type, size_bytes, page_count, textless_page_count,
-    content_sha256, email_attachments_separate
+    content_sha256, is_draft, email_attachments_separate
   ) values (
     v_id, p_document_id, p_version->>'storage_path', p_version->>'pdf_storage_path',
     coalesce(p_version->>'source', 'upload'), v_number,
     p_version->>'filename', p_version->>'file_type',
     (p_version->>'size_bytes')::integer, (p_version->>'page_count')::integer,
     (p_version->>'textless_page_count')::integer,
-    p_version->>'content_sha256',
+    p_version->>'content_sha256', v_draft,
     coalesce((p_version->>'email_attachments_separate')::boolean, false)
   ) returning * into v_row;
-  if p_activate then
+  -- A draft is never the document's content until the user saves it
+  -- (20261205_01_assistant_edit_drafts.sql).
+  if p_activate and not v_draft then
     update public.documents set current_version_id = v_id, updated_at = now()
       where id = p_document_id;
   end if;

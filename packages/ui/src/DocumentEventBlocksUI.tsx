@@ -32,7 +32,7 @@ function DocumentEventBlockUI({
               : "bg-gray-500 shadow-[0_1px_3px_rgba(15,23,42,0.15)]";
 
     return (
-        <div className="relative flex items-start font-serif text-sm text-gray-500">
+        <div className="relative flex items-start font-serif text-[13px] text-gray-500">
             {showConnector && <EventConnector />}
             {isStreaming ? (
                 <div className="mt-2 h-1.5 w-1.5 shrink-0 animate-spin rounded-full border border-gray-400 border-t-transparent" />

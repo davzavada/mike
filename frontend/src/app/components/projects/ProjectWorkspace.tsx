@@ -114,8 +114,10 @@ type ProjectWorkspaceValue = {
     ensureProjectChats: () => Promise<Chat[]>;
     prefetchProjectSections: () => void;
     creatingReview: boolean;
-    createChat: () => void;
-    openNewReview: () => void;
+    /** Opens the project's agent, with these documents attached if given. */
+    createChat: (documentIds?: string[]) => void;
+    /** Opens the new-review dialog, preselecting these documents if given. */
+    openNewReview: (documentIds?: string[]) => void;
     setDocumentUploadHeaderAction: (
         kind: DocumentUploadActionKind,
         action: (() => void) | null,
@@ -210,6 +212,9 @@ export function ProjectWorkspaceProvider({
         "idle" | "deleting" | "deleted"
     >("idle");
     const [newTRModalOpen, setNewTRModalOpen] = useState(false);
+    const [newTRDocumentIds, setNewTRDocumentIds] = useState<
+        string[] | undefined
+    >(undefined);
     const [creatingReview, setCreatingReview] = useState(false);
     const [documentUploadActions, setDocumentUploadActions] = useState<{
         savedFiles: (() => void) | null;
@@ -421,15 +426,24 @@ export function ProjectWorkspaceProvider({
             void refreshGrants();
     }, [accessModalOpen, grants, grantsUnavailable, refreshGrants, canDo]);
 
-    const createChat = useCallback(() => {
-        if (!canDo("content.edit")) {
-            denyUnlessLoading({ action: "create a chat", requiredRole: "editor" });
-            return;
-        }
-        router.push(`/projects/${projectId}/assistant/chat`);
-    }, [projectId, router, canDo, denyUnlessLoading]);
+    const createChat = useCallback(
+        (documentIds?: string[]) => {
+            if (!canDo("content.edit")) {
+                denyUnlessLoading({
+                    action: "create a chat",
+                    requiredRole: "editor",
+                });
+                return;
+            }
+            const add = documentIds?.length
+                ? `?add=${documentIds.map(encodeURIComponent).join(",")}`
+                : "";
+            router.push(`/projects/${projectId}/assistant/chat${add}`);
+        },
+        [projectId, router, canDo, denyUnlessLoading],
+    );
 
-    const openNewReview = useCallback(() => {
+    const openNewReview = useCallback((documentIds?: string[]) => {
         // Creating a review is member-tier server-side (POST /tabular-review
         // gates on content.edit) — stop viewers before the modal, not after
         // an unexplained failed submit.
@@ -440,6 +454,7 @@ export function ProjectWorkspaceProvider({
             });
             return;
         }
+        setNewTRDocumentIds(documentIds?.length ? documentIds : undefined);
         setNewTRModalOpen(true);
     }, [canDo, denyUnlessLoading]);
 
@@ -623,7 +638,7 @@ export function ProjectWorkspaceProvider({
                         onSearchChange={setSearch}
                         onOpenAccess={() => setAccessModalOpen(true)}
                         onNewChat={() => void createChat()}
-                        onNewReview={openNewReview}
+                        onNewReview={() => openNewReview()}
                         onSavedFiles={documentUploadActions.savedFiles}
                         onUploadFiles={documentUploadActions.uploadFiles}
                         onUploadFolder={documentUploadActions.uploadFolder}
@@ -639,6 +654,7 @@ export function ProjectWorkspaceProvider({
                         onClose={() => setNewTRModalOpen(false)}
                         onAdd={handleCreateReview}
                         projectId={projectId}
+                        initialDocumentIds={newTRDocumentIds}
                         projectDocs={
                             project?.documents?.filter(
                                 (d) => d.status === "ready",

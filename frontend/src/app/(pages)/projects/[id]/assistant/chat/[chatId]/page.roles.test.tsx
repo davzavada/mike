@@ -52,6 +52,7 @@ vi.mock("@/app/lib/mikeApi", async (importOriginal) => ({
 vi.mock("next/navigation", () => ({
     useRouter: () => ({ push, replace: vi.fn() }),
     usePathname: () => window.location.pathname,
+    useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 vi.mock("@/app/contexts/AuthContext", () => ({

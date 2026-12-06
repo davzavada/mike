@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/app/lib/utils";
 
-const HEADING_FONT_CLASS = "font-light font-serif";
+const HEADING_FONT_CLASS = "font-semibold tracking-tight";
 /** The gap-1 between the name and anything trailing it. */
 const TRAILING_GAP_PX = 4;
 
@@ -75,7 +75,7 @@ export function SidebarHeading({
                     "min-w-0",
                     HEADING_FONT_CLASS,
                     fits
-                        ? "truncate text-lg"
+                        ? "truncate text-[15px]"
                         : "line-clamp-2 break-words text-sm leading-tight",
                     className,
                 )}
@@ -97,7 +97,7 @@ export function SidebarHeading({
                 ref={measureRef}
                 aria-hidden="true"
                 className={cn(
-                    "pointer-events-none invisible absolute left-0 top-0 whitespace-nowrap text-lg",
+                    "pointer-events-none invisible absolute left-0 top-0 whitespace-nowrap text-[15px]",
                     HEADING_FONT_CLASS,
                 )}
             >

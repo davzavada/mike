@@ -1,33 +1,33 @@
-import { SvgAssetIcon, type SvgAssetIconProps } from "@/app/components/ui/svg-asset-icon";
-import account from "../../../../public/icons/settings/account.svg";
-import activity from "../../../../public/icons/settings/activity.svg";
-import appearance from "../../../../public/icons/settings/appearance.svg";
-import auditLog from "../../../../public/icons/settings/audit-log.svg";
-import features from "../../../../public/icons/settings/features.svg";
-import general from "../../../../public/icons/settings/general.svg";
-import keys from "../../../../public/icons/settings/keys.svg";
-import members from "../../../../public/icons/settings/members.svg";
-import memory from "../../../../public/icons/settings/memory.svg";
-import models from "../../../../public/icons/settings/models.svg";
-import personalisation from "../../../../public/icons/settings/personalisation.svg";
-import privacy from "../../../../public/icons/settings/privacy.svg";
-import security from "../../../../public/icons/settings/security.svg";
+import {
+    Activity,
+    Brain,
+    Cpu,
+    KeyRound,
+    Lock,
+    Palette,
+    ScrollText,
+    Shield,
+    SlidersHorizontal,
+    Sparkles,
+    User,
+    UserPen,
+    Users,
+} from "lucide-react";
+import { ICON_TONES, lineIcon } from "./LineIcon";
 
 // The sections of a person's Settings and of an organization's, shown on
-// each area's overview page.
+// each area's overview page, as muted line icons.
 
-type IconProps = Omit<SvgAssetIconProps, "width" | "height">;
-
-export const MemorySkeuoIcon = (props: IconProps) => <SvgAssetIcon src={memory} {...props} />;
-export const FeaturesSkeuoIcon = (props: IconProps) => <SvgAssetIcon src={features} {...props} />;
-export const ModelsSkeuoIcon = (props: IconProps) => <SvgAssetIcon src={models} {...props} />;
-export const KeysSkeuoIcon = (props: IconProps) => <SvgAssetIcon src={keys} {...props} />;
-export const PrivacySkeuoIcon = (props: IconProps) => <SvgAssetIcon src={privacy} {...props} />;
-export const AccountSkeuoIcon = (props: IconProps) => <SvgAssetIcon src={account} {...props} />;
-export const PersonalisationSkeuoIcon = (props: IconProps) => <SvgAssetIcon src={personalisation} {...props} />;
-export const AppearanceSkeuoIcon = (props: IconProps) => <SvgAssetIcon src={appearance} {...props} />;
-export const SecuritySkeuoIcon = (props: IconProps) => <SvgAssetIcon src={security} {...props} />;
-export const ActivitySkeuoIcon = (props: IconProps) => <SvgAssetIcon src={activity} {...props} />;
-export const GeneralSkeuoIcon = (props: IconProps) => <SvgAssetIcon src={general} {...props} />;
-export const MembersSkeuoIcon = (props: IconProps) => <SvgAssetIcon src={members} {...props} />;
-export const AuditLogSkeuoIcon = (props: IconProps) => <SvgAssetIcon src={auditLog} {...props} />;
+export const MemorySkeuoIcon = lineIcon(Brain, { name: "memory", tone: ICON_TONES.pink });
+export const FeaturesSkeuoIcon = lineIcon(Sparkles, { name: "features", tone: ICON_TONES.amber });
+export const ModelsSkeuoIcon = lineIcon(Cpu, { name: "models", tone: ICON_TONES.violet });
+export const KeysSkeuoIcon = lineIcon(KeyRound, { name: "keys", tone: ICON_TONES.orange });
+export const PrivacySkeuoIcon = lineIcon(Shield, { name: "privacy", tone: ICON_TONES.emerald });
+export const AccountSkeuoIcon = lineIcon(User, { name: "account", tone: ICON_TONES.blue });
+export const PersonalisationSkeuoIcon = lineIcon(UserPen, { name: "personalisation", tone: ICON_TONES.indigo });
+export const AppearanceSkeuoIcon = lineIcon(Palette, { name: "appearance", tone: ICON_TONES.rose });
+export const SecuritySkeuoIcon = lineIcon(Lock, { name: "security", tone: ICON_TONES.teal });
+export const ActivitySkeuoIcon = lineIcon(Activity, { name: "activity", tone: ICON_TONES.sky });
+export const GeneralSkeuoIcon = lineIcon(SlidersHorizontal, { name: "general", tone: ICON_TONES.slate });
+export const MembersSkeuoIcon = lineIcon(Users, { name: "members", tone: ICON_TONES.blue });
+export const AuditLogSkeuoIcon = lineIcon(ScrollText, { name: "audit-log", tone: ICON_TONES.slate });

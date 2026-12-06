@@ -441,7 +441,7 @@ describe("ChatPanelHeader", () => {
             expect.stringContaining("Newer created"),
         ]);
         for (const row of rows) {
-            expect(row.querySelector("img[aria-hidden='true']")).not.toBeNull();
+            expect(row.querySelector("svg[aria-hidden='true'][data-icon]")).not.toBeNull();
         }
     });
 
@@ -484,10 +484,7 @@ describe("ChatPanelHeader", () => {
             name: /Complete chat/,
         });
         expect(
-            completedRow.querySelector("img[aria-hidden='true']"),
-        ).toHaveAttribute(
-            "src",
-            expect.stringContaining("features/chat-complete"),
-        );
+            completedRow.querySelector("svg[data-icon]"),
+        ).toHaveAttribute("data-icon", "chat-complete");
     });
 });

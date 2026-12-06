@@ -108,6 +108,7 @@ export async function prepareDocumentReviewEdits(db: Db, args: {
   // Match the existing edit writer's inheritance, including user renames.
   const { data: previous, error: filenameError } = await db.from("document_versions")
     .select("filename, created_at").eq("document_id", args.documentId)
+    .not("is_draft", "is", true)
     .order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (filenameError) throw filenameError;
   const id = crypto.randomUUID();

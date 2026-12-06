@@ -67,6 +67,8 @@ it("lands two concurrent edits to one document, the second on top of the first",
 
 it("reads a document again once another edit moves its reused version to a new file", async () => {
   const activeVersion = (storage_path: string) => [
+    // No open assistant draft, so the active version is read.
+    { table: "document_versions", data: null },
     { table: "documents", data: { current_version_id: "v2" } },
     { table: "document_versions", data: { id: "v2", document_id: "d1", version_number: 2, storage_path } },
   ];
@@ -80,4 +82,18 @@ it("reads a document again once another edit moves its reused version to a new f
     }))?.key;
 
   expect(await readKey()).not.toBe(await readKey());
+});
+
+it("reads the document's open assistant draft instead of its active version", async () => {
+  const { db, done } = scriptedDb([
+    { table: "document_versions", data: { id: "draft", document_id: "d1", version_number: 3, storage_path: "draft-path", text_revision: "r" } },
+  ]);
+  const identity = await getTurnReadIdentity({
+    docLabel: "doc-0",
+    docStore: new Map([["doc-0", { filename: "Lease.docx", file_type: "docx", storage_path: "active-path" }]]),
+    docIndex: { "doc-0": { document_id: "d1", version_id: "v1", version_number: 1 } } as never,
+    db,
+  });
+  expect(identity).toMatchObject({ versionId: "draft", versionNumber: 3, storagePath: "draft-path" });
+  done();
 });

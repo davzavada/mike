@@ -22,6 +22,8 @@ export type NewDocumentVersion = {
   content_sha256?: string | null;
   /** An email whose attachments are documents of their own. */
   email_attachments_separate?: boolean;
+  /** An assistant draft: never activated by create_document_version. */
+  is_draft?: boolean;
 };
 
 export type DocumentVersionRecord = NewDocumentVersion & {
@@ -79,7 +81,7 @@ export async function activateDocumentVersion(
 }
 
 export type DocumentVersionPatch = Partial<
-  Omit<NewDocumentVersion, "id" | "document_id" | "source" | "version_number">
+  Omit<NewDocumentVersion, "id" | "document_id" | "source" | "version_number" | "is_draft">
 > & {
   content_sha256?: string | null;
   created_at?: string;

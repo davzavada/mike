@@ -294,6 +294,11 @@ export const TOOLS = [
                   type: "string",
                   enum: ["choice", "multi_choice", "text", "documents"],
                 },
+                title: {
+                  type: "string",
+                  description:
+                    "For choice, multi_choice, and text items: a short name for the question, 1-3 words (at most 30 characters), shown on its tab so the user can tell the questions apart, e.g. \"Client\", \"Governing law\", \"Deadline\". Write it in the language of the question.",
+                },
                 question: {
                   type: "string",
                   description:
@@ -427,7 +432,7 @@ export const TOOLS = [
     function: {
       name: "generate_docx",
       description:
-        "Generate a Word (.docx) document from structured content. Use this when the user asks you to draft, create, or produce a legal document. Returns a download URL for the generated file.",
+        "Generate a Word (.docx) document from structured content. Use this when the user asks you to draft, create, or produce a new legal document. Do not use it to revise a document that already exists (including one generated earlier in this chat): call edit_document on it instead. Returns a download URL for the generated file.",
       parameters: {
         type: "object",
         properties: {
@@ -595,7 +600,7 @@ export const TOOLS = [
     function: {
       name: "edit_document",
       description:
-        "Propose edits to a user-attached .docx as tracked changes. Each edit is a precise, minimal substitution of specific words/characters, NOT a whole-line or paragraph replacement. Use read_document first unless this same document/version has already been read in the current response. Anchor each edit with short before/after context so it can be located unambiguously. Returns per-edit annotations the UI will render as Accept/Reject cards and a download link to the edited document.",
+        "Propose edits to a user-attached .docx as tracked changes. Each edit is a precise, minimal substitution of specific words/characters, NOT a whole-line or paragraph replacement; to remove a clause or section, delete its text (replace with an empty string), and to rewrite a passage, replace only the sentences that change. Use this for every revision of an existing .docx, including one you generated earlier in the chat and broad changes such as simplifying or shortening: the edits go into a draft the user then keeps as the document, saves as a new document, or downloads. Use read_document first unless this same document/version has already been read in the current response. Anchor each edit with short before/after context so it can be located unambiguously. Returns per-edit annotations the UI will render as Accept/Reject cards and a download link to the edited document.",
       parameters: {
         type: "object",
         properties: {

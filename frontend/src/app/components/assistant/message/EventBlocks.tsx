@@ -5,11 +5,16 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Download, Loader2 } from "lucide-react";
 import {
+    DRAFT_STATE_LABELS,
+    DraftSaveAsMenu,
+    useAssistantDraft,
+    type DraftState,
+} from "./DraftSaveAs";
+import {
     EventDisclosureButton,
     EventLabel,
 } from "@/app/components/assistant/message/EventDisclosure";
 import { WorkflowSkeuoIcon } from "@/app/components/shared/AppSidebarSkeuoIcons";
-import { VersionChip } from "@/app/components/shared/VersionChip";
 import { API_BASE } from "@/app/lib/mikeApi";
 import { authenticatedFetch } from "@/app/lib/authEvents";
 import type { AssistantEvent } from "../../shared/types";
@@ -57,7 +62,7 @@ export function EventBlock({
               ? "bg-red-400 shadow-[0_1px_3px_rgba(15,23,42,0.15),inset_0_1px_0_rgba(255,255,255,0.5)]"
               : "bg-gray-500 shadow-[0_1px_3px_rgba(15,23,42,0.15)]";
     return (
-        <div className="flex items-start text-sm font-serif text-gray-500 relative">
+        <div className="flex items-start text-[13px] font-serif text-gray-500 relative">
             {showConnector && <EventConnector />}
             {isStreaming ? (
                 <div className="mt-2 w-1.5 h-1.5 shrink-0 rounded-full border border-gray-400 border-t-transparent animate-spin" />
@@ -138,7 +143,7 @@ export function ReasoningContent({
             >
                 <div
                     ref={contentRef}
-                    className="text-sm font-serif text-gray-400 prose prose-sm max-w-none [&>*]:text-gray-400 [&>*]:text-sm"
+                    className="text-[13px] font-serif text-gray-400 prose prose-sm max-w-none [&>*]:text-gray-400 [&>*]:text-[13px]"
                 >
                     <ReasoningMarkdown text={richText} />
                     {plainTail && <span className="whitespace-pre-wrap">{plainTail}</span>}
@@ -429,13 +434,22 @@ export function DocDownloadBlock({
     download_url,
     onOpen,
     isReloading = false,
-    versionNumber,
+    draft,
+    onDraftSaved,
 }: {
     filename: string;
     download_url: string;
     onOpen?: () => void;
     isReloading?: boolean;
+    /**
+     * Kept for callers that still pass it; documents have no visible
+     * versions, so it is not shown.
+     */
     versionNumber?: number | null;
+    /** An assistant edit kept as a draft: offers "Save as" instead of download. */
+    draft?: { documentId: string; versionId: string } | null;
+    /** The draft was saved over the original or as a new document. */
+    onDraftSaved?: (state: DraftState, newDocumentId: string | null) => void;
 }) {
     const extMatch = filename.match(/\.(\w+)$/);
     const rawBasename = extMatch
@@ -477,28 +491,48 @@ export function DocDownloadBlock({
     };
 
     const spinning = busy || isReloading;
+    const [draftState, setDraftState] = useAssistantDraft(
+        draft?.documentId ?? "",
+        draft?.versionId ?? null,
+        !!draft,
+    );
+    const statusLabel = draft && draftState ? DRAFT_STATE_LABELS[draftState] : null;
 
     // Scale with the chat column rather than the viewport: a docked panel
     // can be narrow on a wide screen. The name truncates beside the download
     // button; the full name stays available as a tooltip.
     const body = (
-        <div className="flex items-center gap-2 px-3 py-2.5 min-w-0 flex-1 @md:gap-3 @md:px-4 @md:py-3">
-            <FileTypeIcon fileType={filename} className="h-3.5 w-3.5 @md:h-4 @md:w-4" />
-            <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 min-w-0">
-                    <p
-                        title={basename}
-                        className="min-w-0 truncate text-sm font-serif text-gray-900 @md:text-lg"
-                    >
-                        {basename}
-                    </p>
-                    <VersionChip n={versionNumber} size="lg" />
-                </div>
+        <div className="flex items-center gap-3 px-3 py-2.5 min-w-0 flex-1 @md:px-4">
+            <FileTypeIcon fileType={filename} className="h-5 w-5 shrink-0" />
+            <div className="min-w-0 flex-1 font-sans">
+                <p
+                    title={basename}
+                    className="min-w-0 truncate text-sm font-medium text-gray-900"
+                >
+                    {basename}
+                </p>
+                {statusLabel && (
+                    <p className="text-xs text-gray-500">{statusLabel}</p>
+                )}
             </div>
         </div>
     );
 
-    const downloadIcon = spinning ? (
+    const draftOpen = !!draft && draftState === "draft" && !spinning;
+    const downloadIcon = draftOpen ? (
+        <div className="shrink-0 flex items-center pr-3 @md:pr-4">
+            <DraftSaveAsMenu
+                documentId={draft.documentId}
+                versionId={draft.versionId}
+                filename={filename}
+                onDownload={() => void handleDownload()}
+                onSaved={(state, newDocumentId) => {
+                    setDraftState(state);
+                    onDraftSaved?.(state, newDocumentId);
+                }}
+            />
+        </div>
+    ) : spinning ? (
         <div
             aria-disabled
             className="shrink-0 flex items-center bg-white/25 px-4 text-gray-400 cursor-not-allowed @md:px-6"
@@ -830,7 +864,7 @@ export function CourtListenerBlock({
                 </>
             )}
             {isOpen && hasItems && (
-                <ul className="mt-2 flex flex-col gap-1 text-sm font-serif text-gray-500">
+                <ul className="mt-2 flex flex-col gap-1 text-[13px] font-serif text-gray-500">
                     {items!.map((item, idx) => {
                         const label = [item.caseName, item.citation]
                             .filter(Boolean)

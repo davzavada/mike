@@ -200,7 +200,7 @@ function SubagentDetails({
                 its status, sized and coloured like the timeline's
                 "Completed in N steps". */}
             <p
-                className={`font-serif text-sm [overflow-wrap:anywhere] ${
+                className={`font-serif text-[13px] [overflow-wrap:anywhere] ${
                     status.failed ? "text-red-600" : "text-gray-500"
                 }`}
             >
@@ -247,7 +247,7 @@ function SubagentDetails({
             {/* Settings > Features > Response details, at the right end like
                 the details under Mike's own answer. */}
             {details && (
-                <p className="self-end text-right font-serif text-sm text-gray-400 [overflow-wrap:anywhere]">
+                <p className="self-end text-right font-serif text-[13px] text-gray-400 [overflow-wrap:anywhere]">
                     {details}
                 </p>
             )}

@@ -12,6 +12,7 @@ import { SettingsHeading } from "@/app/components/settings/SettingsHeading";
 import { SettingsRow } from "@/app/components/settings/SettingsRow";
 import { FontSettingsSection } from "@/app/components/settings/FontSettingsSection";
 import { LanguageSettingsSection } from "@/app/components/settings/LanguageSettingsSection";
+import { SidebarSettingsSection } from "@/app/components/settings/SidebarSettingsSection";
 
 export default function AppearancePage() {
   const { profile, updateDarkMode } = useUserProfile();
@@ -66,6 +67,7 @@ export default function AppearancePage() {
       </GlassCardUI>
     </section>
     <FontSettingsSection />
+    <SidebarSettingsSection />
     <LanguageSettingsSection />
     </div>
   );

@@ -6,10 +6,12 @@ import { spreadsheetToLLMText } from "../spreadsheet";
 import {
   documentSuffix,
   isEmailDocumentType,
+  isPlainTextDocumentType,
   isSpreadsheetDocumentType,
   requiresLibreOfficeTextExtraction,
 } from "../documentTypes";
 import { parseEmailFile } from "../emailFile";
+import { decodePlainText } from "../plainTextDocument";
 
 type ExtractedText = { text: string; textlessPageCount: number | null };
 
@@ -127,6 +129,9 @@ export async function extractDocumentText(
   const type = fileType.toLowerCase();
   if (type === "pdf") return extractPdfTextForIndex(raw);
   if (isEmailDocumentType(type)) return extractEmailText(raw, type);
+  if (isPlainTextDocumentType(type)) {
+    return { text: decodePlainText(raw), textlessPageCount: null };
+  }
   if (requiresLibreOfficeTextExtraction(type)) {
     const pdf = await docxToPdf(Buffer.from(raw));
     return extractPdfTextForIndex(Uint8Array.from(pdf).buffer);

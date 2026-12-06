@@ -25,14 +25,14 @@ describe("font preference", () => {
     });
 
     it("applies a choice at once and remembers it", () => {
-        saveFontPreference({ reading: "inter", interface: "system-sans" });
-        expect(document.documentElement.dataset.readingFont).toBe("inter");
+        saveFontPreference({ reading: "garamond", interface: "system-sans" });
+        expect(document.documentElement.dataset.readingFont).toBe("garamond");
         expect(document.documentElement.dataset.interfaceFont).toBe(
             "system-sans",
         );
         resetFontPreferenceCache();
         expect(getFontPreference()).toEqual({
-            reading: "inter",
+            reading: "garamond",
             interface: "system-sans",
         });
     });
@@ -56,10 +56,10 @@ describe("font preference", () => {
     it("keeps the valid half of a partly valid saved value", () => {
         window.localStorage.setItem(
             KEY,
-            JSON.stringify({ reading: "inter", interface: "wingdings" }),
+            JSON.stringify({ reading: "garamond", interface: "wingdings" }),
         );
         expect(loadFontPreference()).toEqual({
-            reading: "inter",
+            reading: "garamond",
             interface: "default",
         });
     });
@@ -70,16 +70,16 @@ describe("font preference", () => {
             .mockImplementation(() => {
                 throw new DOMException("denied", "SecurityError");
             });
-        saveFontPreference({ reading: "inter", interface: "default" });
-        expect(document.documentElement.dataset.readingFont).toBe("inter");
-        expect(getFontPreference().reading).toBe("inter");
+        saveFontPreference({ reading: "garamond", interface: "default" });
+        expect(document.documentElement.dataset.readingFont).toBe("garamond");
+        expect(getFontPreference().reading).toBe("garamond");
         setItem.mockRestore();
     });
 
     it("tells subscribers about a change, until they unsubscribe", () => {
         const listener = vi.fn();
         const unsubscribe = subscribeFontPreference(listener);
-        saveFontPreference({ reading: "inter", interface: "default" });
+        saveFontPreference({ reading: "garamond", interface: "default" });
         expect(listener).toHaveBeenCalledTimes(1);
         unsubscribe();
         saveFontPreference({ reading: "default", interface: "default" });

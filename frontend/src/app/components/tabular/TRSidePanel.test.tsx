@@ -133,7 +133,7 @@ describe("TRSidePanel", () => {
         );
 
         expect(
-            view.container.querySelector('img[src*="folder-closed"]'),
+            view.container.querySelector('svg[data-icon="folder-closed"]'),
         ).toBeInTheDocument();
 
         const folderButton = screen.getByRole("button", { name: "Closing" });

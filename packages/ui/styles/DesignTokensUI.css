@@ -67,12 +67,12 @@
 
 :root {
     --radius: 0.625rem;
-    --app-background: #f9fafb;
-    --app-surface: #fdfdfe;
-    --app-surface-hover: #f9fafb;
-    --app-surface-active: #eff0f3;
-    --app-floating: #fefefe;
-    --table-grid-border: #e5e7eb;
+    --app-background: #fafafa;
+    --app-surface: #ffffff;
+    --app-surface-hover: #f5f5f5;
+    --app-surface-active: #f0f0f0;
+    --app-floating: #ffffff;
+    --table-grid-border: #e5e5e5;
     --background: oklch(0.985 0 0);
     --foreground: oklch(0.145 0 0);
     --card: oklch(1 0 0);
@@ -96,7 +96,7 @@
     --chart-3: oklch(0.398 0.07 227.392);
     --chart-4: oklch(0.828 0.189 84.429);
     --chart-5: oklch(0.769 0.188 70.08);
-    --sidebar: oklch(0.985 0 0);
+    --sidebar: oklch(1 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
     --sidebar-primary: oklch(0.205 0 0);
     --sidebar-primary-foreground: oklch(0.985 0 0);
@@ -108,12 +108,12 @@
 
 .dark {
     color-scheme: dark;
-    --app-background: #0b0f14;
-    --app-surface: #131922;
-    --app-surface-hover: #19212c;
-    --app-surface-active: #222c38;
-    --app-floating: #171e28;
-    --table-grid-border: #2b3645;
+    --app-background: #0a0a0a;
+    --app-surface: #171717;
+    --app-surface-hover: #1f1f1f;
+    --app-surface-active: #262626;
+    --app-floating: #1c1c1c;
+    --table-grid-border: #2e2e2e;
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);
@@ -139,7 +139,7 @@
     --chart-5: oklch(0.645 0.246 16.439);
     --sidebar: oklch(0.205 0 0);
     --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
+    --sidebar-primary: oklch(0.922 0 0);
     --sidebar-primary-foreground: oklch(0.985 0 0);
     --sidebar-accent: oklch(0.269 0 0);
     --sidebar-accent-foreground: oklch(0.985 0 0);

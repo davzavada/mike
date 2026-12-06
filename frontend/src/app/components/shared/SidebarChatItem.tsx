@@ -117,7 +117,7 @@ export function SidebarChatItem({
             // the row's size or styling.
             data-slot="sidebar-chat-row"
             className={cn(
-                "group relative flex h-7 w-full items-center rounded-md transition-colors",
+                "group relative flex h-8 w-full items-center rounded-md transition-colors",
                 isActive
                     ? `${LIQUID_GLASS_SELECTED_CLASS} pr-1`
                     : menuOpen
@@ -152,7 +152,7 @@ export function SidebarChatItem({
                     // The row owns the hover fill, so it draws the ring.
                     data-focus-fill
                     className={cn(
-                        "min-w-0 flex-1 overflow-hidden whitespace-nowrap py-1 pl-2 text-left text-xs outline-none",
+                        "min-w-0 flex-1 overflow-hidden whitespace-nowrap py-1 pl-2 text-left text-[13px] outline-none",
                         isActive
                             ? "pr-3 text-gray-900"
                             : menuOpen

@@ -26,10 +26,11 @@ describe("isSupportedDocumentFile", () => {
     it("is case-insensitive on the extension", () => {
         expect(isSupportedDocumentFile(file("SCAN.PDF"))).toBe(true);
         expect(isSupportedDocumentFile(file("Deed.DocX"))).toBe(true);
+        expect(isSupportedDocumentFile(file("NOTES.MD"))).toBe(true);
     });
 
     it("rejects unsupported types", () => {
-        expect(isSupportedDocumentFile(file("notes.txt"))).toBe(false);
+        expect(isSupportedDocumentFile(file("notes.rtf"))).toBe(false);
         expect(isSupportedDocumentFile(file("photo.png"))).toBe(false);
         expect(isSupportedDocumentFile(file("archive.zip"))).toBe(false);
     });
@@ -55,7 +56,7 @@ describe("isSupportedDocumentFile", () => {
 describe("partitionSupportedDocumentFiles", () => {
     it("splits a mixed list preserving order within each bucket", () => {
         const a = file("a.pdf");
-        const b = file("b.txt");
+        const b = file("b.rtf");
         const c = file("c.docx");
         const d = file("d.gif");
         const { supported, unsupported } = partitionSupportedDocumentFiles([
@@ -82,7 +83,7 @@ describe("formatUnsupportedDocumentWarning", () => {
     });
 
     it("returns the shared warning message when files were rejected", () => {
-        expect(formatUnsupportedDocumentWarning([file("x.txt")])).toBe(
+        expect(formatUnsupportedDocumentWarning([file("x.rtf")])).toBe(
             UNSUPPORTED_DOCUMENT_WARNING_MESSAGE,
         );
     });

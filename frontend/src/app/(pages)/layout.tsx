@@ -11,7 +11,6 @@ import { PageChromeContext } from "@/app/contexts/PageChromeContext";
 import { AppSidebar } from "@/app/components/shared/AppSidebar";
 import { useResponsiveSidebar } from "@/app/hooks/useResponsiveSidebar";
 import { useContentAreaInsets } from "@/app/hooks/useContentAreaInsets";
-import { preloadSidebarIcons } from "@/app/components/shared/AppSidebarSkeuoIcons";
 import { FullScreenLoader } from "@/app/components/shared/FullScreenLoader";
 import { HeaderButtonUI, HeaderButtonsUI } from "@mike/ui";
 import { cn } from "@/app/lib/utils";
@@ -21,7 +20,6 @@ export default function MikeLayout({
 }: {
     children: React.ReactNode;
 }) {
-    preloadSidebarIcons();
     const { isAuthenticated, authLoading } = useAuth();
     const [hasMounted, setHasMounted] = useState(false);
     useEffect(() => {

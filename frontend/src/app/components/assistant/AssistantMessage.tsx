@@ -89,6 +89,8 @@ interface Props {
      * specific edit. Used by the download card click — opening a doc to
      * read/download shouldn't jump the viewer to the first edit.
      */
+    /** An assistant draft was saved over its document or as a new one. */
+    onDraftSaved?: () => void;
     onOpenDocument?: (args: {
         documentId: string;
         filename: string;
@@ -150,6 +152,7 @@ function AssistantMessageImpl({
     onWorkflowClick,
     onEditViewClick,
     onOpenDocument,
+    onDraftSaved,
     onEditResolveStart,
     onEditResolved,
     onEditError,
@@ -1153,7 +1156,7 @@ function AssistantMessageImpl({
                 ) : null}
 
                 {effectiveErrorMessage && (
-                    <p className="mt-2 text-base font-serif leading-7 text-red-700">
+                    <p className="mt-2 text-[15px] font-serif leading-7 text-red-700">
                         {effectiveErrorMessage}
                     </p>
                 )}
@@ -1191,7 +1194,23 @@ function AssistantMessageImpl({
                                         resolvedOverrides[e.document_id] ??
                                         e.download_url
                                     }
-                                    versionNumber={e.version_number ?? null}
+                                    draft={
+                                        e.version_id &&
+                                        e.annotations.some(
+                                            (annotation) =>
+                                                (
+                                                    annotation as {
+                                                        draft?: boolean;
+                                                    }
+                                                ).draft === true,
+                                        )
+                                            ? {
+                                                  documentId: e.document_id,
+                                                  versionId: e.version_id,
+                                              }
+                                            : null
+                                    }
+                                    onDraftSaved={onDraftSaved}
                                     onOpen={
                                         onOpenDocument
                                             ? () =>
@@ -1299,7 +1318,7 @@ function AssistantMessageImpl({
                         </button>
                     )}
                     {!isStreaming && answerDetails?.type === "response_details" && (
-                        <span className="ml-auto min-w-0 text-right font-serif text-sm text-gray-400 [overflow-wrap:anywhere]">
+                        <span className="ml-auto min-w-0 text-right font-serif text-[13px] text-gray-400 [overflow-wrap:anywhere]">
                             {responseDetailsText(answerDetails, subagentUsage(events ?? []))}
                         </span>
                     )}

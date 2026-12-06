@@ -50,6 +50,7 @@ import {
 } from "./useAssistantDocumentPanel";
 import { AssistantWorkflowModal } from "./AssistantWorkflowModal";
 import { ChatAccessModal } from "./ChatAccessModal";
+import { ChatContextButton } from "./ChatContextButton";
 import { LeaveChatPopup } from "./LeaveChatPopup";
 import type {
     AssistantEvent,
@@ -820,6 +821,18 @@ export function AssistantChatColumn({
             ) : null;
         return (
             <HeaderButtonsUI className="pointer-events-auto backdrop-blur-2xl">
+                {/* The chat's project and sources; a chat on its own can be
+                    added to a project here, turning on the project agent. */}
+                {!isNewChat && chatId && permissionChat && !permissionChat.project_id ? (
+                    <ChatContextButton
+                        chatId={chatId}
+                        messages={messages}
+                        canMove={
+                            permissionChat.is_owner === true &&
+                            activeChatRole === "owner"
+                        }
+                    />
+                ) : null}
                 {isNewChat ? (
                     // Nothing to leave yet, so the slot offers past chats.
                     historyMenu(
@@ -828,20 +841,23 @@ export function AssistantChatColumn({
                             aria-label="Chat history"
                             title="Chat history"
                             className={headerButtonClassName({
-                                iconOnly: true,
+                                collapsesToIcon: true,
                             })}
                         >
                             <History className="h-4 w-4" />
+                            <span className="sr-only md:not-sr-only">
+                                Chat history
+                            </span>
                         </button>,
                     )
                 ) : (
                     <HeaderButtonUI
-                        iconOnly
                         aria-label="New chat"
                         title="New chat"
                         onClick={onNewChat}
                     >
                         <Plus className="h-4 w-4" />
+                        New chat
                     </HeaderButtonUI>
                 )}
                 {/* "Load chat" swaps the actions for the chat history, which

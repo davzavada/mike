@@ -356,6 +356,12 @@ export async function runLLMStream(params: {
    * thread would hand them edit_document over every document in the project.
    */
   allowDocumentMutation?: boolean;
+  /**
+   * edit_document writes the assistant's tracked changes into the document's
+   * open draft instead of publishing a new active version. The web chats
+   * pass true; the Word add-in and tabular chats keep today's behaviour.
+   */
+  documentEditsAsDrafts?: boolean;
   workflowStore?: WorkflowStore;
   tabularStore?: TabularCellStore;
   /** Tools executed by the connected client (Word add-in) instead of here. */
@@ -787,6 +793,8 @@ export async function runLLMStream(params: {
         includeAskInputs: false,
         connectorApprovals: canPauseForApproval,
         allowDocumentMutation,
+        // A subagent edits the way its parent answer does.
+        documentEditsAsDrafts: params.documentEditsAsDrafts,
         emitDone: false,
       }),
   });
@@ -1149,6 +1157,7 @@ export async function runLLMStream(params: {
                 model: selectedModel,
                 documentLocks,
                 documentsScoped: subagentRun?.documentsScoped,
+                editsAsDrafts: params.documentEditsAsDrafts === true,
                 signal,
                 results: batch,
               },

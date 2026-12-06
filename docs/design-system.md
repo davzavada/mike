@@ -1,8 +1,12 @@
 # Design system
 
 Mike uses Tailwind v4 with shadcn-derived `new-york` primitives for selected
-controls, alongside its own liquid-glass component system. Lucide supplies the
-icon set. This page documents what already exists so contributors can reuse it
+controls, alongside its own surface system (the `liquid-glass-*` classes). The
+look follows shadcn: a neutral palette, opaque cards with a hairline border and
+at most a soft shadow, one sans-serif face, and single-colour Lucide icons.
+The app shell (floating sidebar card with a "New chat" button, breadcrumb
+title, outline header buttons, bordered composer) is modelled on modern
+legal-AI workspaces. This page documents what already exists so contributors can reuse it
 instead of re-deriving it. It is a description of the current system, not a
 proposal for a new one.
 
@@ -43,8 +47,12 @@ in `packages/ui/stories/` are part of the Ladle catalog.
 
 ## Icons
 
-Use the existing skeuomorphic feature, folder, file-type, and legal-source
-icons where available; use Lucide for other controls. Web SVG assets render
+Feature, folder, settings and legal-source icons are single-colour Lucide line
+icons in `text-muted-foreground` (`components/shared/LineIcon.tsx`; the
+exported names such as `ChatSkeuoIcon` are kept from the earlier illustrated
+set). A finished review, run or response keeps its green as the one status
+colour. Coloured file-type icons and provider and integration logos stay
+images. Web SVG assets render
 through `components/ui/svg-asset-icon.tsx` with static imports from
 `frontend/public/icons/`. Static imports produce content-hashed URLs that can
 be cached immutably; avoid literal `/icons/...` URLs and manual version queries
@@ -67,15 +75,15 @@ entry stylesheet; `DesignTokensUI.test.ts` fails if you do.
 
 ### App surfaces (Mike's own)
 
-These back the "liquid glass" chrome and are the ones most feature code needs.
+These back the app chrome and are the ones most feature code needs.
 
 | Token | Utility | Light value | Intent |
 | --- | --- | --- | --- |
-| `--app-background` | `bg-app-background` | `#f9fafb` | Page canvas behind panels. |
-| `--app-surface` | `bg-app-surface` | `#fdfdfe` | Resting surface of a panel, table header, menu. |
-| `--app-surface-hover` | `hover:bg-app-surface-hover` | `#f9fafb` | Row/item hover. |
-| `--app-surface-active` | `bg-app-surface-active` | `#eff0f3` | Selected or pressed row/item. |
-| `--app-floating` | `bg-app-floating` | `#fefefe` | Detached floating elements above a surface. |
+| `--app-background` | `bg-app-background` | `#fafafa` | Page canvas behind panels. |
+| `--app-surface` | `bg-app-surface` | `#ffffff` | Resting surface of a panel, table header, menu. |
+| `--app-surface-hover` | `hover:bg-app-surface-hover` | `#f5f5f5` | Row/item hover. |
+| `--app-surface-active` | `bg-app-surface-active` | `#f0f0f0` | Selected or pressed row/item. |
+| `--app-floating` | `bg-app-floating` | `#ffffff` | Detached floating elements above a surface. |
 
 Use the class-name constants in `components/ui/liquid-surface.ts` rather than
 retyping the utilities. Liquid-glass controls use
@@ -182,7 +190,7 @@ and exposed as CSS variables on `<body>`:
 | Face | Variable | Utility | Used for |
 | --- | --- | --- | --- |
 | Inter | `--font-inter` → `--font-sans` | `font-sans` (body default) | All UI text. |
-| EB Garamond | `--font-eb-garamond` → `--font-serif` | `font-serif` | Display headings, legal document body copy, tracked-change cards. |
+| Reading face | `--font-eb-garamond` → `--font-serif` | `font-serif` | Display headings, responses, legal document body copy, tracked-change cards. Inter by default; EB Garamond when chosen in Settings → Appearance (`html[data-reading-font="garamond"]`). |
 
 The Word add-in supplies the same two variables from
 `word-addin/src/taskpane/styles.css` (fonts loaded via `<link>` in
@@ -191,7 +199,7 @@ The Word add-in supplies the same two variables from
 De facto type scale in the app chrome, most to least common: `text-xs` (dense
 table and control text — the default for most chrome), `text-sm` (body copy,
 normal-size buttons), `text-[10px]` (badges, superscript citations),
-`text-2xl font-serif` (display headings and empty states), `text-xl font-serif`
+`text-lg font-semibold` (empty-state headings), `text-sm font-medium`
 (page titles and breadcrumbs). There is no separate heading component; use
 `EmptyState` for empty-state headings and `PageHeader` for page titles so the
 display style stays in one place. A plain page title is an `<h1>` passed as
@@ -352,8 +360,10 @@ over a lightweight History row for workspace and attachment scope.
 
 ## Elevation and the glass surface
 
-The signature surface combines a light fill, hairline border, inset highlight
-shadows, and soft elevation. Each liquid-glass class owns all three material
+The surface is shadcn's card: an opaque fill (`--card`, `--popover`), a
+hairline `--border`, and at most a soft drop shadow (`shadow-xs` for controls,
+`shadow-sm` for persistent chrome, `shadow-lg` for menus and dialogs). The
+class names keep their tiers. Each liquid-glass class owns all three material
 properties—background, border, and shadow—through light/dark CSS variables in
 `LiquidGlassUI.css`; components should not repeat a surface border utility. The
 flat tier uses a solid fill so broad surfaces and sticky table cells render as

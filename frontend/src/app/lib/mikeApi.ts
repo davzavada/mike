@@ -1076,6 +1076,34 @@ export async function updateResponseStyle(
     });
 }
 
+/**
+ * Appearance choices kept with the account (Settings → Appearance). The
+ * backend checks only the shape; lib/accountUiPreferences.ts reads unknown
+ * values as the defaults.
+ */
+export type AccountUiPreferences = {
+    font?: { reading?: string; interface?: string };
+    sidebar?: { nav?: string[]; sections?: string[]; hidden?: string[] };
+    language?: string;
+};
+
+export async function getAccountUiPreferences(
+    signal?: AbortSignal,
+): Promise<AccountUiPreferences> {
+    return apiRequest<AccountUiPreferences>("settings.profile", "/user/ui-preferences", { signal });
+}
+
+/** Sends only the changed fields; the response is everything saved. */
+export async function updateAccountUiPreferences(
+    update: { [Field in keyof AccountUiPreferences]?: AccountUiPreferences[Field] | null },
+): Promise<AccountUiPreferences> {
+    return apiRequest<AccountUiPreferences>("settings.profile", "/user/ui-preferences", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(update),
+    });
+}
+
 /** Mirrors backend/src/lib/webSearch/settings.ts. */
 export const WEB_SEARCH_BACKENDS = ["brave", "tavily", "deepseek"] as const;
 
@@ -3061,6 +3089,56 @@ export async function resolveDocumentEdit(
     );
 }
 
+/** An assistant edit kept as a draft until the reader saves it. */
+export interface AssistantDraft {
+    state: "draft" | "replaced" | "saved_as_new" | "discarded";
+    document_id: string;
+    version_id: string;
+    filename: string | null;
+    download_url: string | null;
+    new_document_id: string | null;
+    document?: Document;
+}
+
+function draftPath(documentId: string, versionId: string) {
+    return `/single-documents/${encodeURIComponent(documentId)}/drafts/${encodeURIComponent(versionId)}`;
+}
+
+export async function getAssistantDraft(
+    documentId: string,
+    versionId: string,
+): Promise<AssistantDraft> {
+    return apiRequest("documents.directory", draftPath(documentId, versionId));
+}
+
+/** Saves the draft over the document; the old content stays as a hidden backup. */
+export async function replaceWithAssistantDraft(
+    documentId: string,
+    versionId: string,
+): Promise<AssistantDraft> {
+    return apiRequest(
+        "documents.directory",
+        `${draftPath(documentId, versionId)}/replace`,
+        { method: "POST" },
+    );
+}
+
+/** Saves the draft as a new document next to the original. */
+export async function saveAssistantDraftAsNew(
+    documentId: string,
+    versionId: string,
+): Promise<AssistantDraft> {
+    return apiRequest(
+        "documents.directory",
+        `${draftPath(documentId, versionId)}/save-as-new`,
+        {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({}),
+        },
+    );
+}
+
 export async function getDocumentUrl(
     documentId: string,
     versionId?: string | null,
@@ -3307,6 +3385,21 @@ export async function updateLastSelectedChatSettings(payload: {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
         keepalive: true,
+    });
+}
+
+/**
+ * Moves a chat started on its own into a project, which turns on the project
+ * agent: the project's files, memory and members become the chat's context.
+ */
+export async function moveChatToProject(
+    chatId: string,
+    projectId: string,
+): Promise<{ project_id: string }> {
+    return apiRequest("chat.turn", `/chat/${chatId}/project`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ project_id: projectId }),
     });
 }
 

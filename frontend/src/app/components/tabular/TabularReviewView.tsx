@@ -99,7 +99,6 @@ import {
     reportFlowFailure,
 } from "@/app/lib/userFacingError";
 import { useAssignLatest, useLatestRef } from "@/app/hooks/useLatestRef";
-import { useSidebar } from "@/app/contexts/SidebarContext";
 import {
     DocumentWorkspaceScope,
     PERSONAL_WORKSPACE,
@@ -129,7 +128,6 @@ export function TRView({ reviewId, projectId }: Props) {
         () => configuredModels.map((model) => model.id),
         [configuredModels],
     );
-    const { setSidebarOpen } = useSidebar();
     const [review, setReview] = useState<TabularReview | null>(null);
     // Generation and row/column edits can update the review outside PATCH.
     // Refresh History when the authoritative detail reports new activity.
@@ -1861,7 +1859,6 @@ export function TRView({ reviewId, projectId }: Props) {
                             actions: [
                                 {
                                     onClick: () => {
-                                        if (!chatOpen) setSidebarOpen(false);
                                         if (chatOpen) setSelectedChatId(null);
                                         setChatOpen((v) => !v);
                                     },

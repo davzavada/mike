@@ -19,6 +19,7 @@ export {
   withChatLeaveAccess,
 } from "./chat.sharing";
 export { updateChatSettings } from "./chat.settings";
+export { moveChatToProject } from "./chat.project";
 export { updateChatTitle } from "./chat.titles";
 export { prepareChatStream } from "./chat.prepare";
 export {

@@ -10,10 +10,13 @@ export const ALLOWED_DOCUMENT_TYPES = new Set([
   // Email files, stored as they are (lib/emailDocument.ts).
   "eml",
   "msg",
+  // Plain text and Markdown, stored as they are (lib/plainTextDocument.ts).
+  "txt",
+  "md",
 ]);
 
 export const ALLOWED_DOCUMENT_TYPES_LABEL =
-  "pdf, docx, doc, xlsx, xlsm, xls, pptx, ppt, eml, msg";
+  "pdf, docx, doc, xlsx, xlsm, xls, pptx, ppt, eml, msg, txt, md";
 
 // The lowercased extension of a filename, or "" when it has none. Three call
 // sites spelled this out with the same semantics; the other extension readers
@@ -27,6 +30,16 @@ const WORD_TYPES = new Set(["docx", "doc"]);
 const SPREADSHEET_TYPES = new Set(["xlsx", "xlsm", "xls"]);
 const PRESENTATION_TYPES = new Set(["pptx", "ppt"]);
 const EMAIL_TYPES = new Set(["eml", "msg"]);
+const PLAIN_TEXT_TYPES = new Set(["txt", "md"]);
+
+/**
+ * A plain-text file (.txt, Markdown .md). It is stored unchanged; its text
+ * is the file decoded and its preview a PDF of that text
+ * (lib/plainTextDocument.ts).
+ */
+export function isPlainTextDocumentType(fileType: string | null | undefined) {
+  return PLAIN_TEXT_TYPES.has((fileType ?? "").toLowerCase());
+}
 
 /**
  * An email file (.eml, or Outlook's .msg). It is stored unchanged; its
@@ -96,6 +109,10 @@ export function contentTypeForDocumentType(fileType: string | null | undefined) 
       return "message/rfc822";
     case "msg":
       return "application/vnd.ms-outlook";
+    case "txt":
+      return "text/plain";
+    case "md":
+      return "text/markdown";
     default:
       return "application/octet-stream";
   }

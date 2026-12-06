@@ -14,6 +14,25 @@ import {
 
 type AskInputsEvent = Extract<AssistantEvent, { type: "ask_inputs" }>;
 type AskInputItem = AskInputsEvent["items"][number];
+
+const TAB_LABEL_MAX = 32;
+
+/**
+ * What an input's tab says: the question's short name when the assistant gave
+ * one, else the start of the question itself, so the tabs can be told apart.
+ */
+export function askInputTabLabel(item: AskInputItem): string {
+    if (item.kind === "documents") return "Documents";
+    if (item.kind === "approval") return "Approval";
+    const title = item.title?.trim();
+    if (title) return title;
+    const question = item.question.trim().replace(/\s+/g, " ");
+    if (!question) return "Question";
+    if (question.length <= TAB_LABEL_MAX) return question;
+    const cut = question.slice(0, TAB_LABEL_MAX);
+    const lastSpace = cut.lastIndexOf(" ");
+    return `${(lastSpace > 12 ? cut.slice(0, lastSpace) : cut).replace(/[\s,;:.-]+$/, "")}…`;
+}
 type OptionAskInputItem = Extract<
     AskInputItem,
     { kind: "choice" | "multi_choice" }
@@ -442,12 +461,7 @@ export function AskInputPopup({
                                         const isActive =
                                             item.id === activeItem?.id;
                                         const isResolved = itemResolved(item);
-                                        const label =
-                                            item.kind === "documents"
-                                                ? "Documents"
-                                                : item.kind === "approval"
-                                                  ? "Approval"
-                                                  : "Question";
+                                        const label = askInputTabLabel(item);
                                         return (
                                             <TabPillButtonUI
                                                 key={item.id}
@@ -463,7 +477,9 @@ export function AskInputPopup({
                                                 ) : (
                                                     <span className="h-2.5 w-2.5 rounded-full border border-current opacity-70" />
                                                 )}
-                                                {label}
+                                                <span className="max-w-[14rem] truncate">
+                                                    {label}
+                                                </span>
                                             </TabPillButtonUI>
                                         );
                                     })}

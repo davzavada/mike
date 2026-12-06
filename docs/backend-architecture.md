@@ -373,7 +373,7 @@ PR snapshot (`54d067d3`), so their assertions characterize existing behavior.
 ### Email documents
 
 An uploaded email (`.eml`, `.msg`) is stored unchanged. Since migration
-`20261204_01_email_attachment_documents.sql` the upload worker
+`20261206_03_email_attachment_documents.sql` the upload worker
 (`uploads.processing.ts`, `storeEmailAttachmentDocuments`) also stores each
 attachment it can keep (and each attached `.eml` message) as a document of its
 own in the email's place, linked by `documents.email_parent_document_id`, and
