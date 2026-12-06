@@ -42,7 +42,7 @@ const SURFACE_CLASS: Record<TabPillSurface, string> = {
 };
 
 const ACTIVE_CLASS: Record<TabPillSurface, string> = {
-    subtle: "border-white/80 bg-white text-gray-900",
+    subtle: "bg-card text-foreground",
     flat: "text-gray-900",
     plain: `${LIQUID_GLASS_SELECTED_CLASS} text-gray-900`,
 };
@@ -70,7 +70,7 @@ export function TabPillButtonUI({
             aria-pressed={active}
             className={twMerge(
                 clsx(
-                    `inline-flex h-7 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium ${SURFACE_CLASS[surface]} transition-all active:scale-[0.98] focus-visible:outline-solid focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-40 disabled:active:scale-100`,
+                    `inline-flex h-7 items-center justify-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium ${SURFACE_CLASS[surface]} transition-all active:scale-[0.98] focus-visible:outline-solid focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-40 disabled:active:scale-100`,
                     stateClass,
                     className,
                 ),

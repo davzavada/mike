@@ -20,7 +20,7 @@ describe("FontSettingsSection", () => {
         expect(screen.getByRole("heading", { name: "Fonts" })).toBeVisible();
         expect(
             screen.getByRole("button", { name: "Reading font" }),
-        ).toHaveTextContent("EB Garamond");
+        ).toHaveTextContent("Inter");
         expect(
             screen.getByRole("button", { name: "Interface font" }),
         ).toHaveTextContent("Inter");
@@ -32,16 +32,16 @@ describe("FontSettingsSection", () => {
 
         await user.click(screen.getByRole("button", { name: "Reading font" }));
         await user.click(
-            await screen.findByRole("menuitemradio", { name: "Inter" }),
+            await screen.findByRole("menuitemradio", { name: "EB Garamond" }),
         );
 
-        expect(document.documentElement.dataset.readingFont).toBe("inter");
+        expect(document.documentElement.dataset.readingFont).toBe("garamond");
         expect(
             screen.getByRole("button", { name: "Reading font" }),
-        ).toHaveTextContent("Inter");
+        ).toHaveTextContent("EB Garamond");
         expect(
             JSON.parse(window.localStorage.getItem("mike.fontPreference")!),
-        ).toEqual({ reading: "inter", interface: "default" });
+        ).toEqual({ reading: "garamond", interface: "default" });
         // The other typeface is left as it was.
         expect(document.documentElement.dataset.interfaceFont).toBeUndefined();
     });

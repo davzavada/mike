@@ -1,12 +1,10 @@
-import type { StaticImageData } from "next/image";
-import { SvgAssetIcon } from "@/app/components/ui/svg-asset-icon";
-import caseLaw from "../../../../public/icons/legal-sources/case-law.svg";
-import legislation from "../../../../public/icons/legal-sources/legislation.svg";
+import { Gavel, Scale, type LucideIcon } from "lucide-react";
+import { cn } from "@/app/lib/utils";
 import type { LegalSourceIconKind } from "./documentCapabilities";
 
-const ICONS: Record<LegalSourceIconKind, StaticImageData> = {
-    case: caseLaw,
-    legislation,
+const ICONS: Record<LegalSourceIconKind, LucideIcon> = {
+    case: Gavel,
+    legislation: Scale,
 };
 
 /** The decorative icon of a legal source, in tabs, title rows and citations. */
@@ -17,13 +15,13 @@ export function LegalSourceIcon({
     kind: LegalSourceIconKind;
     className?: string;
 }) {
+    const Icon = ICONS[kind];
     return (
-        <SvgAssetIcon
-            src={ICONS[kind]}
+        <Icon
             aria-hidden="true"
-            width={14}
-            height={14}
-            className={className}
+            data-icon={kind === "case" ? "case-law" : "legislation"}
+            strokeWidth={1.75}
+            className={cn("text-muted-foreground", className)}
         />
     );
 }

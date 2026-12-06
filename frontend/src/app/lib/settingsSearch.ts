@@ -140,6 +140,15 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         href: "/settings/appearance#fonts",
     },
     {
+        id: "appearance-sidebar",
+        tabId: "appearance",
+        tab: "Appearance",
+        title: "Sidebar",
+        description: "Choose which links and lists appear on the left and in what order.",
+        keywords: ["sidebar", "left bar", "navigation", "menu", "hide", "show", "order", "reorder", "customize", "links", "history", "recent projects", "panel"],
+        href: "/settings/appearance#sidebar",
+    },
+    {
         id: "appearance-language",
         tabId: "appearance",
         tab: "Appearance",

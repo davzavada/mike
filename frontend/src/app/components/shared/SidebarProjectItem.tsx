@@ -301,7 +301,7 @@ export function SidebarProjectItem({
         <div>
             <div
                 className={cn(
-                    "group flex h-7 w-full items-center rounded-md pr-1 text-xs transition-colors",
+                    "group flex h-8 w-full items-center rounded-md pr-1 text-[13px] transition-colors",
                     // Expanded, the section row underneath carries the
                     // selection; the project name only turns bold.
                     isActive && !expanded
@@ -369,7 +369,7 @@ export function SidebarProjectItem({
                                         section.active ? "page" : undefined
                                     }
                                     className={cn(
-                                        "flex h-7 w-full items-center gap-2 rounded-md pl-1.5 pr-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40",
+                                        "flex h-7 w-full items-center gap-2 rounded-md pl-1.5 pr-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40",
                                         selected
                                             ? `${LIQUID_GLASS_SELECTED_CLASS} text-gray-900`
                                             : section.active
@@ -387,7 +387,7 @@ export function SidebarProjectItem({
                                     <span className="flex h-4 w-4 shrink-0 items-center justify-center">
                                         <Icon
                                             aria-hidden="true"
-                                            className="h-3.5 w-3.5"
+                                            className="h-3.5 w-3.5 text-muted-foreground"
                                             strokeWidth={1.75}
                                         />
                                     </span>
@@ -446,7 +446,7 @@ export function SidebarProjectItem({
                                                 itemActive ? "page" : undefined
                                             }
                                             className={cn(
-                                                "flex h-7 w-full items-center gap-2 rounded-md pl-1.5 pr-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40",
+                                                "flex h-7 w-full items-center gap-2 rounded-md pl-1.5 pr-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40",
                                                 itemActive
                                                     ? `${LIQUID_GLASS_SELECTED_CLASS} text-gray-900`
                                                     : `text-gray-600 ${LIQUID_GLASS_HOVER_CLASS}`,

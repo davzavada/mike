@@ -180,5 +180,7 @@
 /* The variables the app and the Word add-in tokens read (globals.css). */
 :root {
     --font-inter: "Inter", "Inter Fallback", ui-sans-serif, system-ui, sans-serif;
-    --font-eb-garamond: "EB Garamond", "EB Garamond Fallback", Georgia, serif;
+    /* The reading slot defaults to Inter, like the interface; EB Garamond is
+       an option in Settings → Appearance (html[data-reading-font="garamond"]). */
+    --font-eb-garamond: "Inter", "Inter Fallback", ui-sans-serif, system-ui, sans-serif;
 }

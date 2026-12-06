@@ -1,8 +1,8 @@
 // Which typefaces this browser shows Mike in.
 //
 // Mike has two type slots (docs/design-system.md): the interface face
-// (Inter: menus, tables, controls) and the reading face (EB Garamond:
-// answers, documents, display headings). A choice here sets a data attribute
+// (Inter: menus, tables, controls) and the reading face (Inter by default,
+// EB Garamond on request: answers, documents, display headings). A choice here sets a data attribute
 // on <html>; globals.css redefines the slot's CSS variable under it. Nothing
 // is downloaded: the alternatives are the other bundled face or fonts already
 // on the person's device.
@@ -13,13 +13,13 @@
 export const READING_FONT_OPTIONS = [
     {
         value: "default",
-        label: "EB Garamond",
-        description: "The default serif for answers, documents and headings.",
+        label: "Inter",
+        description: "The default sans-serif for answers, documents and headings.",
     },
     {
-        value: "inter",
-        label: "Inter",
-        description: "The interface's sans-serif for answers and documents too.",
+        value: "garamond",
+        label: "EB Garamond",
+        description: "A book serif for answers, documents and headings.",
     },
     {
         value: "system-serif",

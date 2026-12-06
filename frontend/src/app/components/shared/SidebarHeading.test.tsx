@@ -55,7 +55,7 @@ describe("SidebarHeading", () => {
             render(<SidebarHeading name={name} />);
             expect(heading()).toHaveTextContent(name);
             expect(heading()).toHaveAttribute("data-size", "full");
-            expect(heading()).toHaveClass("text-lg");
+            expect(heading()).toHaveClass("text-[15px]");
             expect(heading()).not.toHaveClass("text-sm");
             expect(heading()).not.toHaveAttribute("title");
         },
@@ -73,7 +73,7 @@ describe("SidebarHeading", () => {
         render(<SidebarHeading name={LONG} />);
         expect(heading()).toHaveAttribute("data-size", "compact");
         expect(heading()).toHaveClass("text-sm", "line-clamp-2", "break-words");
-        expect(heading()).not.toHaveClass("text-lg");
+        expect(heading()).not.toHaveClass("text-[15px]");
         // Two lines may still not hold it, so the full name stays reachable.
         expect(heading()).toHaveAttribute("title", LONG);
     });

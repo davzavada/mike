@@ -249,7 +249,7 @@ describe("what it lists", () => {
 
     // A type's row, a project and a file each carry an icon before the name.
     for (const text of ["Projects", "Library files", "Harbour acquisition"])
-      expect(rowOf(text).querySelector("img")).not.toBeNull();
+      expect(rowOf(text).querySelector("[data-icon]")).not.toBeNull();
     expect(
       rowOf("Engagement letter.docx").querySelector("img, svg.lucide"),
     ).not.toBeNull();

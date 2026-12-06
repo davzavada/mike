@@ -84,11 +84,8 @@ describe("mobile page header", () => {
         );
 
         const toggle = screen.getByRole("button", { name: "Open sidebar" });
-        expect(toggle).toHaveClass("h-7", "w-7", "rounded-full");
-        expect(toggle.parentElement).toHaveClass(
-            "liquid-glass-subtle",
-            "rounded-full",
-        );
+        expect(toggle).toHaveClass("h-8", "w-8", "rounded-md", "border");
+        expect(toggle.parentElement).toHaveClass("flex", "gap-1.5");
     });
 
     it("keeps the mobile header in normal flow on non-chat pages", () => {
