@@ -948,8 +948,34 @@ export function AssistantChatColumn({
         );
     };
 
+    const chatTitle = permissionChat?.title?.trim();
+    const canRenameChat = can(activeChatRole, "access.manage");
+
     const renderHeaderActionSlots = () => (
         <>
+            {/* The chat's name, level with the header buttons; a click
+                renames it for those who may. */}
+            {!isNewChat && chatTitle && !isSideChat ? (
+                <div
+                    data-slot="chat-header-title"
+                    className="pointer-events-none absolute left-5 top-[15px] z-30 hidden h-9 max-w-[calc(100%-22rem)] items-center md:flex"
+                >
+                    {canRenameChat ? (
+                        <button
+                            type="button"
+                            title="Rename chat"
+                            onClick={() => void handleRenameChat()}
+                            className="pointer-events-auto min-w-0 truncate rounded-md px-2 py-1 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+                        >
+                            {chatTitle}
+                        </button>
+                    ) : (
+                        <span className="min-w-0 truncate px-2 text-sm font-medium text-gray-700">
+                            {chatTitle}
+                        </span>
+                    )}
+                </div>
+            ) : null}
             {/* Where a PageHeader puts its buttons: its md:mx-5 margin, and
                 its 36px group centred in the 44px of content that starts
                 11px down (pageHeaderStyles.ts). */}
@@ -1079,7 +1105,13 @@ export function AssistantChatColumn({
                     />
                 ) : (
                     <>
-
+                        {/* Fades the transcript out under the header buttons,
+                            so scrolled text never shows between them. */}
+                        <div
+                            aria-hidden="true"
+                            data-slot="chat-header-fade"
+                            className="pointer-events-none absolute inset-x-0 top-0 z-20 h-16 bg-gradient-to-b from-app-background from-50% to-transparent"
+                        />
                         {/* Scrollable messages */}
                         <div
                             ref={messagesContainerRef}

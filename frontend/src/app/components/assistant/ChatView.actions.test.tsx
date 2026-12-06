@@ -619,6 +619,19 @@ describe("ChatView header actions", () => {
         ).toBeInTheDocument();
     });
 
+    it("names the chat in the header and renames it from there", async () => {
+        renderView();
+        const title = screen.getByRole("button", { name: "Quarterly filing" });
+        expect(title).toHaveAttribute("title", "Rename chat");
+        fireEvent.click(title);
+        const input = await screen.findByRole("textbox", { name: "Chat title" });
+        fireEvent.change(input, { target: { value: "Annual filing" } });
+        fireEvent.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() =>
+            expect(renameChat).toHaveBeenCalledWith("chat-1", "Annual filing"),
+        );
+    });
+
     it("renames and deletes the active chat", async () => {
         const prompt = vi.spyOn(window, "prompt");
         renderView();
