@@ -93,6 +93,8 @@ describe("contentTypeForDocumentType", () => {
             ppt: "application/vnd.ms-powerpoint",
             eml: "message/rfc822",
             msg: "application/vnd.ms-outlook",
+            txt: "text/plain",
+            md: "text/markdown",
         };
         for (const type of ALLOWED_DOCUMENT_TYPES) {
             expect(contentTypeForDocumentType(type)).toBe(expected[type]);
