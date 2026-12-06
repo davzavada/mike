@@ -1267,13 +1267,16 @@ export default function ProjectAssistantChatPage({ params }: Props) {
         [panelLayout],
     );
 
+    // The line between the chats and the document: the chat left of it (the
+    // side chat when open) grows as the line moves right.
     const onChatDividerDrag = useCallback(
         (dx: number) => {
+            const panel = panelLayout.sideChatOpen ? "sideChat" : "chat";
             setPanelWidths((current) =>
                 resizePanel(
                     current,
-                    "chat",
-                    current.chat - dx,
+                    panel,
+                    current[panel] + dx,
                     workspaceRef.current?.clientWidth,
                     panelLayout,
                 ),
@@ -1621,14 +1624,70 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                 <div className="w-1.5 shrink-0" aria-hidden="true" />
             )}
 
-            {/* CENTER: Document Panel */}
+            {documentViewers.confirmation}
+            <ConfirmPopup
+                open={!!deleteTarget}
+                title="Delete file?"
+                message={`Delete “${deleteTarget?.filename ?? "this file"}” and its versions, including any unsaved edits? This cannot be undone.`}
+                confirmLabel="Delete file"
+                confirmVariant="danger"
+                confirmStatus={deletingDocument ? "loading" : "idle"}
+                confirmDisabled={!canEditContent}
+                onCancel={() => { if (!deletingDocument) setDeleteTarget(null); }}
+                onConfirm={() => { if (deleteTarget) void handleDeleteDoc(deleteTarget.id); }}
+            />
+            {/* Assistant panel, and a second chat beside it, left of the document */}
+            <ProjectChatPanel
+                {...chatPanelProps}
+                ref={primaryChatPanelRef}
+                chatId={activeChatId}
+                openChat={openChat}
+                adoptChat={adoptChat}
+                hiddenChatId={sideChatId}
+                width={showDocumentPanel ? panelWidths.chat : undefined}
+                roundedClassName={
+                    sideChatOpen || showDocumentPanel
+                        ? "rounded-lg"
+                        : "rounded-l-lg rounded-r-2xl"
+                }
+                onActivate={activatePrimaryChat}
+                onOpenSideChat={sideChatOpen ? undefined : handleOpenSideChat}
+                onCloseSideChat={sideChatOpen ? handleCloseSideChat : undefined}
+                onAskInSideChat={askInSideChat}
+            />
+            {sideChatId !== null && (
+                <>
+                    <Divider onDrag={onChatSplitDividerDrag} />
+                    <ProjectChatPanel
+                        {...chatPanelProps}
+                        ref={sideChatPanelRef}
+                        isSideChat
+                        incomingExcerpt={sideChatExcerpt}
+                        onIncomingExcerptAdded={clearSideChatExcerpt}
+                        chatId={sideChatId}
+                        openChat={openSideChat}
+                        adoptChat={adoptSideChat}
+                        hiddenChatId={activeChatId || null}
+                        width={panelWidths.sideChat}
+                        roundedClassName={
+                            showDocumentPanel
+                                ? "rounded-lg"
+                                : "rounded-l-lg rounded-r-2xl"
+                        }
+                        onActivate={activateSideChat}
+                        onClose={handleCloseSideChat}
+                    />
+                </>
+            )}
+            {showDocumentPanel && <Divider onDrag={onChatDividerDrag} />}
+            {/* RIGHT: Document Panel */}
             {showDocumentPanel && (
             <div
                 role="region"
                 aria-label="Document viewer"
                 style={{ minWidth: DOCUMENT_MIN }}
                 className={cn(
-                    "relative flex flex-1 flex-col overflow-hidden rounded-lg",
+                    "relative flex flex-1 flex-col overflow-hidden rounded-l-lg rounded-r-2xl",
                     LIQUID_GLASS_FLAT_CLASS,
                 )}
                 onDragOverCapture={(event) => {
@@ -1731,57 +1790,6 @@ export default function ProjectAssistantChatPage({ params }: Props) {
             </div>
             )}
 
-            {documentViewers.confirmation}
-            <ConfirmPopup
-                open={!!deleteTarget}
-                title="Delete file?"
-                message={`Delete “${deleteTarget?.filename ?? "this file"}” and its versions, including any unsaved edits? This cannot be undone.`}
-                confirmLabel="Delete file"
-                confirmVariant="danger"
-                confirmStatus={deletingDocument ? "loading" : "idle"}
-                confirmDisabled={!canEditContent}
-                onCancel={() => { if (!deletingDocument) setDeleteTarget(null); }}
-                onConfirm={() => { if (deleteTarget) void handleDeleteDoc(deleteTarget.id); }}
-            />
-            {showDocumentPanel && <Divider onDrag={onChatDividerDrag} />}
-
-            {/* RIGHT: Assistant panel, and a second chat beside it */}
-            <ProjectChatPanel
-                {...chatPanelProps}
-                ref={primaryChatPanelRef}
-                chatId={activeChatId}
-                openChat={openChat}
-                adoptChat={adoptChat}
-                hiddenChatId={sideChatId}
-                width={showDocumentPanel ? panelWidths.chat : undefined}
-                roundedClassName={
-                    sideChatOpen ? "rounded-lg" : "rounded-l-lg rounded-r-2xl"
-                }
-                onActivate={activatePrimaryChat}
-                onOpenSideChat={sideChatOpen ? undefined : handleOpenSideChat}
-                onCloseSideChat={sideChatOpen ? handleCloseSideChat : undefined}
-                onAskInSideChat={askInSideChat}
-            />
-            {sideChatId !== null && (
-                <>
-                    <Divider onDrag={onChatSplitDividerDrag} />
-                    <ProjectChatPanel
-                        {...chatPanelProps}
-                        ref={sideChatPanelRef}
-                        isSideChat
-                        incomingExcerpt={sideChatExcerpt}
-                        onIncomingExcerptAdded={clearSideChatExcerpt}
-                        chatId={sideChatId}
-                        openChat={openSideChat}
-                        adoptChat={adoptSideChat}
-                        hiddenChatId={activeChatId || null}
-                        width={panelWidths.sideChat}
-                        roundedClassName="rounded-l-lg rounded-r-2xl"
-                        onActivate={activateSideChat}
-                        onClose={handleCloseSideChat}
-                    />
-                </>
-            )}
             {project && (
                 <AddDocumentsModal
                     open={addDocumentsOpen}
