@@ -3280,6 +3280,21 @@ export async function updateLastSelectedChatSettings(payload: {
     });
 }
 
+/**
+ * Moves a chat started on its own into a project, which turns on the project
+ * agent: the project's files, memory and members become the chat's context.
+ */
+export async function moveChatToProject(
+    chatId: string,
+    projectId: string,
+): Promise<{ project_id: string }> {
+    return apiRequest("chat.turn", `/chat/${chatId}/project`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ project_id: projectId }),
+    });
+}
+
 export async function leaveChat(chatId: string): Promise<void> {
     await apiRequest("chat.turn", `/chat/${chatId}/leave`, { method: "POST" });
 }
