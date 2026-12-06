@@ -1,17 +1,17 @@
 import { FileTypeIcon } from "./FileTypeIcon";
-import { VersionChip } from "./VersionChip";
+import { displayFilename } from "@mike/client";
 
 /**
- * Title row above a side panel's document view: type, name and version.
+ * Title row above a side panel's document view: type and name.
  * Fixed at h-11 so the panel's other column can start level with the view.
  */
 export function DocumentPaneTitle({
     filename,
     fileType,
-    versionNumber,
 }: {
     filename: string;
     fileType?: string | null;
+    /** Accepted for callers; versions are no longer shown. */
     versionNumber?: number | null;
 }) {
     return (
@@ -25,9 +25,8 @@ export function DocumentPaneTitle({
                     className="min-w-0 truncate text-xs font-medium text-gray-900"
                     title={filename}
                 >
-                    {filename}
+                    {displayFilename(filename)}
                 </h2>
-                <VersionChip n={versionNumber} />
             </div>
         </div>
     );

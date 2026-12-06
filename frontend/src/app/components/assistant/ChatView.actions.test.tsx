@@ -750,7 +750,12 @@ describe("Excel attachment previews", () => {
             expect(viewer).toHaveAttribute("data-document-id", "excel-1");
             expect(viewer).toHaveAttribute("data-version-id", "excel-v4");
             expect(screen.queryByTestId("pdf-viewer")).not.toBeInTheDocument();
-            expect(listDocumentVersions).toHaveBeenCalledWith("excel-1");
+            // The title row no longer offers a version picker.
+            expect(
+                screen.queryByRole("button", {
+                    name: /Choose document version/,
+                }),
+            ).not.toBeInTheDocument();
             // Repeated pill clicks activate the existing tab.
             fireEvent.click(
                 screen.getByRole("button", { name: "Open Budget.xlsx" }),

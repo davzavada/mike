@@ -51,12 +51,19 @@ describe("ProjectExplorer uploads", () => {
 });
 
 describe("ProjectExplorer actions", () => {
+    it("lists a document by its name without extension and without a version chip", () => {
+        render(<ProjectExplorer documents={[{ id: "doc-1", filename: "Draft.docx", file_type: "docx", folder_id: null, active_version_number: 3, latest_version_number: 3 } as Document]} onDocClick={vi.fn()} />);
+        expect(screen.getByText("Draft")).toBeVisible();
+        expect(screen.queryByText("Draft.docx")).not.toBeInTheDocument();
+        expect(screen.queryByText("V3")).not.toBeInTheDocument();
+    });
+
     it("downloads a document from its context menu without opening it", () => {
         const document = { id: "doc-1", filename: "Draft.docx", file_type: "docx", folder_id: null } as Document;
         const onDownloadDoc = vi.fn().mockResolvedValue(undefined);
         const onDocClick = vi.fn();
         render(<ProjectExplorer documents={[document]} onDocClick={onDocClick} onDownloadDoc={onDownloadDoc} />);
-        fireEvent.contextMenu(screen.getByText("Draft.docx"));
+        fireEvent.contextMenu(screen.getByText("Draft"));
         fireEvent.click(screen.getByRole("menuitem", { name: "Download" }));
         expect(onDownloadDoc).toHaveBeenCalledWith(document);
         expect(onDocClick).not.toHaveBeenCalled();
@@ -95,7 +102,7 @@ describe("ProjectExplorer actions", () => {
             setData: vi.fn(),
             setDragImage: vi.fn(),
         };
-        fireEvent.dragStart(screen.getByText("Draft.docx").closest("li")!, {
+        fireEvent.dragStart(screen.getByText("Draft").closest("li")!, {
             dataTransfer,
         });
 
@@ -109,7 +116,7 @@ describe("ProjectExplorer actions", () => {
         expect(preview).toHaveClass("liquid-glass-float");
         expect(preview.style.clipPath).toBe("inset(0 round var(--radius))");
         expect((preview.firstElementChild as HTMLElement).style.backgroundColor).toBe("transparent");
-        expect(preview).toHaveTextContent("Draft.docx");
+        expect(preview).toHaveTextContent("Draft");
     });
 
     it("uses a rounded folder drag preview without including expanded children", () => {
@@ -123,7 +130,7 @@ describe("ProjectExplorer actions", () => {
         expect(preview).toHaveClass("liquid-glass-float");
         expect(preview.style.borderRadius).toBe("var(--radius)");
         expect(preview).toHaveTextContent("Drafts");
-        expect(preview).not.toHaveTextContent("Child.pdf");
+        expect(preview).not.toHaveTextContent("Child");
         expect(dataTransfer.effectAllowed).toBe("move");
     });
 
@@ -193,12 +200,12 @@ describe("ProjectExplorer actions", () => {
             />,
         );
 
-        fireEvent.contextMenu(screen.getByText("Draft.docx"));
+        fireEvent.contextMenu(screen.getByText("Draft"));
         fireEvent.click(screen.getByRole("menuitem", { name: "Open" }));
         expect(onDocClick).toHaveBeenCalledWith(document);
         expect(screen.queryByRole("menuitem", { name: "Open" })).toBeNull();
 
-        fireEvent.contextMenu(screen.getByText("Draft.docx"));
+        fireEvent.contextMenu(screen.getByText("Draft"));
         fireEvent.click(screen.getByRole("menuitem", { name: "Add to chat" }));
         expect(onAddToChat).toHaveBeenCalledWith(document);
     });
@@ -219,7 +226,7 @@ describe("ProjectExplorer actions", () => {
                 addToChatDisabled
             />,
         );
-        fireEvent.contextMenu(screen.getByText("Draft.docx"));
+        fireEvent.contextMenu(screen.getByText("Draft"));
         expect(
             screen.getByRole("menuitem", { name: "Add to chat" }),
         ).toHaveAttribute("aria-disabled", "true");
@@ -243,7 +250,7 @@ describe("ProjectExplorer actions", () => {
             />,
         );
 
-        fireEvent.contextMenu(screen.getByText("Draft.docx"));
+        fireEvent.contextMenu(screen.getByText("Draft"));
         expect(
             screen.queryByRole("menuitem", { name: "New subfolder" }),
         ).toBeNull();

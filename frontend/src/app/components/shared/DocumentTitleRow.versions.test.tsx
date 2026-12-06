@@ -1,5 +1,4 @@
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { listDocumentVersions } from "@/app/lib/mikeApi";
 import { DocumentTitleRow } from "./DocumentTitleRow";
@@ -20,23 +19,11 @@ const document = {
     quotes: [],
 } as unknown as PanelDocument;
 
-it.each([
-    [true, "offers"],
-    [false, "does not offer"],
-])(
-    "when the viewer may delete versions is %s, the version menu %s deleting",
-    async (canDeleteVersions) => {
-        vi.mocked(listDocumentVersions).mockResolvedValue({
-            current_version_id: "v2",
-            versions: [1, 2].map((n) => ({
-                id: `v${n}`,
-                version_number: n,
-                filename: "Agreement.docx",
-                source: "upload",
-                created_at: "2026-11-26",
-            })),
-        });
-        const user = userEvent.setup();
+// Versions are kept as backups but no longer shown or switched from the
+// title row, whatever the caller passes.
+it.each([true, false])(
+    "shows neither a version number nor a version picker (may delete versions: %s)",
+    (canDeleteVersions) => {
         render(
             <DocumentTitleRow
                 document={document}
@@ -45,14 +32,14 @@ it.each([
                 canDeleteVersions={canDeleteVersions}
             />,
         );
-        await user.click(
-            await screen.findByRole("button", {
-                name: "Choose document version, currently V2",
-            }),
-        );
-        expect(await screen.findByRole("menuitemradio", { name: /V1/ })).toBeTruthy();
-        expect(screen.queryAllByRole("menuitem", { name: "Delete V2" })).toHaveLength(
-            canDeleteVersions ? 1 : 0,
-        );
+        expect(
+            screen.getByRole("heading", { name: "Agreement" }),
+        ).toHaveAttribute("title", "Agreement.docx");
+        expect(screen.queryByText("V2")).toBeNull();
+        expect(
+            screen.queryByRole("button", { name: /Choose document version/ }),
+        ).toBeNull();
+        expect(screen.queryByRole("menuitem", { name: /Delete V/ })).toBeNull();
+        expect(listDocumentVersions).not.toHaveBeenCalled();
     },
 );

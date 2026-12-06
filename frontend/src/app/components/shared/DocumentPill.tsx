@@ -5,6 +5,7 @@ import { Loader2, X } from "lucide-react";
 import { FileTypeIcon } from "@/app/components/shared/FileTypeIcon";
 import { LIQUID_GLASS_FLAT_CLASS } from "@/app/components/ui/liquid-surface";
 import { cn } from "@/app/lib/utils";
+import { displayFilename } from "@mike/client";
 
 /**
  * A document attached to something about to be sent, as a removable pill:
@@ -46,7 +47,7 @@ export function DocumentPill({
           className={cn("h-2.5 w-2.5", loading && "opacity-40")}
         />
       )}
-      <span className="max-w-[140px] truncate">{filename}</span>
+      <span className="max-w-[140px] truncate">{displayFilename(filename)}</span>
       {status && <span className="sr-only">, {status}</span>}
     </>
   );

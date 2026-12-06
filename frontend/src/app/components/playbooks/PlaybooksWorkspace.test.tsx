@@ -1561,7 +1561,7 @@ describe("playbooks page", () => {
         ],
       },
     });
-    expect(within(field).getByText("updated.pdf")).toBeInTheDocument();
+    expect(within(field).getByText("updated")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Compile" }));
 
     await waitFor(() =>
@@ -2258,7 +2258,7 @@ describe("playbooks page", () => {
     await userEvent.click(
       within(area).getByRole("button", { name: "Remove two.txt" }),
     );
-    expect(within(area).queryByText("two.txt")).toBeNull();
+    expect(within(area).queryByText("two")).toBeNull();
     expect(
       screen.getByRole("button", { name: "Start 2 reviews" }),
     ).toBeEnabled();
@@ -2280,7 +2280,7 @@ describe("playbooks page", () => {
       },
     });
     expect(within(area).getAllByRole("listitem")).toHaveLength(1);
-    expect(within(area).getByText("contract.txt")).toBeVisible();
+    expect(within(area).getByText("contract")).toBeVisible();
     expect(within(area).queryByText("image.png")).toBeNull();
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Some files weren’t added. Choose PDF, DOCX, or TXT documents.",

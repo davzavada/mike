@@ -113,7 +113,7 @@ describe("FileDirectory", () => {
         );
 
         expect(screen.getByText("Closing documents")).toBeInTheDocument();
-        expect(screen.queryByText("Agreement.pdf")).not.toBeInTheDocument();
+        expect(screen.queryByText("Agreement")).not.toBeInTheDocument();
         const nameHeader = screen.getByText("Name");
         expect(nameHeader.parentElement?.firstElementChild).toBe(nameHeader);
 
@@ -123,8 +123,8 @@ describe("FileDirectory", () => {
         expect(folderRow.parentElement).toHaveStyle({ paddingLeft: "8px" });
         fireEvent.click(folderRow!);
 
-        expect(screen.getByText("Agreement.pdf")).toBeInTheDocument();
-        expect(screen.getByText("Agreement.pdf").closest("label")).toHaveStyle(
+        expect(screen.getByText("Agreement")).toBeInTheDocument();
+        expect(screen.getByText("Agreement").closest("label")).toHaveStyle(
             {
                 paddingLeft: "30px",
             },
@@ -172,16 +172,16 @@ describe("FileDirectory", () => {
         expect(checkbox).toHaveFocus();
         fireEvent.click(checkbox);
         expect(onChange).toHaveBeenCalledWith([document]);
-        expect(screen.queryByText("Agreement.pdf")).not.toBeInTheDocument();
+        expect(screen.queryByText("Agreement")).not.toBeInTheDocument();
 
         fireEvent.click(expandButton);
-        expect(screen.getByText("Agreement.pdf")).toBeInTheDocument();
+        expect(screen.getByText("Agreement")).toBeInTheDocument();
         const documentCheckbox = screen.getByRole("checkbox", {
             name: "Select Agreement.pdf",
         });
         expect(documentCheckbox).toHaveAttribute("type", "checkbox");
         expect(documentCheckbox.closest("label")).toContainElement(
-            screen.getByText("Agreement.pdf"),
+            screen.getByText("Agreement"),
         );
     });
 
@@ -220,11 +220,11 @@ describe("FileDirectory", () => {
         fireEvent.click(screen.getByText("Acquisition"));
         expect(screen.getByText("Disclosure")).toBeInTheDocument();
         expect(
-            screen.queryByText("Disclosure letter.docx"),
+            screen.queryByText("Disclosure letter"),
         ).not.toBeInTheDocument();
 
         fireEvent.click(screen.getByText("Disclosure"));
-        expect(screen.getByText("Disclosure letter.docx")).toBeInTheDocument();
+        expect(screen.getByText("Disclosure letter")).toBeInTheDocument();
     });
 
     it("only renders the configured tabs", () => {
@@ -272,7 +272,7 @@ describe("FileDirectory", () => {
         });
         expect(checkbox).toBeChecked();
         expect(checkbox).toBeDisabled();
-        fireEvent.click(screen.getByText("Existing agreement.pdf"));
+        fireEvent.click(screen.getByText("Existing agreement"));
         expect(onChange).not.toHaveBeenCalled();
     });
 
@@ -302,7 +302,7 @@ describe("FileDirectory", () => {
         });
         expect(checkbox).toBeChecked();
         expect(checkbox).toBeDisabled();
-        fireEvent.click(screen.getByText("Existing agreement.pdf"));
+        fireEvent.click(screen.getByText("Existing agreement"));
         expect(onChange).not.toHaveBeenCalled();
     });
 
@@ -316,7 +316,7 @@ describe("FileDirectory", () => {
             />,
         );
 
-        const row = screen.getByText("Uploading contract.docx").closest("div");
+        const row = screen.getByText("Uploading contract").closest("div");
         expect(row?.children[0]).toHaveClass("animate-spin");
         expect(row?.children[1]).toHaveClass("grayscale", "opacity-35");
     });
@@ -386,9 +386,9 @@ describe("FileDirectory", () => {
             />,
         );
 
-        expect(screen.getByText("First agreement.pdf")).toBeInTheDocument();
+        expect(screen.getByText("First agreement")).toBeInTheDocument();
         expect(
-            screen.queryByText("Second agreement.pdf"),
+            screen.queryByText("Second agreement"),
         ).not.toBeInTheDocument();
 
         fireEvent.click(screen.getByRole("button", { name: "Load more" }));
@@ -396,8 +396,9 @@ describe("FileDirectory", () => {
     });
 
     it.each([
-        ["files", "Matter files", "Library agreement.pdf"],
-        ["templates", "NDAs", "NDA template.docx"],
+        // Rows show the filename without its document extension.
+        ["files", "Matter files", "Library agreement"],
+        ["templates", "NDAs", "NDA template"],
     ] as const)(
         "renders folders on the %s tab",
         (initialTab, folderName, filename) => {

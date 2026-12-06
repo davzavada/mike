@@ -71,11 +71,12 @@ describe("TRSidePanel", () => {
 
         expect(screen.getByText("PDF doc-1")).toBeInTheDocument();
         expect(screen.getByText("Version")).toBeInTheDocument();
-        // Once in the document's title row, once as the metadata value.
-        expect(screen.getAllByText("V3")).toHaveLength(2);
+        // Only as the metadata value: the title row no longer shows versions.
+        expect(screen.getAllByText("V3")).toHaveLength(1);
+        // The title reads the name without its extension.
         expect(
-            screen.getByRole("heading", { name: document.filename }),
-        ).toBeInTheDocument();
+            screen.getByRole("heading", { name: "Agreement" }),
+        ).toHaveAttribute("title", document.filename);
         expect(screen.queryByText("Column")).not.toBeInTheDocument();
         expect(screen.queryByText("Results")).not.toBeInTheDocument();
         expect(screen.queryByTitle("Regenerate")).not.toBeInTheDocument();

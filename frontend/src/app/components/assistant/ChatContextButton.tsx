@@ -19,6 +19,7 @@ import { can, roleFrom } from "@/app/lib/permissions";
 import { notifyError } from "@/app/lib/userFacingError";
 import { LIQUID_GLASS_HOVER_CLASS } from "@/app/components/ui/liquid-surface";
 import { cn } from "@/app/lib/utils";
+import { displayFilename } from "@mike/client";
 
 export type ChatSource = { key: string; filename: string };
 
@@ -153,7 +154,7 @@ export function ChatContextButton({
                                         className="h-3.5 w-3.5 shrink-0"
                                     />
                                     <span className="min-w-0 break-words">
-                                        {source.filename}
+                                        {displayFilename(source.filename)}
                                     </span>
                                 </li>
                             ))}

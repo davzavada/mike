@@ -97,7 +97,7 @@ import {
     type DocumentUploadFolderPathResolution,
     type DocumentUploadProgressEntry,
 } from "@/app/lib/documentDirectoryUpload";
-import { settleWithConcurrency } from "@mike/client";
+import { settleWithConcurrency, displayFilename } from "@mike/client";
 import { appendMissingById, indexById } from "@/app/lib/idCollections";
 import { createFrameBatcher } from "@/app/lib/frameBatcher";
 import {
@@ -2355,7 +2355,7 @@ export function DocTable({
                             )}
                         </span>
                         <span className="min-w-0 flex-1 truncate text-xs text-gray-400">
-                            {filename}
+                            {displayFilename(filename)}
                         </span>
                         {nameTrailingLabel && (
                             <span className="ml-2 shrink-0 text-xs tabular-nums text-gray-400">
@@ -2920,7 +2920,7 @@ export function DocTable({
                                                         />
                                                     ) : (
                                                         <span className="text-xs text-gray-800 truncate">
-                                                            {docName}
+                                                            {displayFilename(docName)}
                                                         </span>
                                                     )}
                                                     {renamingDocumentId !== doc.id && !isProcessing && agentRowButton(doc)}
@@ -4824,7 +4824,7 @@ export function DocTable({
                                                                         />
                                                                     ) : (
                                                                         <span className="text-xs text-gray-800 truncate">
-                                                                            {docName}
+                                                                            {displayFilename(docName)}
                                                                         </span>
                                                                     )}
                                                                     {renamingDocumentId !== doc.id &&

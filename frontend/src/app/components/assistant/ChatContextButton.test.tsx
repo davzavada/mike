@@ -102,7 +102,7 @@ describe("ChatContextButton", () => {
         fireEvent.click(
             screen.getByRole("button", { name: "Chat context: 1 source" }),
         );
-        expect(screen.getByText("nda.pdf")).toBeTruthy();
+        expect(screen.getByText("nda")).toBeTruthy();
         expect(screen.getByText("Not in a project.")).toBeTruthy();
         expect(screen.queryByText("Add to project")).toBeNull();
     });

@@ -13,11 +13,11 @@ import {
 } from "@/app/components/shared/DocumentTabActions";
 import { Plus, X } from "lucide-react";
 import { FileTypeIcon } from "@/app/components/shared/FileTypeIcon";
-import { VersionChip } from "@/app/components/shared/VersionChip";
 import type { TabDropPosition } from "@/app/lib/reorderTabs";
 import { cn } from "@/app/lib/utils";
 import { CloseButton } from "@mike/ui";
 import { LIQUID_GLASS_HOVER_CLASS } from "@/app/components/ui/liquid-surface";
+import { displayFilename } from "@mike/client";
 
 export interface DocumentTabItem {
     id: string;
@@ -156,11 +156,6 @@ export function DocumentTabBar({
                 ) : (
                     tabs.map((tab, index) => {
                         const isActive = tab.id === activeTabId;
-                        const versionNumber = tab.versionNumber;
-                        const showVersion =
-                            typeof versionNumber === "number" &&
-                            Number.isFinite(versionNumber) &&
-                            versionNumber > 1;
                         return (
                             <DocumentTabActions
                                 key={tab.id}
@@ -318,14 +313,8 @@ export function DocumentTabBar({
                                                     className="min-w-0 flex-1 truncate text-xs font-normal"
                                                     title={tab.title}
                                                 >
-                                                    {tab.title}
+                                                    {displayFilename(tab.title)}
                                                 </span>
-                                            )}
-                                            {showVersion && (
-                                                <VersionChip
-                                                    n={versionNumber}
-                                                    size="sm"
-                                                />
                                             )}
                                         </div>
                                         <button

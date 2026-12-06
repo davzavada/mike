@@ -24,7 +24,6 @@ import type {
     Folder as ProjectFolder,
 } from "@/app/components/shared/types";
 import { documentContextMenuItems } from "@/app/components/shared/DocumentTabActions";
-import { VersionChip } from "@/app/components/shared/VersionChip";
 import { FileTypeIcon } from "@/app/components/shared/FileTypeIcon";
 import {
     ProjectSvgIcon,
@@ -39,6 +38,7 @@ import {
     type ProjectTreeItemKind,
 } from "@/app/lib/projectTreeMoves";
 import { useLatestRef } from "@/app/hooks/useLatestRef";
+import { displayFilename } from "@mike/client";
 
 interface Props {
     projectName?: string | null;
@@ -261,7 +261,7 @@ export const ProjectExplorer = forwardRef<ProjectExplorerHandle, Props>(function
                                 muted
                             />
                             <span className="min-w-0 flex-1 truncate text-xs">
-                                {upload.filename}
+                                {displayFilename(upload.filename)}
                             </span>
                             <Loader2
                                 aria-hidden="true"
@@ -435,15 +435,9 @@ export const ProjectExplorer = forwardRef<ProjectExplorerHandle, Props>(function
                                 />
                             ) : (
                                 <span className="truncate text-xs">
-                                    {doc.filename}
+                                    {displayFilename(doc.filename)}
                                 </span>
                             )}
-                            <VersionChip
-                                n={
-                                    doc.active_version_number ??
-                                    doc.latest_version_number
-                                }
-                            />
                         </li>
                     );
                 })}

@@ -150,7 +150,7 @@ describe("DocTable failure reporting", () => {
         expect(alert).toHaveTextContent("Couldn't delete those documents");
         expect(alert).toHaveTextContent("Lease.pdf");
         // The optimistically removed row is back in the table.
-        expect(screen.getByText("Lease.pdf")).toBeInTheDocument();
+        expect(screen.getByText("Lease")).toBeInTheDocument();
         expect(
             screen.getByRole("button", { name: "Retry" }),
         ).toBeInTheDocument();
@@ -182,7 +182,7 @@ describe("DocTable failure reporting", () => {
         expect(await screen.findByRole("alert")).toHaveTextContent(
             "Couldn't delete the document",
         );
-        expect(screen.getByText("Lease.pdf")).toBeInTheDocument();
+        expect(screen.getByText("Lease")).toBeInTheDocument();
     });
 
     it("puts a document back in its folder when moving it to the root fails", async () => {

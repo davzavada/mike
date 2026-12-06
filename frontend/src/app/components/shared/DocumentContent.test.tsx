@@ -1,8 +1,5 @@
-import { useState } from "react";
-import userEvent from "@testing-library/user-event";
 import { AssistantSidePanel } from "../assistant/AssistantSidePanel";
 import { ProjectDocumentTabs } from "../projects/ProjectDocumentTabs";
-import { panelDocumentAtVersion } from "@/app/lib/panelDocumentAtVersion";
 import type { DocumentVersion } from "@/app/lib/mikeApi";
 import {
     fireEvent,
@@ -180,7 +177,7 @@ describe.each(["assistant", "project"] as const)(
                 screen.getByText("DOCX canvas"),
             );
             expect(annotation.parentElement).toContainElement(
-                screen.getByRole("heading", { name: "Agreement.docx" }),
+                screen.getByRole("heading", { name: "Agreement" }),
             );
             expect(
                 annotation.compareDocumentPosition(
@@ -271,7 +268,7 @@ describe.each(["assistant", "project"] as const)(
                 name: "Document annotation",
             });
             expect(annotation.parentElement).toContainElement(
-                screen.getByRole("heading", { name: "Agreement.docx" }),
+                screen.getByRole("heading", { name: "Agreement" }),
             );
             expect(
                 annotation.compareDocumentPosition(
@@ -403,24 +400,19 @@ it.each(["pdf", "spreadsheet", "case"] as const)(
     },
 );
 
-function VersionHarness({ surface }: { surface: "assistant" | "project" }) {
-    const [document, setDocument] = useState({
+function VersionHarness({
+    surface,
+    onVersionChange,
+}: {
+    surface: "assistant" | "project";
+    onVersionChange: (version: DocumentVersion) => void;
+}) {
+    const document = {
         ...panelDocumentFromCitation(citation),
-        version_id: "v1",
-        version_number: 1,
-    });
-    const [mode, setMode] = useState<DocumentContentMode>({
-        kind: "citation",
-        citation,
-    });
-    const onVersionChange = (version: DocumentVersion) => {
-        setDocument((current) => ({
-            ...panelDocumentAtVersion(current, version),
-            version_id: version.id,
-            version_number: version.version_number!,
-        }));
-        setMode({ kind: "document" });
+        version_id: "v2",
+        version_number: 2,
     };
+    const mode: DocumentContentMode = { kind: "citation", citation };
     if (surface === "assistant")
         return (
             <AssistantSidePanel
@@ -438,7 +430,7 @@ function VersionHarness({ surface }: { surface: "assistant" | "project" }) {
             filename: document.title,
             versionId: document.version_id,
             sourceDocument: document,
-            annotation: mode.kind === "document" ? undefined : mode,
+            annotation: mode,
         },
     ];
     return (
@@ -463,42 +455,25 @@ function VersionHarness({ surface }: { surface: "assistant" | "project" }) {
 }
 
 it.each(["assistant", "project"] as const)(
-    "switches the %s viewer version inside one tab and clears the old annotation",
+    "shows no version number or version picker in the %s viewer",
     async (surface) => {
-        loadVersions.mockResolvedValue({
-            current_version_id: "v2",
-            versions: [
-                {
-                    id: "v1",
-                    version_number: 1,
-                    filename: "Agreement.docx",
-                    source: "upload",
-                    created_at: "2026-09-26",
-                },
-                {
-                    id: "v2",
-                    version_number: 2,
-                    filename: "Agreement.docx",
-                    source: "upload",
-                    created_at: "2026-09-26",
-                },
-            ],
-        });
-        const user = userEvent.setup();
-        render(<VersionHarness surface={surface} />);
-        expect(viewerProps().versionId).toBe("v1");
-        expect(screen.getByText(/First clause/)).toBeVisible();
-        await user.click(
-            await screen.findByRole("button", {
-                name: "Choose document version, currently V1",
-            }),
-        );
-        await user.click(
-            await screen.findByRole("menuitemradio", { name: /V2/ }),
+        const onVersionChange = vi.fn();
+        render(
+            <VersionHarness
+                surface={surface}
+                onVersionChange={onVersionChange}
+            />,
         );
         expect(viewerProps().versionId).toBe("v2");
-        expect(screen.getAllByRole("tab")).toHaveLength(1);
-        expect(screen.queryByText(/First clause/)).toBeNull();
-        expect(viewerProps().quotes).toBeUndefined();
+        expect(screen.getByText(/First clause/)).toBeVisible();
+        expect(
+            screen.getByRole("heading", { name: "Agreement" }),
+        ).toBeVisible();
+        expect(screen.queryByText("V2")).not.toBeInTheDocument();
+        expect(
+            screen.queryByRole("button", { name: /Choose document version/ }),
+        ).not.toBeInTheDocument();
+        expect(loadVersions).not.toHaveBeenCalled();
+        expect(onVersionChange).not.toHaveBeenCalled();
     },
 );

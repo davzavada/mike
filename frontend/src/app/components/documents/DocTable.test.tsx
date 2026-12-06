@@ -127,7 +127,7 @@ describe("DocTable remove-from-folder failures", () => {
         if (count === 1) expect(toolbarItems).toContain("Rename document");
         else expect(toolbarItems).toContain("Delete 2 items");
         await user.keyboard("{Escape}");
-        fireEvent.contextMenu(screen.getByText("One.pdf"), { clientX: 40, clientY: 40 });
+        fireEvent.contextMenu(screen.getByText("One"), { clientX: 40, clientY: 40 });
         expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(toolbarItems);
         await user.click(screen.getByRole("menuitem", { name: "Deselect rows" }));
         expect(screen.queryByRole("button", { name: "Actions" })).not.toBeInTheDocument();
@@ -401,8 +401,8 @@ describe("DocTable creator filter", () => {
         );
         await user.click(screen.getByRole("button", { name: "Filter by creator" }));
         await user.click(await screen.findByRole("button", { name: /Ada Lovelace/ }));
-        expect(screen.getByText("Two.pdf")).toBeInTheDocument();
-        expect(screen.queryByText("One.pdf")).toBeNull();
+        expect(screen.getByText("Two")).toBeInTheDocument();
+        expect(screen.queryByText("One")).toBeNull();
     });
 
     it("keeps the creator filter on refresh and clears it when switching scope", async () => {
@@ -429,13 +429,13 @@ describe("DocTable creator filter", () => {
         await user.click(await screen.findByRole("button", { name: /Ada Lovelace/ }));
 
         rerender(<DocTable {...props} documents={[...props.documents]} />);
-        expect(screen.getByText("Two.pdf")).toBeInTheDocument();
-        expect(screen.queryByText("One.pdf")).not.toBeInTheDocument();
+        expect(screen.getByText("Two")).toBeInTheDocument();
+        expect(screen.queryByText("One")).not.toBeInTheDocument();
 
         rerender(<DocTable {...props} scopeKey="project-2" documents={[
             { ...document("doc-3", "Three.pdf"), project_id: "project-2", folder_id: null },
         ]} />);
-        expect(screen.getByText("Three.pdf")).toBeInTheDocument();
+        expect(screen.getByText("Three")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Filter by creator" })).toBeInTheDocument();
     });
 });

@@ -67,7 +67,7 @@ describe("AssistantMessage document events", () => {
         );
 
         const editedButton = screen.getByRole("button", {
-            name: "edited.docx",
+            name: "edited",
         });
         expect(
             editedButton.querySelector(
@@ -75,18 +75,18 @@ describe("AssistantMessage document events", () => {
             ),
         ).toBeInTheDocument();
 
-        fireEvent.click(screen.getByRole("button", { name: "read.docx" }));
+        fireEvent.click(screen.getByRole("button", { name: "read" }));
         fireEvent.click(
-            screen.getByRole("button", { name: "searched.pdf" }),
+            screen.getByRole("button", { name: "searched" }),
         );
         fireEvent.click(
-            screen.getByRole("button", { name: "created.docx" }),
+            screen.getByRole("button", { name: "created" }),
         );
         fireEvent.click(
-            screen.getByRole("button", { name: "copy-one.docx" }),
+            screen.getByRole("button", { name: "copy-one" }),
         );
         fireEvent.click(
-            screen.getByRole("button", { name: "copy-two.docx" }),
+            screen.getByRole("button", { name: "copy-two" }),
         );
         fireEvent.click(editedButton);
 

@@ -76,9 +76,12 @@ it("titles the document view and lists the latest version first", () => {
         ],
     });
 
+    // The title reads the latest version's name without its extension and
+    // no longer carries a version chip.
     expect(
-        screen.getByRole("heading", { name: "agreement-v3.docx" }),
-    ).toBeInTheDocument();
+        screen.getByRole("heading", { name: "agreement-v3" }),
+    ).toHaveAttribute("title", "agreement-v3.docx");
+    expect(screen.queryByText("V3")).not.toBeInTheDocument();
     expect(
         screen
             .getAllByRole("button", { name: /^Download Version/ })

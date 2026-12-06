@@ -21,6 +21,7 @@ import type { AssistantEvent } from "../../shared/types";
 import { FileTypeIcon } from "../../shared/FileTypeIcon";
 import { RESPONSE_GLASS_SURFACE, withoutMarkdownNode } from "./messageStyles";
 import { SourceTypeIcon } from "./CitationSources";
+import { displayFilename } from "@mike/client";
 
 const THINKING_PHRASES = [
     "Thinking...",
@@ -327,7 +328,7 @@ export function DocCreatedBlock({
                             fileType={filename}
                             className="h-3.5 w-3.5"
                         />
-                        <span className="truncate">{filename}</span>
+                        <span className="truncate">{displayFilename(filename)}</span>
                     </button>
                 )}
             </div>
@@ -405,11 +406,11 @@ export function DocReplicatedBlock({
                                     onClick={() => onOpenCopy(copy)}
                                     className="min-w-0 cursor-pointer truncate text-left transition-colors hover:text-gray-700"
                                 >
-                                    {copy.new_filename}
+                                    {displayFilename(copy.new_filename)}
                                 </button>
                             ) : (
                                 <span className="truncate">
-                                    {copy.new_filename}
+                                    {displayFilename(copy.new_filename)}
                                 </span>
                             )}
                         </span>
@@ -420,7 +421,7 @@ export function DocReplicatedBlock({
                             fileType={filename}
                             className="h-3.5 w-3.5 shrink-0"
                         />
-                        <span className="truncate">{filename}</span>
+                        <span className="truncate">{displayFilename(filename)}</span>
                         {suffix ? <span className="shrink-0">{suffix}</span> : null}
                     </span>
                 )}
