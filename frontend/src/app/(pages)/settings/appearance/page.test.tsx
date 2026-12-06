@@ -26,7 +26,7 @@ describe("AppearancePage", () => {
         const user = userEvent.setup();
         render(<AppearancePage />);
 
-        const heading = screen.getByRole("heading", { name: "Appearance" });
+        const heading = screen.getByRole("heading", { name: "Theme" });
         expect(heading).toBeVisible();
         expect(screen.getByText("Dark mode")).toBeVisible();
         // The Fonts section below has menus with chevrons of their own.

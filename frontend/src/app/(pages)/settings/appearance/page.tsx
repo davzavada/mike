@@ -42,7 +42,7 @@ export default function AppearancePage() {
   return (
     <div className="space-y-8">
     <section className="space-y-3">
-      <SettingsHeading id="appearance">Appearance</SettingsHeading>
+      <SettingsHeading id="appearance">Theme</SettingsHeading>
       <GlassCardUI>
         <SettingsRow>
           <div className="min-w-0 space-y-1">
@@ -67,8 +67,8 @@ export default function AppearancePage() {
       </GlassCardUI>
     </section>
     <FontSettingsSection />
-    <SidebarSettingsSection />
     <LanguageSettingsSection />
+    <SidebarSettingsSection />
     </div>
   );
 }
