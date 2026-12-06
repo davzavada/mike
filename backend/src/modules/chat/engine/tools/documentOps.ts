@@ -466,6 +466,11 @@ export async function generateDocx(
                   ? undefined
                   : legalNumbering(inferredLevel),
               bullet: bulletMatch ? { level: 0 } : undefined,
+              // Body text is justified, as Czech and continental legal
+              // drafting expects; a signature block keeps its ragged edge.
+              alignment: contentIsSignatureBlock
+                ? undefined
+                : AlignmentType.JUSTIFIED,
               spacing: { after: 120 },
               children: [
                 new TextRun({

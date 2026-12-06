@@ -159,4 +159,32 @@ describe("generateDocx numbering", () => {
     expect(second).not.toContain("- Second item");
     expect(numberingXml).toContain('<w:numFmt w:val="bullet"/>');
   });
+
+  it("justifies body text but not headings or a signature block", async () => {
+    const { documentXml } = await generatedXml({
+      sections: [
+        {
+          heading: "Payment Terms",
+          content: "Payment is due monthly.\n- First item",
+        },
+        {
+          heading: "Signatures",
+          content: "Signed: ____________\nName: Jan Novák",
+        },
+      ],
+    });
+
+    expect(paragraphContaining(documentXml, "Payment is due monthly.")).toContain(
+      '<w:jc w:val="both"/>',
+    );
+    expect(paragraphContaining(documentXml, "First item")).toContain(
+      '<w:jc w:val="both"/>',
+    );
+    expect(paragraphContaining(documentXml, "PAYMENT TERMS")).not.toContain(
+      '<w:jc w:val="both"/>',
+    );
+    expect(paragraphContaining(documentXml, "Name: Jan Novák")).not.toContain(
+      '<w:jc w:val="both"/>',
+    );
+  });
 });
