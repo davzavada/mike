@@ -13,6 +13,7 @@ import {
 } from "react";
 import {
     ArrowRight,
+    ListPlus,
     Square,
     Waypoints,
     X,
@@ -155,7 +156,9 @@ function placeholderFor({
 }): string {
     if (canSend === null) return "Loading…";
     if (!canSend) return "Viewing only — sending needs edit access";
-    if (!chatLoading) return "How can I help?";
+    if (!chatLoading) {
+        return isLoading ? "Add a message to send next…" : "How can I help?";
+    }
     return isLoading ? "A response is still arriving…" : "Loading this chat…";
 }
 
@@ -188,6 +191,9 @@ function ChatInputForChatImpl(
     // names whichever one is missing.
     const composerOpen = canSend === true && !chatLoading;
     const [value, setValue] = useState("");
+    // Messages written while an answer is still arriving. Each is sent, in
+    // order, as soon as the chat is free again; until then it can be removed.
+    const [queued, setQueued] = useState<Message[]>([]);
     const [attachedDocs, setAttachedDocs] = useState<Document[]>([]);
     const [excerpts, setExcerpts] = useState<MessageExcerpt[]>([]);
     const [openExcerpt, setOpenExcerpt] = useState<MessageExcerpt | null>(
@@ -617,7 +623,7 @@ function ChatInputForChatImpl(
         workflow: { id: string; title: string } | null,
     ) => {
         // An annotated excerpt already says what is being asked about it.
-        if ((!query && !hasAnnotatedExcerpt) || isLoading) return;
+        if (!query && !hasAnnotatedExcerpt) return;
         if (!model) {
             setModelRequiredWarning(true);
             return;
@@ -649,7 +655,7 @@ function ChatInputForChatImpl(
         setSelectedPlaybook(null);
         setExcerpts([]);
 
-        onSubmit?.({
+        const message: Message = {
             role: "user",
             content: serializeExcerpts(excerpts, query),
             files: files.length > 0 ? files : undefined,
@@ -657,8 +663,34 @@ function ChatInputForChatImpl(
             playbook: selectedPlaybook ?? undefined,
             model,
             reasoning: reasoningLevel,
-        });
+        };
+        // While an answer is arriving, the message waits its turn.
+        if (isLoading) setQueued((current) => [...current, message]);
+        else onSubmit?.(message);
     };
+
+    // The answer finished: send the next queued message. One per finished
+    // answer, so each queued message gets its own reply. The send waits a
+    // tick, so a chat the answer just created is adopted first.
+    const onSubmitRef = useRef(onSubmit);
+    useEffect(() => {
+        onSubmitRef.current = onSubmit;
+    });
+    useEffect(() => {
+        if (isLoading || !composerOpen || queued.length === 0) return;
+        const timer = window.setTimeout(() => {
+            const [next, ...rest] = queued;
+            setQueued(rest);
+            onSubmitRef.current?.(next);
+        }, 0);
+        return () => window.clearTimeout(timer);
+    }, [isLoading, composerOpen, queued]);
+    // Another chat: what was queued for this one is not sent there.
+    const [queuedChatKey, setQueuedChatKey] = useState(chatKey);
+    if (queuedChatKey !== chatKey) {
+        setQueuedChatKey(chatKey);
+        if (queued.length > 0) setQueued([]);
+    }
 
     const selectSlashWorkflow = (workflow: Workflow) => {
         if (!workflowSlashCommand(workflow)) return;
@@ -835,6 +867,45 @@ function ChatInputForChatImpl(
                         </div>
                     )}
 
+                    {queued.length > 0 && (
+                        <ul
+                            aria-label="Queued messages"
+                            className="space-y-1 px-3 pt-3"
+                        >
+                            {queued.map((message, index) => (
+                                <li
+                                    key={index}
+                                    className="flex min-w-0 items-start gap-2 rounded-md border border-dashed border-border bg-muted/40 px-2.5 py-1.5 text-sm"
+                                >
+                                    <ListPlus
+                                        aria-hidden="true"
+                                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-500"
+                                    />
+                                    <span className="shrink-0 text-xs font-medium text-muted-foreground mt-px">
+                                        Queued
+                                    </span>
+                                    <span className="min-w-0 flex-1 whitespace-pre-wrap break-words text-foreground">
+                                        {message.content}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        aria-label="Remove queued message"
+                                        onClick={() =>
+                                            setQueued((current) =>
+                                                current.filter(
+                                                    (_, i) => i !== index,
+                                                ),
+                                            )
+                                        }
+                                        className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+                                    >
+                                        <X className="h-3.5 w-3.5" />
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+
                     {/* Input */}
                     <div className="px-4 pt-4">
                         <textarea
@@ -924,6 +995,22 @@ function ChatInputForChatImpl(
                                     onReasoningChange={handleReasoningChange}
                                 />
                             )}
+                            {isLoading &&
+                                (value.trim() || hasAnnotatedExcerpt) && (
+                                    <button
+                                        type="button"
+                                        aria-label="Queue message"
+                                        title="Send when the answer finishes"
+                                        onClick={handleSubmit}
+                                        disabled={
+                                            !composerOpen ||
+                                            slashCommandsLoading
+                                        }
+                                        className="flex h-7.5 w-7.5 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-xs transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:opacity-50"
+                                    >
+                                        <ListPlus className="h-4 w-4" />
+                                    </button>
+                                )}
                             <button
                                 type="button"
                                 aria-label={
