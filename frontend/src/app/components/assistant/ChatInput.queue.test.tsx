@@ -66,7 +66,7 @@ describe("ChatInput queue", () => {
         const box = screen.getByRole("combobox");
         expect(box).toHaveAttribute("placeholder", "Add a message to send next…");
 
-        await user.type(box, "First follow-up{Enter}");
+        await user.type(box, "First follow-up{Meta>}{Enter}{/Meta}");
         await user.type(box, "Second");
         await user.click(screen.getByRole("button", { name: "Queue message" }));
         expect(onSubmit).not.toHaveBeenCalled();
@@ -96,11 +96,11 @@ describe("ChatInput queue", () => {
         const onSubmit = vi.fn();
         const { rerender } = render(view(true, onSubmit));
         const box = screen.getByRole("combobox");
-        await user.type(box, "Never mind{Enter}");
+        await user.type(box, "Never mind{Meta>}{Enter}{/Meta}");
         await user.click(screen.getByRole("button", { name: "Remove queued message" }));
         expect(screen.queryByRole("list", { name: "Queued messages" })).toBeNull();
 
-        await user.type(box, "For this chat only{Enter}");
+        await user.type(box, "For this chat only{Meta>}{Enter}{/Meta}");
         rerender(view(true, onSubmit, "c2"));
         rerender(view(false, onSubmit, "c2"));
         await new Promise((resolve) => setTimeout(resolve, 10));
