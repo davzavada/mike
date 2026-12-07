@@ -134,15 +134,56 @@ const DRIVE_SCOPE_ACCESS = new Map<
     [GOOGLE_DRIVE_READONLY_SCOPE, { read: true, write: false, picker: false }],
 ]);
 
-/** Whether a space-separated OAuth scope string grants Drive `access`. */
+/**
+ * Whether a space-separated OAuth scope string grants Drive `access`.
+ * `picker` needs every Drive scope held to be per-file: a token that also
+ * carries a whole-Drive scope must never reach the browser.
+ */
 export function driveScopeGrants(
     scope: unknown,
     access: "read" | "write" | "picker",
 ): boolean {
     if (typeof scope !== "string") return false;
-    return scope
+    const held = scope
         .split(/\s+/)
-        .some((granted) => DRIVE_SCOPE_ACCESS.get(granted)?.[access] === true);
+        .map((granted) => DRIVE_SCOPE_ACCESS.get(granted))
+        .filter((entry) => entry !== undefined);
+    return access === "picker"
+        ? held.length > 0 && held.every((entry) => entry.picker)
+        : held.some((entry) => entry[access]);
+}
+
+/**
+ * GOOGLE_DRIVE_READ_WHOLE_DRIVE=true makes new connections also ask for
+ * drive.readonly, so the assistant can search and read the whole Drive
+ * instead of only picked files. drive.readonly is a restricted scope: a
+ * published app needs Google's verification for it, an app in Testing only
+ * works for its test users. Such a connection's token stays on the server,
+ * so the Picker is unavailable for it (and not needed).
+ */
+export function googleDriveWholeDriveReadRequested(): boolean {
+    return /^(1|true|yes)$/i.test(
+        process.env.GOOGLE_DRIVE_READ_WHOLE_DRIVE?.trim() ?? "",
+    );
+}
+
+function googleDriveRequestedScopes(): string {
+    return googleDriveWholeDriveReadRequested()
+        ? `${GOOGLE_DRIVE_SCOPE} ${GOOGLE_DRIVE_READONLY_SCOPE}`
+        : GOOGLE_DRIVE_SCOPE;
+}
+
+/** The connection can read files nobody picked. */
+function readsWholeDrive(row: TokenRow | null): boolean {
+    return (
+        typeof row?.scope === "string" &&
+        row.scope
+            .split(/\s+/)
+            .some((granted) => {
+                const entry = DRIVE_SCOPE_ACCESS.get(granted);
+                return !!entry?.read && !entry.picker;
+            })
+    );
 }
 
 const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
@@ -280,7 +321,7 @@ export async function startGoogleDriveOAuth(
     url.searchParams.set("redirect_uri", redirectUri);
     url.searchParams.set("response_type", "code");
     // OpenID/email only identifies the chosen account for the Manage dialog.
-    url.searchParams.set("scope", `openid email ${GOOGLE_DRIVE_SCOPE}`);
+    url.searchParams.set("scope", `openid email ${googleDriveRequestedScopes()}`);
     url.searchParams.set("state", stateToken);
     url.searchParams.set("code_challenge", codeChallenge);
     url.searchParams.set("code_challenge_method", "S256");
@@ -1031,12 +1072,26 @@ const UNTRUSTED_NOTE =
 const DRIVE_FILE_BOUNDARY =
     'Mike can only see files it created and files the user added with "Add files from Google Drive" in Settings → Connectors → Google Drive → Manage. If the file the user means is not found, tell them to add it there and then ask again.';
 
+// A whole-Drive connection sees every file; the model is told so instead.
+const WHOLE_DRIVE_NOTE =
+    "This connection can search and read the user's whole Drive.";
+
 export const GOOGLE_DRIVE_TOOL_PREFIX = "google_drive_";
+
+/**
+ * Saves Drive files into the conversation's project as documents. Offered
+ * only in a project conversation; the dispatcher runs it, since it needs the
+ * project and the uploads module (see executeGoogleDriveImportToolCall).
+ */
+export const GOOGLE_DRIVE_IMPORT_TOOL = "google_drive_import_to_project";
+/** Files one import call may save, as many as one upload session holds. */
+export const MAX_DRIVE_IMPORT_TOOL_FILES = 20;
 
 const GOOGLE_DRIVE_TOOL_TITLES: Record<string, string> = {
     google_drive_search: "Search files",
     google_drive_read_file: "Read file",
     google_drive_list_recent: "List recent files",
+    [GOOGLE_DRIVE_IMPORT_TOOL]: "Save files to the project",
 };
 
 function googleDriveToolList(row: TokenRow | null): NativeConnectorTool[] {
@@ -1110,6 +1165,26 @@ const GOOGLE_DRIVE_TOOLS = [
                     },
                 },
                 required: [],
+            },
+        },
+    },
+    {
+        type: "function" as const,
+        function: {
+            name: GOOGLE_DRIVE_IMPORT_TOOL,
+            description: `Save Google Drive files into this conversation's project as project documents, by file_id (from google_drive_search or google_drive_list_recent). Use it when the user asks to download, save, copy or add a Drive file to the project. Google Docs, Sheets and Slides are stored as DOCX, XLSX and PPTX; PDF, Word, Excel, PowerPoint and email files are stored as they are. The stored file is a snapshot: later edits in Drive do not reach it. The documents are processed in the background and appear in the project's documents shortly after; tell the user they were saved. ${DRIVE_FILE_BOUNDARY}\n\n${UNTRUSTED_NOTE}`,
+            parameters: {
+                type: "object",
+                properties: {
+                    file_ids: {
+                        type: "array",
+                        items: { type: "string" },
+                        minItems: 1,
+                        maxItems: MAX_DRIVE_IMPORT_TOOL_FILES,
+                        description: `The Drive file ids to save (1 to ${MAX_DRIVE_IMPORT_TOOL_FILES}).`,
+                    },
+                },
+                required: ["file_ids"],
             },
         },
     },
@@ -1290,6 +1365,7 @@ export async function executeApprovedGoogleDriveCall(
 export async function buildGoogleDriveTools(
     owner: ConnectorOwner,
     db: Db = createServerSupabase(),
+    options: { projectId?: string | null } = {},
 ): Promise<unknown[]> {
     // A switched-off service has no tools, even for a user who connected it
     // before the switch; the grant stays until they delete it.
@@ -1298,11 +1374,27 @@ export async function buildGoogleDriveTools(
         const row = await loadTokenRow(owner, db);
         if (!row?.encrypted_access_token || row.enabled === false) return [];
         const disabled = row.disabled_tools ?? [];
+        const wholeDrive = readsWholeDrive(row);
         return ALL_GOOGLE_DRIVE_TOOLS.filter(
             (tool) =>
                 !disabled.includes(tool.function.name) &&
+                (tool.function.name !== GOOGLE_DRIVE_IMPORT_TOOL ||
+                    !!options.projectId) &&
                 (!driveWriteTool(tool.function.name) ||
                     (!row.read_only && hasDriveWriteAccess(row))),
+        ).map((tool) =>
+            wholeDrive
+                ? {
+                      ...tool,
+                      function: {
+                          ...tool.function,
+                          description: tool.function.description.replace(
+                              DRIVE_FILE_BOUNDARY,
+                              WHOLE_DRIVE_NOTE,
+                          ),
+                      },
+                  }
+                : tool,
         );
     } catch (error) {
         // Returning no tools hides the connector from this turn; the failure
@@ -1392,6 +1484,10 @@ export async function executeGoogleDriveToolCall(
             };
         } else if (toolName === "google_drive_list_recent") {
             payload = { files: await listRecentFiles(token, args.max_results) };
+        } else if (toolName === GOOGLE_DRIVE_IMPORT_TOOL) {
+            throw new GoogleDriveUserError(
+                "Saving Drive files is only available in a project conversation.",
+            );
         } else if (toolName === "google_drive_read_file") {
             const fileId =
                 typeof args.file_id === "string" ? args.file_id.trim() : "";
@@ -1420,6 +1516,89 @@ export async function executeGoogleDriveToolCall(
             toolName,
             error: failure,
         });
+        return {
+            content: JSON.stringify({ ok: false, error: message }),
+            event: driveEvent(toolName, "error", message),
+        };
+    }
+}
+
+/**
+ * Run google_drive_import_to_project. `save` stores the files in the
+ * conversation's project (the imports module's importGoogleDriveFiles, which
+ * checks project access); it is passed in so this module does not depend on
+ * the uploads module. Returns a refusal the person can act on as the tool
+ * result, like the other Drive tools.
+ */
+export async function executeGoogleDriveImportToolCall(
+    owner: ConnectorOwner,
+    args: Record<string, unknown>,
+    db: Db,
+    save: (
+        fileIds: string[],
+    ) => Promise<
+        | { ok: true; files: { filename: string; document_id: string }[] }
+        | { ok: false; error: string }
+    >,
+): Promise<{ content: string; event: McpToolEvent }> {
+    const toolName = GOOGLE_DRIVE_IMPORT_TOOL;
+    try {
+        assertGoogleDriveAvailable();
+        const row = await loadTokenRow(owner, db);
+        if (!row?.encrypted_access_token)
+            throw new GoogleDriveAuthRequiredError();
+        if (
+            row.enabled === false ||
+            (row.disabled_tools ?? []).includes(toolName)
+        )
+            throw new GoogleDriveUserError(
+                "This Google Drive tool is turned off in Settings → Connectors.",
+            );
+        const raw = Array.isArray(args.file_ids)
+            ? args.file_ids
+            : typeof args.file_id === "string"
+              ? [args.file_id]
+              : [];
+        const fileIds = [
+            ...new Set(
+                raw
+                    .filter((id): id is string => typeof id === "string")
+                    .map((id) => id.trim())
+                    .filter(Boolean),
+            ),
+        ];
+        if (fileIds.length === 0)
+            throw new GoogleDriveUserError("file_ids is required.");
+        if (fileIds.length > MAX_DRIVE_IMPORT_TOOL_FILES)
+            throw new GoogleDriveUserError(
+                `Save at most ${MAX_DRIVE_IMPORT_TOOL_FILES} files per call.`,
+            );
+        if (fileIds.some((id) => !/^[A-Za-z0-9_-]{1,256}$/.test(id)))
+            throw new GoogleDriveUserError("A file_id is not a Drive file id.");
+        const saved = await save(fileIds);
+        if (!saved.ok) throw new GoogleDriveUserError(saved.error);
+        return {
+            content: JSON.stringify({
+                ok: true,
+                saved_to: "project_documents",
+                files: saved.files,
+                note: "The files were saved to the project's documents and are being processed; they appear in the project shortly.",
+            }),
+            event: driveEvent(toolName, "ok"),
+        };
+    } catch (error) {
+        const message =
+            error instanceof GoogleDriveUserError
+                ? error.message
+                : "Google Drive call failed. Please try again.";
+        const failure = reportDriveToolFailure(error, toolName);
+        const unreported =
+            error instanceof GoogleDriveUserError &&
+            (error.status === undefined || error.status < 500);
+        (unreported ? console.warn : console.error)(
+            "[google-drive] import tool failed",
+            { userId: owner.userId, error: failure },
+        );
         return {
             content: JSON.stringify({ ok: false, error: message }),
             event: driveEvent(toolName, "error", message),

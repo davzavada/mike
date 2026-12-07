@@ -478,7 +478,7 @@ export async function runLLMStream(params: {
       const owner = { userId, orgId: await teamOrgIdOf(db, orgId) };
       return [
         ...(await buildUserMcpTools(owner, db)),
-        ...(await buildGoogleDriveTools(owner, db)),
+        ...(await buildGoogleDriveTools(owner, db, { projectId })),
         ...(await buildGoogleWorkspaceTools(owner, db)),
       ];
     })());

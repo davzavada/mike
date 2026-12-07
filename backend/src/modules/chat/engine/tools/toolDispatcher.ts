@@ -54,9 +54,12 @@ import {
   type ToolCallBatchResult,
 } from "./toolBatchResult";
 import {
+  GOOGLE_DRIVE_IMPORT_TOOL,
   GOOGLE_DRIVE_TOOL_PREFIX,
+  executeGoogleDriveImportToolCall,
   executeGoogleDriveToolCall,
 } from "../../../../lib/integrations/googleDrive";
+import { importGoogleDriveFiles } from "../../../imports/imports.service";
 import {
   type DocStore,
   type DocIndex,
@@ -675,7 +678,26 @@ export async function runToolCalls(
                     args,
                     db,
                   )
-                : await executeGoogleDriveToolCall(
+                : tc.function.name === GOOGLE_DRIVE_IMPORT_TOOL && projectId
+                  ? await executeGoogleDriveImportToolCall(
+                      connectorOwner,
+                      args,
+                      db,
+                      async (fileIds) => {
+                        const saved = await importGoogleDriveFiles(db, {
+                          userId,
+                          userEmail: options.userEmail ?? undefined,
+                          projectId,
+                          folderId: null,
+                          fileIds,
+                        });
+                        if (saved.ok)
+                          return { ok: true, files: saved.data.files };
+                        if (saved.kind === "error") throw saved.error;
+                        return { ok: false, error: saved.detail };
+                      },
+                    )
+                  : await executeGoogleDriveToolCall(
                     connectorOwner,
                     tc.function.name,
                     args,

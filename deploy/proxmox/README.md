@@ -99,6 +99,12 @@ Pak v Nastavení → Konektory → Google Drive → **Add**, a v jeho **Manage**
 **Add files from Google Drive**: Mike vidí jen soubory, které vybereš nebo
 sám vytvoří (scope `drive.file`).
 
+Aby asistent našel na Disku cokoli (ne jen vybrané soubory), je v `.env`
+`GOOGLE_DRIVE_READ_WHOLE_DRIVE=true` a na souhlasové obrazovce v Data access
+přidaný scope `drive.readonly`. Pak v Konektorech Google Drive smazat a přidat
+znovu. V projektovém chatu asistent umí soubor z Disku uložit do dokumentů
+projektu (`google_drive_import_to_project`).
+
 ## Tunel
 
 V CT 102, `/etc/cloudflared/config.yml`, tunel `dawmain-databaze`:
