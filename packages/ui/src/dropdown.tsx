@@ -3,7 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import * as DropdownPrimitive from "@radix-ui/react-dropdown-menu";
-import { Check } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { LIQUID_GLASS_FLOAT_CLASS } from "./LiquidGlassUI";
@@ -196,6 +196,53 @@ export const DropdownCheckboxItem = React.forwardRef<
                 </DropdownPrimitive.ItemIndicator>
             </span>
         </DropdownPrimitive.CheckboxItem>
+    );
+});
+
+/** A nested menu: `DropdownSubTrigger` opens `DropdownSubContent` beside it. */
+export const DropdownSub = DropdownPrimitive.Sub;
+
+export const DropdownSubTrigger = React.forwardRef<
+    React.ElementRef<typeof DropdownPrimitive.SubTrigger>,
+    React.ComponentPropsWithoutRef<typeof DropdownPrimitive.SubTrigger>
+>(function DropdownSubTrigger({ className, children, ...props }, ref) {
+    return (
+        <DropdownPrimitive.SubTrigger
+            ref={ref}
+            data-slot="dropdown-sub-trigger"
+            className={mergeClasses(
+                DROPDOWN_ITEM_CLASS,
+                "data-[state=open]:text-gray-900",
+                className,
+            )}
+            {...props}
+        >
+            {children}
+            <ChevronRight aria-hidden="true" className="ml-auto h-3.5 w-3.5" />
+        </DropdownPrimitive.SubTrigger>
+    );
+});
+
+export const DropdownSubContent = React.forwardRef<
+    React.ElementRef<typeof DropdownPrimitive.SubContent>,
+    React.ComponentPropsWithoutRef<typeof DropdownPrimitive.SubContent>
+>(function DropdownSubContent({ className, sideOffset = 4, ...props }, ref) {
+    return (
+        <DropdownPrimitive.Portal>
+            <DropdownPrimitive.SubContent
+                ref={ref}
+                data-slot="dropdown-sub-content"
+                sideOffset={sideOffset}
+                className={mergeClasses(
+                    DROPDOWN_CHROME_CLASS,
+                    DROPDOWN_Z_INDEX_CLASS,
+                    DROPDOWN_ROWS_CLASS,
+                    "max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] overflow-x-hidden overflow-y-auto p-1",
+                    className,
+                )}
+                {...props}
+            />
+        </DropdownPrimitive.Portal>
     );
 });
 

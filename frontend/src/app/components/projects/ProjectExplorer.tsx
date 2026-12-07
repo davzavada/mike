@@ -12,18 +12,21 @@ import {
     useState,
 } from "react";
 import {
+    ArrowRight,
     ChevronRight,
     ChevronDown,
     Download,
+    FileText,
     Loader2,
+    MessageSquare,
     Pencil,
+    Table2,
     Trash2,
 } from "lucide-react";
 import type {
     Document,
     Folder as ProjectFolder,
 } from "@/app/components/shared/types";
-import { documentContextMenuItems } from "@/app/components/shared/DocumentTabActions";
 import { FileTypeIcon } from "@/app/components/shared/FileTypeIcon";
 import {
     ProjectSvgIcon,
@@ -32,6 +35,10 @@ import {
 import {
     DropdownAtPoint,
     DropdownItem,
+    DropdownSeparator,
+    DropdownSub,
+    DropdownSubContent,
+    DropdownSubTrigger,
 } from "@mike/ui";
 import {
     notifyMoveFailure,
@@ -47,6 +54,8 @@ interface Props {
     selectedDocId?: string | null;
     onDocClick: (doc: Document) => void;
     onAddToChat?: (doc: Document) => void;
+    /** Starts a tabular review with this document preselected. */
+    onAddToReview?: (doc: Document) => void;
     onDownloadDoc?: (doc: Document) => Promise<void>;
     onDownloadFolder?: (folder: ProjectFolder) => Promise<void>;
     downloading?: boolean;
@@ -83,6 +92,7 @@ export const ProjectExplorer = forwardRef<ProjectExplorerHandle, Props>(function
     selectedDocId,
     onDocClick,
     onAddToChat,
+    onAddToReview,
     onDownloadDoc,
     onDownloadFolder,
     downloading = false,
@@ -99,6 +109,28 @@ export const ProjectExplorer = forwardRef<ProjectExplorerHandle, Props>(function
     const directory = useMemo(() => indexFolderDirectory(
         folders, documents, document => document.folder_id ?? null,
     ), [folders, documents]);
+    // "Move to" lists every folder by its path, root first.
+    const folderPaths = useMemo(() => {
+        const byId = new Map(folders.map((folder) => [folder.id, folder]));
+        const pathOf = (folder: ProjectFolder): string => {
+            const names = [folder.name];
+            const seen = new Set([folder.id]);
+            let parent = folder.parent_folder_id
+                ? byId.get(folder.parent_folder_id)
+                : undefined;
+            while (parent && !seen.has(parent.id)) {
+                seen.add(parent.id);
+                names.unshift(parent.name);
+                parent = parent.parent_folder_id
+                    ? byId.get(parent.parent_folder_id)
+                    : undefined;
+            }
+            return names.join(" / ");
+        };
+        return folders
+            .map((folder) => ({ id: folder.id, path: pathOf(folder) }))
+            .sort((a, b) => a.path.localeCompare(b.path));
+    }, [folders]);
     const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
     const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
     const [creatingIn, setCreatingIn] = useState<string | null | undefined>(undefined);
@@ -505,29 +537,121 @@ export const ProjectExplorer = forwardRef<ProjectExplorerHandle, Props>(function
                 <DropdownAtPoint
                     point={{ x: contextMenu.x, y: contextMenu.y }}
                     onClose={() => setContextMenu(null)}
-                    className="w-44"
+                    className="w-52"
                 >
-                    {contextDocument && documentContextMenuItems({
-                        onOpen: () => onDocClick(contextDocument),
-                        onAddToChat: onAddToChat ? () => onAddToChat(contextDocument) : undefined,
-                        onDownload: onDownloadDoc ? () => onDownloadDoc(contextDocument) : undefined,
-                        onRename: onRenameDoc ? () => {
-                            setRenameValue(contextDocument.filename);
-                            setRenamingDocId(contextDocument.id);
-                        } : undefined,
-                        onDelete: onDeleteDoc ? () => onDeleteDoc(contextDocument.id) : undefined,
-                        addToChatDisabled, downloading,
-                    }).map(({ label, icon: Icon, onSelect, disabled, variant }) => (
-                        <DropdownItem
-                            key={label}
-                            disabled={disabled}
-                            variant={variant === "danger" ? "destructive" : "default"}
-                            onSelect={onSelect}
-                        >
-                            {Icon && <Icon aria-hidden="true" className="h-3.5 w-3.5" />}
-                            {label}
-                        </DropdownItem>
-                    ))}
+                    {contextDocument && (
+                        <>
+                            {onAddToChat && (
+                                <DropdownItem
+                                    disabled={addToChatDisabled}
+                                    onSelect={() => onAddToChat(contextDocument)}
+                                >
+                                    <MessageSquare aria-hidden="true" className="h-3.5 w-3.5" />
+                                    Add to Agent
+                                </DropdownItem>
+                            )}
+                            {onAddToReview && (
+                                <DropdownItem
+                                    onSelect={() => onAddToReview(contextDocument)}
+                                >
+                                    <Table2 aria-hidden="true" className="h-3.5 w-3.5" />
+                                    Add to Tabular Review
+                                </DropdownItem>
+                            )}
+                            {(onAddToChat || onAddToReview) && <DropdownSeparator />}
+                            <DropdownItem onSelect={() => onDocClick(contextDocument)}>
+                                <FileText aria-hidden="true" className="h-3.5 w-3.5" />
+                                Open
+                            </DropdownItem>
+                            {onDownloadDoc && (
+                                <DropdownItem
+                                    disabled={downloading}
+                                    onSelect={() => void onDownloadDoc(contextDocument)}
+                                >
+                                    <Download aria-hidden="true" className="h-3.5 w-3.5" />
+                                    Download
+                                </DropdownItem>
+                            )}
+                            {(onMoveDoc || onCreateFolder || onRenameDoc) && <DropdownSeparator />}
+                            {onMoveDoc && (
+                                <DropdownSub>
+                                    <DropdownSubTrigger>
+                                        <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                                        Move to
+                                    </DropdownSubTrigger>
+                                    <DropdownSubContent className="w-56">
+                                        <DropdownItem
+                                            disabled={!contextDocument.folder_id}
+                                            onSelect={() =>
+                                                void moveAndReport("doc", contextDocument.id, null)
+                                            }
+                                        >
+                                            <ProjectSvgIcon className="h-3.5 w-3.5 shrink-0" />
+                                            <span className="truncate">
+                                                {projectName || "Project"}
+                                            </span>
+                                        </DropdownItem>
+                                        {folderPaths.map((folder) => (
+                                            <DropdownItem
+                                                key={folder.id}
+                                                disabled={folder.id === contextDocument.folder_id}
+                                                title={folder.path}
+                                                onSelect={() =>
+                                                    void moveAndReport(
+                                                        "doc",
+                                                        contextDocument.id,
+                                                        folder.id,
+                                                    )
+                                                }
+                                            >
+                                                <SubfolderSvgIcon className="h-3.5 w-3.5 shrink-0" />
+                                                <span className="break-words">{folder.path}</span>
+                                            </DropdownItem>
+                                        ))}
+                                    </DropdownSubContent>
+                                </DropdownSub>
+                            )}
+                            {onCreateFolder && (
+                                <DropdownItem
+                                    onSelect={() => {
+                                        if (contextMenu.parentId) {
+                                            setExpandedIds((prev) =>
+                                                new Set([...prev, contextMenu.parentId!]),
+                                            );
+                                        }
+                                        setCreatingIn(contextMenu.parentId);
+                                        setNewFolderName("");
+                                    }}
+                                >
+                                    <SubfolderSvgIcon className="h-3.5 w-3.5 shrink-0" />
+                                    New subfolder
+                                </DropdownItem>
+                            )}
+                            {onRenameDoc && (
+                                <DropdownItem
+                                    onSelect={() => {
+                                        setRenameValue(contextDocument.filename);
+                                        setRenamingDocId(contextDocument.id);
+                                    }}
+                                >
+                                    <Pencil aria-hidden="true" className="h-3.5 w-3.5" />
+                                    Rename
+                                </DropdownItem>
+                            )}
+                            {onDeleteDoc && (
+                                <>
+                                    <DropdownSeparator />
+                                    <DropdownItem
+                                        variant="destructive"
+                                        onSelect={() => void onDeleteDoc(contextDocument.id)}
+                                    >
+                                        <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
+                                        Delete
+                                    </DropdownItem>
+                                </>
+                            )}
+                        </>
+                    )}
                     {contextFolder && onDownloadFolder && (
                         <DropdownItem
                             disabled={downloading}

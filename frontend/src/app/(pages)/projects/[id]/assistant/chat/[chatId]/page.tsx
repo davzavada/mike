@@ -66,6 +66,7 @@ import {
 } from "@/app/lib/projectDragTypes";
 import { useExplorerDownload } from "@/app/hooks/useExplorerDownload";
 import { useChatHistoryContext } from "@/app/contexts/ChatHistoryContext";
+import { useOptionalProjectWorkspace } from "@/app/components/projects/ProjectWorkspace";
 import {
     ProjectExplorer,
     type ProjectExplorerHandle,
@@ -191,6 +192,7 @@ export default function ProjectAssistantChatPage({ params }: Props) {
     const router = useRouter();
 
     const explorerDownload = useExplorerDownload();
+    const projectWorkspace = useOptionalProjectWorkspace();
 
     const [project, setProject] = useState<Project | null>(null);
     const [projectLoaded, setProjectLoaded] = useState(false);
@@ -1575,6 +1577,14 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                                 downloading={explorerDownload.downloading}
                                 onAddToChat={(document) =>
                                     addDocToChat(document)
+                                }
+                                onAddToReview={
+                                    projectWorkspace
+                                        ? (document) =>
+                                              projectWorkspace.openNewReview([
+                                                  document.id,
+                                              ])
+                                        : undefined
                                 }
                                 addToChatDisabled={!canSendChat}
                                 onCreateFolder={
