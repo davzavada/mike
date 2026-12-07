@@ -12,7 +12,7 @@ import {
     useRef,
     useState,
 } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
     ArrowUpRight,
     ChevronLeft,
@@ -265,6 +265,13 @@ export default function ProjectAssistantChatPage({ params }: Props) {
         Boolean(searchParams.get("add")),
     );
     const [explorerCollapsed, setExplorerCollapsed] = useState(classicLayout);
+    // The project's Files view (`/projects/:id/files`): the explorer beside
+    // the project's start page, with no document viewer until a document is
+    // opened. Read once, so starting a chat there keeps the layout.
+    const pathname = usePathname();
+    const [filesHome] = useState(
+        () => pathname === `/projects/${projectId}/files`,
+    );
     const workspaceRef = useRef<HTMLDivElement>(null);
 
     // "Add to Agent" on a project file opens this page with `?add=<ids>`:
@@ -339,7 +346,8 @@ export default function ProjectAssistantChatPage({ params }: Props) {
 
     // Tabs
     const [tabs, setTabs] = useState<ProjectDocumentTab[]>([]);
-    const showDocumentPanel = !classicLayout || tabs.length > 0;
+    const showDocumentPanel =
+        (!classicLayout && !filesHome) || tabs.length > 0;
     const [activeTabId, setActiveTabId] = useState<string | null>(null);
     const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
     const [resolvingEdits, setResolvingEdits] = useState<
@@ -1674,6 +1682,7 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                 onOpenSideChat={sideChatOpen ? undefined : handleOpenSideChat}
                 onCloseSideChat={sideChatOpen ? handleCloseSideChat : undefined}
                 onAskInSideChat={askInSideChat}
+                projectHome={filesHome}
             />
             {sideChatId !== null && (
                 <>

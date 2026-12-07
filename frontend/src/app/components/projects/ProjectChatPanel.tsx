@@ -40,6 +40,7 @@ import {
     type ChatInputHandle,
 } from "@/app/components/assistant/ChatInput";
 import { ChatInputPrompt } from "@/app/components/assistant/ChatInputPrompt";
+import { ProjectHome } from "./ProjectHome";
 import { ResponseSelectionMenuUI, MikeIcon } from "@mike/ui";
 import { ChatPanelHeader } from "@/app/components/shared/ChatPanelHeader";
 import { HeaderActionsMenu } from "@/app/components/shared/HeaderActionsMenu";
@@ -155,6 +156,13 @@ interface Props {
     /** A passage quoted from the chat beside this one, for the composer. */
     incomingExcerpt?: { id: number; excerpt: MessageExcerpt } | null;
     onIncomingExcerptAdded?: () => void;
+    /**
+     * Show the project's start page (its name, recent files and chats, with
+     * the composer in the middle) while this panel holds a new, empty chat.
+     */
+    projectHome?: boolean;
+    /** Opens the project's full file list, from the start page. */
+    onOpenFileList?: () => void;
 }
 
 /** One of the IDE's chat panels: its thread, header, and composer. */
@@ -200,6 +208,8 @@ export function ProjectChatPanel({
     onAskInSideChat,
     incomingExcerpt,
     onIncomingExcerptAdded,
+    projectHome = false,
+    onOpenFileList,
 }: Props) {
     const router = useRouter();
     const { user, authLoading } = useAuth();
@@ -610,6 +620,44 @@ export function ProjectChatPanel({
     const resolvingDocumentIds = useMemo(() => new Set(Object.values(resolvingEdits)), [resolvingEdits]);
     const isDocReloading = useCallback((id: string) => resolvingDocumentIds.has(id), [resolvingDocumentIds]);
 
+    const composer = (
+        <ChatInputPrompt
+            messages={messages}
+            chatKey={activeChatId}
+            canSend={canSendChat}
+            chatLoading={!chatLoaded}
+            onSubmit={(response, content, files, onAccepted) =>
+                handleSubmit(
+                    { role: "user", content, files },
+                    { askInputsResponse: response, onAccepted },
+                )
+            }
+            onCancel={cancel}
+        >
+            <ChatInput
+                key={`${activeChatId || "new"}:${composerResetKey}`}
+                ref={chatInputRef}
+                onSubmit={handleSubmit}
+                onCancel={cancel}
+                isLoading={isResponseLoading}
+                chatKey={activeChatId}
+                chatModel={chatModel}
+                chatReasoningLevel={chatReasoningLevel}
+                canSend={canSendChat}
+                chatLoading={!chatLoaded}
+                enableGlobalFileDrop={false}
+                dropUploadsToProject={false}
+                projectId={projectId}
+                onDocumentClick={onDocClick}
+                projectName={project?.name}
+                projectCmNumber={project?.cm_number}
+            />
+        </ChatInputPrompt>
+    );
+    // The start page holds the composer itself until the first message.
+    const showProjectHome =
+        projectHome && !isSideChat && chatLoaded && messages.length === 0;
+
     return (
         <>
             <div
@@ -779,6 +827,19 @@ export function ProjectChatPanel({
                             ))}
                         </div>
                     </div>
+                ) : showProjectHome ? (
+                    <ProjectHome
+                        project={project}
+                        chats={chats}
+                        chatsLoading={chatsLoading}
+                        composer={composerReady ? composer : null}
+                        onOpenDocument={onDocClick}
+                        onOpenChat={navigateToChat}
+                        onOpenFileList={
+                            onOpenFileList ??
+                            (() => router.push(`/projects/${projectId}`))
+                        }
+                    />
                 ) : messages.length === 0 ? (
                     <div className="flex-1 flex flex-col min-h-0">
                         <AssistantGreeting username={username} />
@@ -890,7 +951,7 @@ export function ProjectChatPanel({
                         chatInputRef.current?.addExcerpt(excerpt)
                     }
                 />
-                {composerReady && (
+                {composerReady && !showProjectHome && (
                     <div className="absolute bottom-3 left-3 right-3 z-30">
                         <div className="pointer-events-none absolute -bottom-3 inset-x-0 z-0 h-7 bg-app-surface" />
                         <div
@@ -899,38 +960,7 @@ export function ProjectChatPanel({
                                 width === undefined && "mx-auto max-w-3xl",
                             )}
                         >
-                            <ChatInputPrompt
-                                messages={messages}
-                                chatKey={activeChatId}
-                                canSend={canSendChat}
-                                chatLoading={!chatLoaded}
-                                onSubmit={(response, content, files, onAccepted) =>
-                                    handleSubmit(
-                                        { role: "user", content, files },
-                                        { askInputsResponse: response, onAccepted },
-                                    )
-                                }
-                                onCancel={cancel}
-                            >
-                                <ChatInput
-                                    key={`${activeChatId || "new"}:${composerResetKey}`}
-                                    ref={chatInputRef}
-                                    onSubmit={handleSubmit}
-                                    onCancel={cancel}
-                                    isLoading={isResponseLoading}
-                                    chatKey={activeChatId}
-                                    chatModel={chatModel}
-                                    chatReasoningLevel={chatReasoningLevel}
-                                    canSend={canSendChat}
-                                    chatLoading={!chatLoaded}
-                                    enableGlobalFileDrop={false}
-                                    dropUploadsToProject={false}
-                                    projectId={projectId}
-                                    onDocumentClick={onDocClick}
-                                    projectName={project?.name}
-                                    projectCmNumber={project?.cm_number}
-                                />
-                            </ChatInputPrompt>
+                            {composer}
                         </div>
                     </div>
                 )}
