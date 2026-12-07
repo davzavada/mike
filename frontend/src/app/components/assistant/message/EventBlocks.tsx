@@ -10,6 +10,7 @@ import {
     useAssistantDraft,
     type DraftState,
 } from "./DraftSaveAs";
+import { ReplaceOriginalButton, useOriginalState } from "./ReplaceOriginal";
 import {
     EventDisclosureButton,
     EventLabel,
@@ -437,6 +438,8 @@ export function DocDownloadBlock({
     isReloading = false,
     draft,
     onDraftSaved,
+    replaces,
+    onReplaced,
 }: {
     filename: string;
     download_url: string;
@@ -451,6 +454,10 @@ export function DocDownloadBlock({
     draft?: { documentId: string; versionId: string } | null;
     /** The draft was saved over the original or as a new document. */
     onDraftSaved?: (state: DraftState, newDocumentId: string | null) => void;
+    /** A converted document (save_as_pdf): offers to replace its original. */
+    replaces?: { document_id: string; filename: string } | null;
+    /** The original was deleted, so the project's documents changed. */
+    onReplaced?: () => void;
 }) {
     const extMatch = filename.match(/\.(\w+)$/);
     const rawBasename = extMatch
@@ -497,7 +504,17 @@ export function DocDownloadBlock({
         draft?.versionId ?? null,
         !!draft,
     );
-    const statusLabel = draft && draftState ? DRAFT_STATE_LABELS[draftState] : null;
+    const [originalState, setOriginalState] = useOriginalState(
+        replaces?.document_id ?? null,
+    );
+    const statusLabel =
+        draft && draftState
+            ? DRAFT_STATE_LABELS[draftState]
+            : replaces
+              ? originalState === "replaced"
+                  ? `Replaced ${displayFilename(replaces.filename)}`
+                  : `Converted from ${displayFilename(replaces.filename)}`
+              : null;
 
     // Scale with the chat column rather than the viewport: a docked panel
     // can be narrow on a wide screen. The name truncates beside the download
@@ -520,7 +537,31 @@ export function DocDownloadBlock({
     );
 
     const draftOpen = !!draft && draftState === "draft" && !spinning;
-    const downloadIcon = draftOpen ? (
+    const canReplace =
+        !!replaces && !draft && originalState === "present" && !spinning;
+    const downloadIcon = canReplace ? (
+        <div className="shrink-0 flex items-center gap-1 pr-2 @md:pr-3">
+            <ReplaceOriginalButton
+                original={{
+                    documentId: replaces.document_id,
+                    filename: replaces.filename,
+                }}
+                convertedFilename={filename}
+                onReplaced={() => {
+                    setOriginalState("replaced");
+                    onReplaced?.();
+                }}
+            />
+            <button
+                type="button"
+                onClick={handleDownload}
+                aria-label={`Download ${filename}`}
+                className="flex items-center rounded-md p-2 text-gray-500 transition-colors hover:bg-white/55 hover:text-gray-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+                <Download className="size-3 @md:size-[13px]" />
+            </button>
+        </div>
+    ) : draftOpen ? (
         <div className="shrink-0 flex items-center pr-3 @md:pr-4">
             <DraftSaveAsMenu
                 documentId={draft.documentId}

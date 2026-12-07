@@ -874,6 +874,7 @@ export async function runLLMStream(params: {
         document_id: dl.document_id,
         version_id: dl.version_id,
         version_number: dl.version_number ?? null,
+        ...(dl.replaces ? { replaces: dl.replaces } : {}),
       });
     }
     for (const r of completed.docsReplicated) {

@@ -1461,6 +1461,35 @@ describe("document frames", () => {
     ]);
   });
 
+  it("keeps the original a converted document can replace", async () => {
+    expect(
+      await eventsOf([
+        { type: "doc_created_start", filename: "Term sheet.pdf" },
+        {
+          type: "doc_created",
+          filename: "Term sheet.pdf",
+          download_url: "/single-documents/pdf-1/file",
+          document_id: "pdf-1",
+          version_id: "ver-1",
+          version_number: 1,
+          replaces: { document_id: "docx-1", filename: "Term sheet.docx" },
+        },
+      ]),
+    ).toEqual([
+      {
+        type: "doc_created",
+        filename: "Term sheet.pdf",
+        download_url: "/single-documents/pdf-1/file",
+        document_id: "pdf-1",
+        version_id: "ver-1",
+        version_number: 1,
+        replaces: { document_id: "docx-1", filename: "Term sheet.docx" },
+        isStreaming: false,
+      },
+      thinking,
+    ]);
+  });
+
   it("omits version details a created document did not report", async () => {
     expect(
       await eventsOf([

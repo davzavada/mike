@@ -1270,6 +1270,8 @@ function AssistantMessageImpl({
                                         filename={e.filename}
                                         download_url={e.download_url}
                                         versionNumber={versionNumber}
+                                        replaces={e.replaces ?? null}
+                                        onReplaced={onDraftSaved}
                                         onOpen={
                                             canOpen
                                                 ? () =>

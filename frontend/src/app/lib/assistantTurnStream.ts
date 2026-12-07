@@ -1383,6 +1383,18 @@ export async function consumeAssistantTurnStream(
               if (typeof data.version_number === "number") {
                 next.version_number = data.version_number as number;
               }
+              const replaces = data.replaces as
+                | { document_id?: unknown; filename?: unknown }
+                | undefined;
+              if (
+                typeof replaces?.document_id === "string" &&
+                typeof replaces.filename === "string"
+              ) {
+                next.replaces = {
+                  document_id: replaces.document_id,
+                  filename: replaces.filename,
+                };
+              }
               return next;
             },
           );

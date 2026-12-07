@@ -521,6 +521,11 @@ export type AssistantEvent =
       document_id?: string;
       version_id?: string;
       version_number?: number | null;
+      /**
+       * The document this one was converted from (save_as_pdf). The card
+       * offers to replace it, which deletes it once the user confirms.
+       */
+      replaces?: { document_id: string; filename: string };
     }
   | { type: "doc_download"; filename: string; download_url: string }
   | {
