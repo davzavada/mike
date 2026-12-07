@@ -20,9 +20,9 @@ describe("PreResponseWrapperUI", () => {
 
         const toggle = screen.getByRole("button", { name: "Working" });
         expect(toggle).toHaveAttribute("aria-expanded", "true");
-        expect(toggle).toHaveClass("text-[13px]");
+        expect(toggle).toHaveClass("text-xs");
         expect(screen.getByText("Reading document").parentElement).toHaveClass(
-            "gap-4",
+            "gap-1.5",
         );
 
         await user.click(toggle);

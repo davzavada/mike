@@ -9,37 +9,45 @@ function EventConnector() {
         <div
             aria-hidden="true"
             data-slot="event-connector"
-            className="absolute left-[3px] top-[14px] h-[calc(100%+10px)] w-[1px] -translate-x-1/2 bg-gray-300"
+            className="absolute w-px bg-gray-200 top-[13px] left-[3px] translate-x-[-50%] h-full"
         />
     );
 }
 
-function DocumentEventBlockUI({
-    children,
+/**
+ * One step of the activity timeline: a small dot and a compact label. Dots
+ * are quiet grays (darker for a finished step, lighter for a neutral or
+ * stopped one); only a failure is red, so only failures draw the eye.
+ */
+export function EventBlockUI({
     showConnector,
     isStreaming,
     dotColor = "green",
+    children,
 }: {
-    children: ReactNode;
     showConnector?: boolean;
     isStreaming?: boolean;
     dotColor?: EventDotColor;
+    children: ReactNode;
 }) {
-    const dotColorClass =
+    const dot =
         dotColor === "green"
-            ? "bg-green-400 shadow-[0_1px_3px_rgba(15,23,42,0.15),inset_0_1px_0_rgba(255,255,255,0.5)]"
+            ? { state: "done", className: "bg-gray-400" }
             : dotColor === "red"
-              ? "bg-red-400 shadow-[0_1px_3px_rgba(15,23,42,0.15),inset_0_1px_0_rgba(255,255,255,0.5)]"
-              : "bg-gray-500 shadow-[0_1px_3px_rgba(15,23,42,0.15)]";
-
+              ? { state: "failed", className: "bg-red-400" }
+              : { state: "neutral", className: "bg-gray-300" };
     return (
-        <div className="relative flex items-start font-serif text-[13px] text-gray-500">
+        <div className="relative flex items-start text-xs leading-5 text-gray-500">
             {showConnector && <EventConnector />}
             {isStreaming ? (
-                <div className="mt-2 h-1.5 w-1.5 shrink-0 animate-spin rounded-full border border-gray-400 border-t-transparent" />
+                <div
+                    data-dot="running"
+                    className="mt-[7px] size-1.5 shrink-0 rounded-full border border-gray-400 border-t-transparent animate-spin"
+                />
             ) : (
                 <div
-                    className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${dotColorClass}`}
+                    data-dot={dot.state}
+                    className={`mt-[7px] size-1.5 shrink-0 rounded-full ${dot.className}`}
                 />
             )}
             <div className="ml-2 min-w-0 flex-1 whitespace-normal break-words">
@@ -107,7 +115,7 @@ export function DocReadBlockUI({
 }) {
 
     return (
-        <DocumentEventBlockUI
+        <EventBlockUI
             showConnector={showConnector}
             isStreaming={isStreaming}
             dotColor={interrupted ? "gray" : "green"}
@@ -127,7 +135,7 @@ export function DocReadBlockUI({
                     <span>...</span>
                 ) : null}
             </div>
-        </DocumentEventBlockUI>
+        </EventBlockUI>
     );
 }
 
@@ -156,7 +164,7 @@ export function DocFindBlockUI({
             : ` (${totalMatches} ${totalMatches === 1 ? "match" : "matches"})`;
 
     return (
-        <DocumentEventBlockUI
+        <EventBlockUI
             showConnector={showConnector}
             isStreaming={isStreaming}
             dotColor={!interrupted && totalMatches > 0 ? "green" : "gray"}
@@ -180,7 +188,7 @@ export function DocFindBlockUI({
                 )}
                 {isStreaming && "..."}
             </span>
-        </DocumentEventBlockUI>
+        </EventBlockUI>
     );
 }
 
@@ -206,7 +214,7 @@ export function DocEditBlockUI({
     labelTone?: "default" | "error";
 }) {
     return (
-        <DocumentEventBlockUI
+        <EventBlockUI
             showConnector={showConnector}
             isStreaming={isStreaming}
             dotColor={dotColor}
@@ -227,6 +235,6 @@ export function DocEditBlockUI({
                 </span>
             )}
             {detail && <span className="ml-1 text-gray-400">{detail}</span>}
-        </DocumentEventBlockUI>
+        </EventBlockUI>
     );
 }

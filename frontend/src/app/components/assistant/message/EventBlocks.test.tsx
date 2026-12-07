@@ -212,13 +212,13 @@ describe("stopped reads, finds and CourtListener calls", () => {
         expect(screen.getByText(/2 matches/)).toBeInTheDocument();
     });
 
-    it("gives a stopped CourtListener call a gray dot, not a green one", () => {
+    it("gives a stopped CourtListener call a light dot, not a finished one", () => {
         const { container } = render(
             <CourtListenerBlock label="Case law search stopped" interrupted />,
         );
         expect(screen.getByText("Case law search stopped")).toBeInTheDocument();
-        expect(container.querySelector(".bg-gray-500")).not.toBeNull();
-        expect(container.querySelector(".bg-green-400")).toBeNull();
+        expect(container.querySelector('[data-dot="neutral"]')).not.toBeNull();
+        expect(container.querySelector('[data-dot="done"]')).toBeNull();
     });
 });
 

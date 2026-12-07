@@ -194,7 +194,7 @@ function SubagentDetails({
             aria-label={event.title || "Subagent"}
             // Flat light grey, no border or shadow: a recessed area for the
             // subagent's work rather than another raised card.
-            className="mt-2 flex flex-col gap-4 rounded-xl bg-gray-100/70 px-3 py-2"
+            className="mt-2 flex flex-col gap-1.5 rounded-xl bg-gray-100/70 px-3 py-2"
         >
             {/* The selected pill names the subagent, so the details open on
                 its status, sized and coloured like the timeline's
