@@ -286,7 +286,9 @@ it("assembles the person's connectors for the organization a conversation is in"
   await runLLMStream({ ...baseParams(), db: fake.db, orgId: "firm" });
   const owner = { userId: baseParams().userId, orgId: "firm" };
   expect(buildUserMcpTools).toHaveBeenCalledWith(owner, fake.db);
-  expect(buildGoogleDriveTools).toHaveBeenCalledWith(owner, fake.db);
+  expect(buildGoogleDriveTools).toHaveBeenCalledWith(owner, fake.db, {
+    projectId: undefined,
+  });
   expect(buildGoogleWorkspaceTools).toHaveBeenCalledWith(owner, fake.db);
   expect(advertisedToolNames()).toContain("mcp_firm_search");
   fake.done();

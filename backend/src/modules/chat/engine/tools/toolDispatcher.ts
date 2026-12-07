@@ -54,9 +54,13 @@ import {
   type ToolCallBatchResult,
 } from "./toolBatchResult";
 import {
+  GOOGLE_DRIVE_IMPORT_TOOL,
   GOOGLE_DRIVE_TOOL_PREFIX,
+  executeGoogleDriveImportToolCall,
   executeGoogleDriveToolCall,
 } from "../../../../lib/integrations/googleDrive";
+import { importGoogleDriveFiles } from "../../../imports/imports.service";
+import { saveDocumentAsPdf } from "./saveAsPdf";
 import {
   type DocStore,
   type DocIndex,
@@ -675,7 +679,26 @@ export async function runToolCalls(
                     args,
                     db,
                   )
-                : await executeGoogleDriveToolCall(
+                : tc.function.name === GOOGLE_DRIVE_IMPORT_TOOL && projectId
+                  ? await executeGoogleDriveImportToolCall(
+                      connectorOwner,
+                      args,
+                      db,
+                      async (fileIds) => {
+                        const saved = await importGoogleDriveFiles(db, {
+                          userId,
+                          userEmail: options.userEmail ?? undefined,
+                          projectId,
+                          folderId: null,
+                          fileIds,
+                        });
+                        if (saved.ok)
+                          return { ok: true, files: saved.data.files };
+                        if (saved.kind === "error") throw saved.error;
+                        return { ok: false, error: saved.detail };
+                      },
+                    )
+                  : await executeGoogleDriveToolCall(
                     connectorOwner,
                     tc.function.name,
                     args,
@@ -2086,6 +2109,53 @@ export async function runToolCalls(
               error: result.error,
             }),
           });
+        }
+      }
+    } else if (tc.function.name === "save_as_pdf" && docIndex) {
+      const rawDocId = typeof args.doc_id === "string" ? args.doc_id : "";
+      const label = resolveDocLabel(rawDocId, docStore, docIndex) ?? rawDocId;
+      const info = docStore.get(label);
+      const indexed = docIndex[label];
+      const respond = (content: Record<string, unknown>) =>
+        toolResults.push({
+          role: "tool",
+          tool_call_id: tc.id,
+          content: JSON.stringify(content),
+        });
+      if (!projectId) {
+        respond({
+          ok: false,
+          error: "Saving as PDF is only available in a project chat.",
+        });
+      } else if (!info || !indexed) {
+        respond({
+          ok: false,
+          error: `Document '${rawDocId}' is not available in this chat.`,
+        });
+      } else {
+        try {
+          const result = await saveDocumentAsPdf(db, {
+            userId,
+            userEmail: options.userEmail ?? undefined,
+            projectId,
+            documentId: indexed.document_id,
+            filename: info.filename,
+            newFilename:
+              typeof args.new_filename === "string" ? args.new_filename : null,
+            replaceOriginal: args.replace_original === true,
+          });
+          respond(
+            result.ok
+              ? {
+                  ...result,
+                  saved_to: "project_documents",
+                  note: "The PDF is being processed and appears in the project's documents shortly.",
+                }
+              : result,
+          );
+        } catch (e) {
+          console.error("[save-as-pdf] failed", reportToolFailure(e));
+          respond({ ok: false, error: "save_as_pdf failed" });
         }
       }
     } else if (tc.function.name === "replicate_document" && docIndex) {

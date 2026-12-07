@@ -6,6 +6,7 @@ import {
     buildGoogleDriveTools,
     createGoogleDrivePickerSession,
     driveScopeGrants,
+    executeGoogleDriveImportToolCall,
     executeGoogleDriveToolCall,
     getGoogleDriveStatus,
     startGoogleDriveOAuth,
@@ -115,6 +116,18 @@ describe("startGoogleDriveOAuth", () => {
         expect(inserts[0].table).toBe("google_workspace_oauth_states");
         expect(inserts[0].row.provider).toBe("google-drive");
     });
+
+    it("also asks for drive.readonly when the server opts into whole-Drive reads", async () => {
+        vi.stubEnv("GOOGLE_DRIVE_READ_WHOLE_DRIVE", "true");
+        const { authorizationUrl } = await startGoogleDriveOAuth(
+            personalConnectorOwner("user-1"),
+            "https://app.test/cb",
+            makeDb({}),
+        );
+        expect(new URL(authorizationUrl).searchParams.get("scope")).toBe(
+            `openid email ${GOOGLE_DRIVE_SCOPE} ${GOOGLE_DRIVE_READONLY_SCOPE}`,
+        );
+    });
 });
 
 describe("driveScopeGrants", () => {
@@ -127,6 +140,13 @@ describe("driveScopeGrants", () => {
         expect(driveScopeGrants(`openid email ${scope}`, "read")).toBe(read);
         expect(driveScopeGrants(`openid email ${scope}`, "write")).toBe(write);
         expect(driveScopeGrants(`openid email ${scope}`, "picker")).toBe(picker);
+    });
+
+    it("never offers the Picker a token that also reads the whole Drive", () => {
+        const both = `openid email ${GOOGLE_DRIVE_SCOPE} ${GOOGLE_DRIVE_READONLY_SCOPE}`;
+        expect(driveScopeGrants(both, "read")).toBe(true);
+        expect(driveScopeGrants(both, "write")).toBe(true);
+        expect(driveScopeGrants(both, "picker")).toBe(false);
     });
 });
 
@@ -227,6 +247,7 @@ describe("getGoogleDriveStatus", () => {
             ["google_drive_search", false, true],
             ["google_drive_read_file", false, true],
             ["google_drive_list_recent", false, true],
+            ["google_drive_import_to_project", false, true],
         ]);
     });
 
@@ -273,6 +294,7 @@ describe("getGoogleDriveStatus", () => {
             ["google_drive_search", false, true],
             ["google_drive_read_file", false, true],
             ["google_drive_list_recent", false, true],
+            ["google_drive_import_to_project", false, true],
         ]);
     });
 
@@ -325,6 +347,85 @@ describe("buildGoogleDriveTools", () => {
             "google_drive_read_file",
             "google_drive_list_recent",
         ]);
+    });
+
+    it("offers saving to the project only in a project conversation", async () => {
+        const db = makeDb({ tokenRow: encryptedTokenRow() });
+        const names = async (projectId?: string) =>
+            ((await buildGoogleDriveTools(personalConnectorOwner("user-1"), db, { projectId })) as {
+                function: { name: string };
+            }[]).map((t) => t.function.name);
+        expect(await names()).not.toContain("google_drive_import_to_project");
+        expect(await names("project-1")).toContain("google_drive_import_to_project");
+    });
+
+    it("tells the model a whole-Drive connection is not limited to picked files", async () => {
+        const describe = async (scope: string) =>
+            ((await buildGoogleDriveTools(
+                personalConnectorOwner("user-1"),
+                makeDb({ tokenRow: encryptedTokenRow({ scope }) }),
+            )) as { function: { name: string; description: string } }[]).find(
+                (t) => t.function.name === "google_drive_search",
+            )!.function.description;
+        expect(await describe(GOOGLE_DRIVE_SCOPE)).toMatch(/Add files from Google Drive/);
+        const whole = await describe(`${GOOGLE_DRIVE_SCOPE} ${GOOGLE_DRIVE_READONLY_SCOPE}`);
+        expect(whole).not.toMatch(/Add files from Google Drive/);
+        expect(whole).toMatch(/whole Drive/);
+    });
+});
+
+describe("executeGoogleDriveImportToolCall", () => {
+    it("saves the requested files through the project import", async () => {
+        const save = vi.fn(async (fileIds: string[]) => ({
+            ok: true as const,
+            files: fileIds.map((id) => ({ filename: `${id}.docx`, document_id: `doc-${id}` })),
+        }));
+        const { content, event } = await executeGoogleDriveImportToolCall(
+            personalConnectorOwner("user-1"),
+            { file_ids: ["abc", "abc", "def"] },
+            makeDb({ tokenRow: encryptedTokenRow() }),
+            save,
+        );
+        expect(save).toHaveBeenCalledWith(["abc", "def"]);
+        expect(JSON.parse(content)).toMatchObject({
+            ok: true,
+            saved_to: "project_documents",
+            files: [
+                { filename: "abc.docx", document_id: "doc-abc" },
+                { filename: "def.docx", document_id: "doc-def" },
+            ],
+        });
+        expect(event.status).toBe("ok");
+    });
+
+    it("refuses when Drive is not connected or the ids are not Drive ids", async () => {
+        const save = vi.fn();
+        const notConnected = await executeGoogleDriveImportToolCall(
+            personalConnectorOwner("user-1"),
+            { file_ids: ["abc"] },
+            makeDb({}),
+            save,
+        );
+        expect(JSON.parse(notConnected.content).ok).toBe(false);
+        const badId = await executeGoogleDriveImportToolCall(
+            personalConnectorOwner("user-1"),
+            { file_ids: ["../etc"] },
+            makeDb({ tokenRow: encryptedTokenRow() }),
+            save,
+        );
+        expect(JSON.parse(badId.content).ok).toBe(false);
+        expect(save).not.toHaveBeenCalled();
+    });
+
+    it("returns the import's refusal to the model", async () => {
+        const { content, event } = await executeGoogleDriveImportToolCall(
+            personalConnectorOwner("user-1"),
+            { file_ids: ["abc"] },
+            makeDb({ tokenRow: encryptedTokenRow() }),
+            async () => ({ ok: false as const, error: '"Notes.txt" is not a type Mike can store.' }),
+        );
+        expect(JSON.parse(content)).toEqual({ ok: false, error: '"Notes.txt" is not a type Mike can store.' });
+        expect(event.status).toBe("error");
     });
 });
 

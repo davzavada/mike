@@ -47,6 +47,28 @@ types are refused with their name. The stored document is a snapshot: later
 edits in Drive do not reach it. Importing needs the content-edit role of an
 upload and at most 20 files at once, each within the Drive download limit.
 
+In a project conversation the assistant can do the same with
+`google_drive_import_to_project`: given file ids from search or list, it saves
+the files into the project's documents (root folder) through the same import,
+so "save the term sheet from Drive to this project" works without the person
+opening the Picker, as long as the assistant can see the file. The tool is not
+offered outside a project.
+
+### Reading the whole Drive (opt-in)
+
+A self-hosted deployment whose users want the assistant to find any file in
+their Drive, not only picked ones, can set `GOOGLE_DRIVE_READ_WHOLE_DRIVE=true`.
+New connections then also ask for `drive.readonly`. Search, list, read and
+project import reach every file the account can read; writes still go through
+`drive.file`, so Mike can only change files it created. Existing connections
+keep their scope until the user deletes the connector and adds it again.
+`drive.readonly` is a restricted scope: an app in Testing works only for its
+test users (with Google's "unverified app" warning), and a published app needs
+Google's verification and security assessment. Add the scope to the consent
+screen's Data access list. Because such a token reads the whole Drive it never
+leaves the server, so **Add files from Google Drive** is not offered for that
+connection (it is not needed).
+
 ### Technical approach
 
 - **Authorization:** Web application OAuth, PKCE S256, a random state token,
