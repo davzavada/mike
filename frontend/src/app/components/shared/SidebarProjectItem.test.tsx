@@ -134,7 +134,7 @@ describe("SidebarProjectItem", () => {
       "href",
       `/projects/${current.id}/assistant/chat`,
     );
-    expect(links[1]).toHaveAttribute("href", `/projects/${current.id}`);
+    expect(links[1]).toHaveAttribute("href", `/projects/${current.id}/files`);
     expect(links[2]).toHaveAttribute(
       "href",
       `/projects/${current.id}/tabular-reviews`,

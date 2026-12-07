@@ -26,8 +26,8 @@ export const PROJECT_RECENT_ITEM_PAGE_SIZE = 5;
 
 /**
  * The project's own pages, listed under it when it is expanded: the agent
- * (a new chat with the whole project as context), its files, and its tabular
- * reviews.
+ * (a new chat with the whole project as context), its files (the explorer
+ * beside the project's start page), and its tabular reviews.
  */
 export function projectSections(projectId: string, pathname: string) {
     const base = `/projects/${projectId}`;
@@ -44,9 +44,12 @@ export function projectSections(projectId: string, pathname: string) {
         {
             id: "files",
             label: "Files",
-            href: base,
+            href: `${base}/files`,
             icon: Files,
-            active: pathname === base || under(`${base}/folders`),
+            active:
+                pathname === base ||
+                under(`${base}/files`) ||
+                under(`${base}/folders`),
         },
         {
             id: "reviews",
