@@ -17,8 +17,11 @@ import {
     ArrowUpRight,
     ChevronLeft,
     ChevronRight,
+    FileText,
     FolderOpen,
     FolderPlus,
+    MessageSquare,
+    type LucideIcon,
 } from "lucide-react";
 import {
     UploadBatchError,
@@ -188,6 +191,41 @@ function Divider({ onDrag }: { onDrag: (dx: number) => void }) {
     );
 }
 
+/** A closed panel's thin rail; its one button opens the panel again. */
+function ClosedPanelRail({
+    label,
+    icon: Icon,
+    onOpen,
+    className,
+}: {
+    label: string;
+    icon: LucideIcon;
+    onOpen: () => void;
+    className: string;
+}) {
+    return (
+        <div
+            className={cn(
+                "flex shrink-0 flex-col overflow-hidden",
+                className,
+                LIQUID_GLASS_FLAT_CLASS,
+            )}
+        >
+            <div className="flex h-10 shrink-0 items-center justify-center px-1">
+                <button
+                    type="button"
+                    onClick={onOpen}
+                    title={label}
+                    aria-label={label}
+                    className="rounded p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                    <Icon aria-hidden="true" className="h-3.5 w-3.5" />
+                </button>
+            </div>
+        </div>
+    );
+}
+
 export default function ProjectAssistantChatPage({ params }: Props) {
     const { id: projectId } = use(params);
     const router = useRouter();
@@ -346,8 +384,16 @@ export default function ProjectAssistantChatPage({ params }: Props) {
 
     // Tabs
     const [tabs, setTabs] = useState<ProjectDocumentTab[]>([]);
-    const showDocumentPanel =
+    // The chat and the document viewer can be closed to give the others
+    // room. A closed chat stays mounted, so an answer keeps streaming; the
+    // viewer keeps its tabs and opens again with the next document.
+    const [chatClosed, setChatClosed] = useState(false);
+    const [viewerClosed, setViewerClosed] = useState(false);
+    const documentPanelWanted =
         (!classicLayout && !filesHome) || tabs.length > 0;
+    const showDocumentPanel = documentPanelWanted && !viewerClosed;
+    // With the chat and the viewer both closed, the explorer takes the room.
+    const explorerFills = chatClosed && !showDocumentPanel;
     const [activeTabId, setActiveTabId] = useState<string | null>(null);
     const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
     const [resolvingEdits, setResolvingEdits] = useState<
@@ -492,6 +538,7 @@ export default function ProjectAssistantChatPage({ params }: Props) {
         sourceDocument?: PanelDocument,
     ) {
         openRequest.current += 1;
+        setViewerClosed(false);
         setTabs((prev) => {
             const existing = prev.find((t) => t.documentId === docId);
             if (existing) {
@@ -1432,9 +1479,10 @@ export default function ProjectAssistantChatPage({ params }: Props) {
             {!explorerCollapsed && (
                 <>
                     <div
-                        style={{ width: explorerWidth }}
+                        style={explorerFills ? undefined : { width: explorerWidth }}
                         className={cn(
-                            "flex shrink-0 flex-col overflow-hidden rounded-l-2xl rounded-r-lg",
+                            "flex flex-col overflow-hidden rounded-l-2xl rounded-r-lg",
+                            explorerFills ? "min-w-0 flex-1" : "shrink-0",
                             LIQUID_GLASS_FLAT_CLASS,
                         )}
                         onDragOver={(e) => {
@@ -1665,6 +1713,22 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                 onConfirm={() => { if (deleteTarget) void handleDeleteDoc(deleteTarget.id); }}
             />
             {/* Assistant panel, and a second chat beside it, left of the document */}
+            {chatClosed && (
+                <>
+                    <ClosedPanelRail
+                        label="Open chat"
+                        icon={MessageSquare}
+                        onOpen={() => setChatClosed(false)}
+                        className={
+                            showDocumentPanel
+                                ? "rounded-lg"
+                                : "rounded-l-lg rounded-r-2xl"
+                        }
+                    />
+                    <div className="w-1.5 shrink-0" aria-hidden="true" />
+                </>
+            )}
+            <div className={chatClosed ? "hidden" : "contents"}>
             <ProjectChatPanel
                 {...chatPanelProps}
                 ref={primaryChatPanelRef}
@@ -1683,6 +1747,7 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                 onCloseSideChat={sideChatOpen ? handleCloseSideChat : undefined}
                 onAskInSideChat={askInSideChat}
                 projectHome={filesHome}
+                onClose={sideChatOpen ? undefined : () => setChatClosed(true)}
             />
             {sideChatId !== null && (
                 <>
@@ -1708,7 +1773,21 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                     />
                 </>
             )}
-            {showDocumentPanel && <Divider onDrag={onChatDividerDrag} />}
+            </div>
+            {showDocumentPanel && !chatClosed && (
+                <Divider onDrag={onChatDividerDrag} />
+            )}
+            {documentPanelWanted && viewerClosed && (
+                <>
+                    <div className="w-1.5 shrink-0" aria-hidden="true" />
+                    <ClosedPanelRail
+                        label="Open document viewer"
+                        icon={FileText}
+                        onOpen={() => setViewerClosed(false)}
+                        className="rounded-l-lg rounded-r-2xl"
+                    />
+                </>
+            )}
             {/* RIGHT: Document Panel */}
             {showDocumentPanel && (
             <div
@@ -1759,6 +1838,7 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                     activeTabId={activeTabId}
                     onActivate={switchTab}
                     onClose={(id) => documentViewers.requestClose([id], () => closeTab(id))}
+                    onClosePanel={() => setViewerClosed(true)}
                     onReorder={(draggedId, targetId, position) =>
                         setTabs((current) =>
                             reorderTabs(

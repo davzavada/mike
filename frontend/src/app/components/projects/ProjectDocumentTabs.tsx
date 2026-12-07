@@ -27,6 +27,8 @@ interface Props {
     addToChatDisabled?: boolean;
     downloading?: boolean;
     onClose: (documentId: string) => void;
+    /** Closes the whole document viewer. */
+    onClosePanel?: () => void;
     onReorder: (
         draggedId: string,
         targetId: string,
@@ -47,6 +49,7 @@ export function ProjectDocumentTabs({
     addToChatDisabled,
     downloading,
     onClose,
+    onClosePanel,
     onReorder,
 }: Props) {
     return (
@@ -94,6 +97,7 @@ export function ProjectDocumentTabs({
             activeTabId={activeTabId}
             onActivate={onActivate}
             onClose={onClose}
+            onClosePanel={onClosePanel}
             onReorder={onReorder}
         />
     );
