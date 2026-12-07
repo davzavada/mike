@@ -299,6 +299,34 @@ describe("project side chat menu", () => {
     });
 });
 
+describe("closing workspace panels", () => {
+    it("closes the chat and the document viewer, and opens them again from their rails", async () => {
+        await renderWorkspace();
+        const viewer = () =>
+            screen.queryByRole("region", { name: "Document viewer" });
+        const primary = () =>
+            screen
+                .getByRole("button", { name: "Send question" })
+                .closest<HTMLElement>('[data-chat-pane="primary"]')!;
+
+        fireEvent.click(screen.getByRole("button", { name: "Close panel" }));
+        expect(viewer()).toBeNull();
+        expect(primary().style.width).toBe("");
+
+        fireEvent.click(
+            within(primary()).getByRole("button", { name: "Close chat panel" }),
+        );
+        // Hidden, not unmounted: an answer keeps streaming.
+        expect(primary().parentElement).toHaveClass("hidden");
+
+        fireEvent.click(screen.getByRole("button", { name: "Open document viewer" }));
+        expect(viewer()).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Open chat" }));
+        expect(primary().parentElement).toHaveClass("contents");
+        expect(screen.queryByRole("button", { name: "Open chat" })).toBeNull();
+    });
+});
+
 describe("classic view from Add to Agent", () => {
     it("shows the chat alone with the files attached, and the workspace on request", async () => {
         window.history.replaceState(
