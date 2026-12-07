@@ -1882,6 +1882,8 @@ export type DocCreatedResult = {
   document_id?: string;
   version_id?: string;
   version_number?: number | null;
+  /** save_as_pdf: the original the card offers to replace. */
+  replaces?: { document_id: string; filename: string };
 };
 
 export type DocReplicatedResult = {
