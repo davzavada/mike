@@ -22,6 +22,8 @@ export const DOCUMENT_MUTATING_TOOL_NAMES: ReadonlySet<string> = new Set([
   // changes in a new version.
   "run_playbook",
   "replicate_document",
+  // Stores a PDF in the project and, on request, deletes the original.
+  "save_as_pdf",
   "generate_docx",
   "generate_excel",
   "generate_ppt",

@@ -27,6 +27,7 @@ import type { Db } from "../../../lib/supabase";
 import type { StreamRunWriteOptions } from "../../../lib/streamRuns";
 import { buildUserMcpTools } from "../../../lib/mcpConnectors";
 import { buildGoogleDriveTools } from "../../../lib/integrations/googleDrive";
+import { SAVE_AS_PDF_TOOL } from "./tools/saveAsPdf";
 import { COURTLISTENER_TOOLS } from "./tools/courtlistenerTools";
 import { createProviderWebSearchTracker } from "./tools/providerWebSearch";
 import {
@@ -499,6 +500,8 @@ export async function runLLMStream(params: {
   const baseTools = [
     citesTableCells ? CITE_TABLE_CELLS_TOOL : CITE_DOCUMENTS_TOOL,
     ...conversationTools,
+    // Stores the PDF in a project, so only a project conversation has it.
+    ...(projectId ? [SAVE_AS_PDF_TOOL] : []),
     ...researchTools,
     ...WORKFLOW_TOOLS,
     ...PLAYBOOK_TOOLS,
