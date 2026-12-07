@@ -152,6 +152,11 @@ export type DocumentUploadActionKind =
     | "gmailImport"
     | "driveImport";
 
+/** The project workspace, or null outside a project's pages. */
+export function useOptionalProjectWorkspace() {
+    return useContext(ProjectWorkspaceContext);
+}
+
 export function useProjectWorkspace() {
     const value = useContext(ProjectWorkspaceContext);
     if (!value) {
@@ -609,11 +614,30 @@ export function ProjectWorkspaceProvider({
     // Opening a project opens its workspace.
     useItemWorkspace(project?.id, projectOrgId);
 
+    // Also rendered without the shell: the agent's explorer starts a review
+    // from a file ("Add to Tabular Review").
+    const newReviewModal = (
+        <NewTRModal
+            open={newTRModalOpen}
+            onClose={() => setNewTRModalOpen(false)}
+            onAdd={handleCreateReview}
+            projectId={projectId}
+            initialDocumentIds={newTRDocumentIds}
+            projectDocs={
+                project?.documents?.filter((d) => d.status === "ready") ?? []
+            }
+            projectFolders={folders}
+            projectName={project?.name}
+            projectCmNumber={project?.cm_number}
+        />
+    );
+
     if (!showShell) {
         return (
             <ProjectWorkspaceContext.Provider value={value}>
                 <DocumentWorkspaceScope orgId={projectOrgId}>
                     {children}
+                    {newReviewModal}
                 </DocumentWorkspaceScope>
             </ProjectWorkspaceContext.Provider>
         );
@@ -649,21 +673,7 @@ export function ProjectWorkspaceProvider({
 
                     {children}
 
-                    <NewTRModal
-                        open={newTRModalOpen}
-                        onClose={() => setNewTRModalOpen(false)}
-                        onAdd={handleCreateReview}
-                        projectId={projectId}
-                        initialDocumentIds={newTRDocumentIds}
-                        projectDocs={
-                            project?.documents?.filter(
-                                (d) => d.status === "ready",
-                            ) ?? []
-                        }
-                        projectFolders={folders}
-                        projectName={project?.name}
-                        projectCmNumber={project?.cm_number}
-                    />
+                    {newReviewModal}
 
                     <PermissionDeniedPopup
                         {...permissionDeniedProps(
