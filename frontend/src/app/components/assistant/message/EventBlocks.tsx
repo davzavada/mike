@@ -1,6 +1,6 @@
 import { useMarkdownCheckpoint } from "./markdownCheckpoint";
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
-import { useReasoningDisclosure, DocEditBlockUI, DocFindBlockUI, DocReadBlockUI, EventSourceUI } from "@mike/ui";
+import { useReasoningDisclosure, DocEditBlockUI, EventBlockUI, DocFindBlockUI, DocReadBlockUI, EventSourceUI } from "@mike/ui";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Download, Loader2 } from "lucide-react";
@@ -35,49 +35,8 @@ const THINKING_PHRASES = [
 // Event block primitives
 // ---------------------------------------------------------------------------
 
-function EventConnector() {
-    return (
-        <div
-            aria-hidden="true"
-            data-slot="event-connector"
-            className="absolute w-[1px] bg-gray-300 top-[14px] left-[3px] translate-x-[-50%] h-[calc(100%+10px)]"
-        />
-    );
-}
-
-export function EventBlock({
-    showConnector,
-    isStreaming,
-    dotColor = "green",
-    children,
-}: {
-    showConnector?: boolean;
-    isStreaming?: boolean;
-    dotColor?: "green" | "gray" | "red";
-    children: ReactNode;
-}) {
-    const dotColorClass =
-        dotColor === "green"
-            ? "bg-green-400 shadow-[0_1px_3px_rgba(15,23,42,0.15),inset_0_1px_0_rgba(255,255,255,0.5)]"
-            : dotColor === "red"
-              ? "bg-red-400 shadow-[0_1px_3px_rgba(15,23,42,0.15),inset_0_1px_0_rgba(255,255,255,0.5)]"
-              : "bg-gray-500 shadow-[0_1px_3px_rgba(15,23,42,0.15)]";
-    return (
-        <div className="flex items-start text-[13px] font-serif text-gray-500 relative">
-            {showConnector && <EventConnector />}
-            {isStreaming ? (
-                <div className="mt-2 w-1.5 h-1.5 shrink-0 rounded-full border border-gray-400 border-t-transparent animate-spin" />
-            ) : (
-                <div
-                    className={`mt-2 w-1.5 h-1.5 shrink-0 rounded-full ${dotColorClass}`}
-                />
-            )}
-            <div className="ml-2 min-w-0 flex-1 whitespace-normal break-words">
-                {children}
-            </div>
-        </div>
-    );
-}
+/** One step of the activity timeline; shared with the Word add-in. */
+export const EventBlock = EventBlockUI;
 
 // ---------------------------------------------------------------------------
 
@@ -144,7 +103,7 @@ export function ReasoningContent({
             >
                 <div
                     ref={contentRef}
-                    className="text-[13px] font-serif text-gray-400 prose prose-sm max-w-none [&>*]:text-gray-400 [&>*]:text-[13px]"
+                    className="text-xs leading-5 text-gray-400 prose prose-sm max-w-none [&>*]:text-gray-400 [&>*]:text-xs [&>*]:leading-5"
                 >
                     <ReasoningMarkdown text={richText} />
                     {plainTail && <span className="whitespace-pre-wrap">{plainTail}</span>}
@@ -167,7 +126,7 @@ const ReasoningMarkdown = memo(function ReasoningMarkdown({text}: {text: string}
                         components={{
                             code: (props) => (
                                 <code
-                                    className="font-serif text-gray-600"
+                                    className="text-gray-600"
                                     {...withoutMarkdownNode(props)}
                                 />
                             ),

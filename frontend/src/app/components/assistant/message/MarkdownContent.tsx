@@ -64,7 +64,7 @@ function MarkdownContentImpl({
         <div
             ref={divRef}
             {...(excerptSource ? EXCERPT_SOURCE_PROPS : {})}
-            className="mb-4 max-w-none font-serif text-[15px] leading-7 text-gray-900"
+            className="mb-3 max-w-none font-serif text-[15px] leading-6 text-gray-900"
         >
             <ReactMarkdown
                 remarkPlugins={[
@@ -160,28 +160,28 @@ function MarkdownContentImpl({
                         if (parent?.type === "listItem") {
                             return (
                                 <p
-                                    className="inline leading-7 m-0"
+                                    className="inline leading-6 m-0"
                                     {...props}
                                 />
                             );
                         }
-                        return <p className="mb-4 leading-7" {...props} />;
+                        return <p className="mb-3 leading-6" {...props} />;
                     },
                     ul: (props) => (
                         <ul
-                            className="list-disc list-outside mb-4 pl-6"
+                            className="list-disc list-outside mb-3 pl-6"
                             {...withoutMarkdownNode(props)}
                         />
                     ),
                     ol: (props) => (
                         <ol
-                            className="list-decimal list-outside mb-4 pl-6"
+                            className="list-decimal list-outside mb-3 pl-6"
                             {...withoutMarkdownNode(props)}
                         />
                     ),
                     li: (props) => (
                         <li
-                            className="mb-2 leading-7"
+                            className="mb-1 leading-6"
                             {...withoutMarkdownNode(props)}
                         />
                     ),

@@ -150,7 +150,7 @@ describe("AssistantMessage timeline", () => {
         fireEvent.click(
             screen.getByRole("button", { name: "Completed in 1 step" }),
         );
-        expect(container.querySelector(".bg-red-400")).not.toBeNull();
+        expect(container.querySelector('[data-dot="failed"]')).not.toBeNull();
         expect(screen.getByText("Connector unavailable")).toBeInTheDocument();
     });
 
@@ -172,9 +172,9 @@ describe("AssistantMessage timeline", () => {
         fireEvent.click(
             screen.getByRole("button", { name: "Completed in 1 step" }),
         );
-        expect(container.querySelector(".bg-green-400")).not.toBeNull();
-        expect(container.querySelector(".bg-red-400")).toBeNull();
-        expect(container.querySelector(".bg-gray-500")).toBeNull();
+        expect(container.querySelector('[data-dot="done"]')).not.toBeNull();
+        expect(container.querySelector('[data-dot="failed"]')).toBeNull();
+        expect(container.querySelector('[data-dot="neutral"]')).toBeNull();
         // The connector step carries a decorative svg icon beside its label.
         const icon = screen.getByTestId("connector-event-icon");
         expect(icon).toHaveAttribute("data-icon", "connector");
@@ -190,8 +190,8 @@ describe("AssistantMessage timeline", () => {
         fireEvent.click(
             screen.getByRole("button", { name: "Completed in 1 step" }),
         );
-        expect(failed.container.querySelector(".bg-red-400")).not.toBeNull();
-        expect(failed.container.querySelector(".bg-green-400")).toBeNull();
+        expect(failed.container.querySelector('[data-dot="failed"]')).not.toBeNull();
+        expect(failed.container.querySelector('[data-dot="done"]')).toBeNull();
     });
 
     it("keeps a pending connector approval open in the assistant flow", () => {
