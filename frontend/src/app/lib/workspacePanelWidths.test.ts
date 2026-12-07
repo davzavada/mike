@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+    defaultPanelWidths,
     fitPanelWidths,
     fitsWithExplorer,
     resizeChatSplit,
@@ -124,5 +125,20 @@ describe("fitsWithExplorer", () => {
         expect(fitsWithExplorer(1100, false)).toBe(true);
         expect(fitsWithExplorer(1100, true)).toBe(false);
         expect(fitsWithExplorer(1200, true)).toBe(true);
+    });
+});
+
+describe("defaultPanelWidths", () => {
+    it("makes the chat the widest panel and leaves the document about a third", () => {
+        const opened = defaultPanelWidths(1795);
+        expect(opened).toEqual({ explorer: 341, chat: 790, sideChat: 420 });
+        const document = documentWidth(opened, 1795, oneChat);
+        expect(document).toBeGreaterThan(600);
+        expect(document).toBeLessThan(opened.chat);
+    });
+
+    it("keeps the earlier widths as a floor and caps them on very wide screens", () => {
+        expect(defaultPanelWidths(1000)).toMatchObject({ explorer: 280, chat: 440 });
+        expect(defaultPanelWidths(4000)).toMatchObject({ explorer: 360, chat: 880 });
     });
 });
