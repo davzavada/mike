@@ -7,7 +7,6 @@ const mocks = vi.hoisted(() => ({
   downloadFileIfAvailable: vi.fn(),
   docxToPdf: vi.fn(),
   uploadServerFilesToProject: vi.fn(),
-  deleteDocument: vi.fn(),
 }));
 
 vi.mock("../../../../lib/documentVersions", () => ({
@@ -21,9 +20,6 @@ vi.mock("../../../../lib/storage", () => ({
 vi.mock("../../../../lib/convert", () => ({ docxToPdf: mocks.docxToPdf }));
 vi.mock("../../../uploads/uploads.service", () => ({
   uploadServerFilesToProject: mocks.uploadServerFilesToProject,
-}));
-vi.mock("../../../documents/documents.service", () => ({
-  deleteDocument: mocks.deleteDocument,
 }));
 
 import { pdfFilename, saveDocumentAsPdf } from "./saveAsPdf";
@@ -44,7 +40,6 @@ const ARGS = {
   projectId: "project-1",
   documentId: "doc-1",
   filename: "Term sheet - WhatsApp.docx",
-  replaceOriginal: false,
 };
 
 beforeEach(() => {
@@ -64,10 +59,15 @@ beforeEach(() => {
     ok: true,
     data: {
       session_id: "s-1",
-      files: [{ filename: "Term sheet - WhatsApp.pdf", document_id: "doc-2" }],
+      files: [
+        {
+          filename: "Term sheet - WhatsApp.pdf",
+          document_id: "doc-2",
+          version_id: "v-2",
+        },
+      ],
     },
   });
-  mocks.deleteDocument.mockResolvedValue({ ok: true });
 });
 
 describe("pdfFilename", () => {
@@ -82,47 +82,43 @@ describe("pdfFilename", () => {
 });
 
 describe("saveDocumentAsPdf", () => {
-  it("stores the rendition beside the original and keeps the original", async () => {
+  it("stores the rendition beside the original and never deletes it", async () => {
     const result = await saveDocumentAsPdf(
       dbWith({ id: "doc-1", project_id: "project-1", folder_id: "folder-1" }),
       ARGS,
     );
     expect(result).toEqual({
       ok: true,
-      file: { filename: "Term sheet - WhatsApp.pdf", document_id: "doc-2" },
-      original_deleted: false,
+      file: {
+        filename: "Term sheet - WhatsApp.pdf",
+        document_id: "doc-2",
+        version_id: "v-2",
+      },
+      original: { document_id: "doc-1", filename: "Term sheet - WhatsApp.docx" },
     });
     const upload = mocks.uploadServerFilesToProject.mock.calls[0][1];
     expect(upload).toMatchObject({ projectId: "project-1", folderId: "folder-1" });
     expect(upload.files[0].filename).toBe("Term sheet - WhatsApp.pdf");
     expect(upload.files[0].bytes.toString()).toBe("%PDF-rendition");
     expect(mocks.docxToPdf).not.toHaveBeenCalled();
-    expect(mocks.deleteDocument).not.toHaveBeenCalled();
   });
 
-  it("converts when there is no rendition and deletes the original on request", async () => {
+  it("converts when there is no rendition yet", async () => {
     mocks.downloadFileIfAvailable.mockResolvedValue(null);
     mocks.downloadFile.mockResolvedValue(new TextEncoder().encode("docx").buffer);
     mocks.docxToPdf.mockResolvedValue(Buffer.from("%PDF-converted"));
     const result = await saveDocumentAsPdf(
       dbWith({ id: "doc-1", project_id: "project-1", folder_id: null }),
-      { ...ARGS, replaceOriginal: true },
+      { ...ARGS, newFilename: "Term sheet final" },
     );
-    expect(result).toMatchObject({ ok: true, original_deleted: true });
+    expect(result).toMatchObject({ ok: true });
     expect(mocks.docxToPdf).toHaveBeenCalled();
-    expect(mocks.deleteDocument).toHaveBeenCalledWith(
-      "doc-1",
-      "user-1",
-      expect.anything(),
-      "user@example.test",
-    );
-    // The original is deleted only after the PDF was stored.
-    expect(mocks.uploadServerFilesToProject.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.deleteDocument.mock.invocationCallOrder[0],
-    );
+    const upload = mocks.uploadServerFilesToProject.mock.calls[0][1];
+    expect(upload.files[0].filename).toBe("Term sheet final.pdf");
+    expect(upload.files[0].bytes.toString()).toBe("%PDF-converted");
   });
 
-  it("keeps the original when the PDF could not be stored", async () => {
+  it("reports the uploads module's refusal", async () => {
     mocks.uploadServerFilesToProject.mockResolvedValue({
       ok: false,
       kind: "http",
@@ -131,10 +127,9 @@ describe("saveDocumentAsPdf", () => {
     });
     const result = await saveDocumentAsPdf(
       dbWith({ id: "doc-1", project_id: "project-1", folder_id: null }),
-      { ...ARGS, replaceOriginal: true },
+      ARGS,
     );
     expect(result).toEqual({ ok: false, error: "You cannot upload to this project." });
-    expect(mocks.deleteDocument).not.toHaveBeenCalled();
   });
 
   it("refuses documents outside the project, open drafts and PDFs", async () => {

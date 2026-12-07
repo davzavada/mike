@@ -1,6 +1,6 @@
 import { useMarkdownCheckpoint } from "./markdownCheckpoint";
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
-import { useReasoningDisclosure, DocEditBlockUI, DocFindBlockUI, DocReadBlockUI, EventSourceUI } from "@mike/ui";
+import { useReasoningDisclosure, DocEditBlockUI, EventBlockUI, DocFindBlockUI, DocReadBlockUI, EventSourceUI } from "@mike/ui";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Download, Loader2 } from "lucide-react";
@@ -10,6 +10,7 @@ import {
     useAssistantDraft,
     type DraftState,
 } from "./DraftSaveAs";
+import { ReplaceOriginalButton, useOriginalState } from "./ReplaceOriginal";
 import {
     EventDisclosureButton,
     EventLabel,
@@ -35,49 +36,8 @@ const THINKING_PHRASES = [
 // Event block primitives
 // ---------------------------------------------------------------------------
 
-function EventConnector() {
-    return (
-        <div
-            aria-hidden="true"
-            data-slot="event-connector"
-            className="absolute w-[1px] bg-gray-300 top-[14px] left-[3px] translate-x-[-50%] h-[calc(100%+10px)]"
-        />
-    );
-}
-
-export function EventBlock({
-    showConnector,
-    isStreaming,
-    dotColor = "green",
-    children,
-}: {
-    showConnector?: boolean;
-    isStreaming?: boolean;
-    dotColor?: "green" | "gray" | "red";
-    children: ReactNode;
-}) {
-    const dotColorClass =
-        dotColor === "green"
-            ? "bg-green-400 shadow-[0_1px_3px_rgba(15,23,42,0.15),inset_0_1px_0_rgba(255,255,255,0.5)]"
-            : dotColor === "red"
-              ? "bg-red-400 shadow-[0_1px_3px_rgba(15,23,42,0.15),inset_0_1px_0_rgba(255,255,255,0.5)]"
-              : "bg-gray-500 shadow-[0_1px_3px_rgba(15,23,42,0.15)]";
-    return (
-        <div className="flex items-start text-[13px] font-serif text-gray-500 relative">
-            {showConnector && <EventConnector />}
-            {isStreaming ? (
-                <div className="mt-2 w-1.5 h-1.5 shrink-0 rounded-full border border-gray-400 border-t-transparent animate-spin" />
-            ) : (
-                <div
-                    className={`mt-2 w-1.5 h-1.5 shrink-0 rounded-full ${dotColorClass}`}
-                />
-            )}
-            <div className="ml-2 min-w-0 flex-1 whitespace-normal break-words">
-                {children}
-            </div>
-        </div>
-    );
-}
+/** One step of the activity timeline; shared with the Word add-in. */
+export const EventBlock = EventBlockUI;
 
 // ---------------------------------------------------------------------------
 
@@ -144,7 +104,7 @@ export function ReasoningContent({
             >
                 <div
                     ref={contentRef}
-                    className="text-[13px] font-serif text-gray-400 prose prose-sm max-w-none [&>*]:text-gray-400 [&>*]:text-[13px]"
+                    className="text-xs leading-5 text-gray-400 prose prose-sm max-w-none [&>*]:text-gray-400 [&>*]:text-xs [&>*]:leading-5"
                 >
                     <ReasoningMarkdown text={richText} />
                     {plainTail && <span className="whitespace-pre-wrap">{plainTail}</span>}
@@ -167,7 +127,7 @@ const ReasoningMarkdown = memo(function ReasoningMarkdown({text}: {text: string}
                         components={{
                             code: (props) => (
                                 <code
-                                    className="font-serif text-gray-600"
+                                    className="text-gray-600"
                                     {...withoutMarkdownNode(props)}
                                 />
                             ),
@@ -437,6 +397,8 @@ export function DocDownloadBlock({
     isReloading = false,
     draft,
     onDraftSaved,
+    replaces,
+    onReplaced,
 }: {
     filename: string;
     download_url: string;
@@ -451,6 +413,10 @@ export function DocDownloadBlock({
     draft?: { documentId: string; versionId: string } | null;
     /** The draft was saved over the original or as a new document. */
     onDraftSaved?: (state: DraftState, newDocumentId: string | null) => void;
+    /** A converted document (save_as_pdf): offers to replace its original. */
+    replaces?: { document_id: string; filename: string } | null;
+    /** The original was deleted, so the project's documents changed. */
+    onReplaced?: () => void;
 }) {
     const extMatch = filename.match(/\.(\w+)$/);
     const rawBasename = extMatch
@@ -497,7 +463,17 @@ export function DocDownloadBlock({
         draft?.versionId ?? null,
         !!draft,
     );
-    const statusLabel = draft && draftState ? DRAFT_STATE_LABELS[draftState] : null;
+    const [originalState, setOriginalState] = useOriginalState(
+        replaces?.document_id ?? null,
+    );
+    const statusLabel =
+        draft && draftState
+            ? DRAFT_STATE_LABELS[draftState]
+            : replaces
+              ? originalState === "replaced"
+                  ? `Replaced ${displayFilename(replaces.filename)}`
+                  : `Converted from ${displayFilename(replaces.filename)}`
+              : null;
 
     // Scale with the chat column rather than the viewport: a docked panel
     // can be narrow on a wide screen. The name truncates beside the download
@@ -520,7 +496,31 @@ export function DocDownloadBlock({
     );
 
     const draftOpen = !!draft && draftState === "draft" && !spinning;
-    const downloadIcon = draftOpen ? (
+    const canReplace =
+        !!replaces && !draft && originalState === "present" && !spinning;
+    const downloadIcon = canReplace ? (
+        <div className="shrink-0 flex items-center gap-1 pr-2 @md:pr-3">
+            <ReplaceOriginalButton
+                original={{
+                    documentId: replaces.document_id,
+                    filename: replaces.filename,
+                }}
+                convertedFilename={filename}
+                onReplaced={() => {
+                    setOriginalState("replaced");
+                    onReplaced?.();
+                }}
+            />
+            <button
+                type="button"
+                onClick={handleDownload}
+                aria-label={`Download ${filename}`}
+                className="flex items-center rounded-md p-2 text-gray-500 transition-colors hover:bg-white/55 hover:text-gray-700 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+                <Download className="size-3 @md:size-[13px]" />
+            </button>
+        </div>
+    ) : draftOpen ? (
         <div className="shrink-0 flex items-center pr-3 @md:pr-4">
             <DraftSaveAsMenu
                 documentId={draft.documentId}

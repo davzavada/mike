@@ -98,6 +98,7 @@ import {
   normalizedTextFor,
   runEditDocument,
   safeGeneratedFilename,
+  type DocCreatedResult,
   type DocEditedResult,
   type TurnEditState,
   type TurnReadState,
@@ -450,6 +451,28 @@ export async function runToolCalls(
     caseCitationEvents,
     mcpEvents,
   } = results;
+  // A document a tool stored through the uploads module (Drive import,
+  // save_as_pdf): shown as a created document, which also makes the project
+  // view reload its documents. It opens by id; the download goes through the
+  // authenticated file route because the worker is still processing it.
+  const announceStoredDocument = (
+    file: { filename: string; document_id: string; version_id: string },
+    replaces?: { document_id: string; filename: string },
+  ) => {
+    const created: DocCreatedResult = {
+      filename: file.filename,
+      download_url: `/single-documents/${encodeURIComponent(file.document_id)}/file`,
+      document_id: file.document_id,
+      version_id: file.version_id,
+      version_number: 1,
+      ...(replaces ? { replaces } : {}),
+    };
+    write(
+      `data: ${JSON.stringify({ type: "doc_created_start", filename: file.filename })}\n\n`,
+    );
+    write(`data: ${JSON.stringify({ type: "doc_created", ...created })}\n\n`);
+    docsCreated.push(created);
+  };
   const approvalItems: ConnectorApprovalItem[] = [];
   const documentLocks = options.documentLocks ?? createKeyedLock();
   const editsAsDrafts = options.editsAsDrafts === true;
@@ -692,8 +715,11 @@ export async function runToolCalls(
                           folderId: null,
                           fileIds,
                         });
-                        if (saved.ok)
+                        if (saved.ok) {
+                          for (const file of saved.data.files)
+                            announceStoredDocument(file);
                           return { ok: true, files: saved.data.files };
+                        }
                         if (saved.kind === "error") throw saved.error;
                         return { ok: false, error: saved.detail };
                       },
@@ -2142,14 +2168,16 @@ export async function runToolCalls(
             filename: info.filename,
             newFilename:
               typeof args.new_filename === "string" ? args.new_filename : null,
-            replaceOriginal: args.replace_original === true,
           });
+          if (result.ok) announceStoredDocument(result.file, result.original);
           respond(
             result.ok
               ? {
-                  ...result,
+                  ok: true,
                   saved_to: "project_documents",
-                  note: "The PDF is being processed and appears in the project's documents shortly.",
+                  file: result.file,
+                  original_kept: result.original.filename,
+                  note: "The PDF is being processed and appears in the project's documents shortly. The original was not changed; its card in the chat has a Replace original button that deletes the original after the user confirms.",
                 }
               : result,
           );

@@ -48,6 +48,7 @@ import {
     CHAT_DEFAULT,
     DOCUMENT_MIN,
     EXPLORER_DEFAULT,
+    defaultPanelWidths,
     fitPanelWidths,
     fitsWithExplorer,
     resizeChatSplit,
@@ -66,6 +67,7 @@ import {
 } from "@/app/lib/projectDragTypes";
 import { useExplorerDownload } from "@/app/hooks/useExplorerDownload";
 import { useChatHistoryContext } from "@/app/contexts/ChatHistoryContext";
+import { useOptionalProjectWorkspace } from "@/app/components/projects/ProjectWorkspace";
 import {
     ProjectExplorer,
     type ProjectExplorerHandle,
@@ -191,6 +193,7 @@ export default function ProjectAssistantChatPage({ params }: Props) {
     const router = useRouter();
 
     const explorerDownload = useExplorerDownload();
+    const projectWorkspace = useOptionalProjectWorkspace();
 
     const [project, setProject] = useState<Project | null>(null);
     const [projectLoaded, setProjectLoaded] = useState(false);
@@ -229,6 +232,9 @@ export default function ProjectAssistantChatPage({ params }: Props) {
         sideChat: CHAT_DEFAULT,
     });
     const explorerWidth = panelWidths.explorer;
+    // Until the workspace is first measured, or a divider is dragged, the
+    // panels take their proportional defaults (defaultPanelWidths).
+    const panelWidthsSettledRef = useRef(false);
     const sideChatOpen = sideChatId !== null;
     // "Add to chat" from the explorer or a document tab goes to the chat the
     // reader last used.
@@ -1305,8 +1311,14 @@ export default function ProjectAssistantChatPage({ params }: Props) {
 
         const fitPanels = () => {
             if (workspace.clientWidth <= 0) return;
+            const settled = panelWidthsSettledRef.current;
+            panelWidthsSettledRef.current = true;
             setPanelWidths((current) =>
-                fitPanelWidths(current, workspace.clientWidth, panelLayout),
+                fitPanelWidths(
+                    settled ? current : defaultPanelWidths(workspace.clientWidth),
+                    workspace.clientWidth,
+                    panelLayout,
+                ),
             );
         };
 
@@ -1583,6 +1595,14 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                                 downloading={explorerDownload.downloading}
                                 onAddToChat={(document) =>
                                     addDocToChat(document)
+                                }
+                                onAddToReview={
+                                    projectWorkspace
+                                        ? (document) =>
+                                              projectWorkspace.openNewReview([
+                                                  document.id,
+                                              ])
+                                        : undefined
                                 }
                                 addToChatDisabled={!canSendChat}
                                 onCreateFolder={

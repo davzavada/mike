@@ -1,11 +1,10 @@
-// save_as_pdf: store a project document's current version as a PDF beside it,
-// and on request delete the original so the PDF replaces it.
+// save_as_pdf: store a project document's current version as a PDF beside it.
 //
 // The PDF is the document's stored rendition (the same PDF Mike shows in its
 // viewer) or, when there is none yet, a fresh LibreOffice conversion. It is
 // stored through the uploads module like any uploaded PDF, in the original's
-// folder. The original is deleted only after the PDF was stored, and only
-// when the model asks for it (the user asked to replace the file).
+// folder. Nothing is deleted here: the chat card for the new PDF offers to
+// replace the original, which deletes it only once the user confirms.
 
 import { docxToPdf } from "../../../../lib/convert";
 import {
@@ -17,7 +16,6 @@ import {
   downloadFileIfAvailable,
 } from "../../../../lib/storage";
 import type { Db } from "../../../../lib/supabase";
-import { deleteDocument } from "../../../documents/documents.service";
 import { uploadServerFilesToProject } from "../../../uploads/uploads.service";
 
 export const SAVE_AS_PDF_TOOL = {
@@ -25,7 +23,7 @@ export const SAVE_AS_PDF_TOOL = {
   function: {
     name: "save_as_pdf",
     description:
-      "Save a project document (Word, Excel, PowerPoint) as a PDF in the same project folder, from its current saved version. Use it when the user asks to convert, export or save a document as PDF. Set replace_original to true only when the user asked to replace the original or delete it after converting; the original is then deleted for good once the PDF is stored. Unsaved draft edits are not included: if the document has an open draft, the tool refuses and the user must first save the draft or use it to replace the original. Only available in a project chat.",
+      "Save a project document (Word, Excel, PowerPoint) as a PDF in the same project folder, from its current saved version. Use it when the user asks to convert, export or save a document as PDF, including when they ask to replace the original with the PDF. The original is never deleted by this tool: the PDF's card in the chat has a Replace original button that deletes the original after the user confirms. If the user asked to replace the original, tell them to click it. Unsaved draft edits are not included: if the document has an open draft, the tool refuses and the user must first save the draft or use it to replace the original. Only available in a project chat.",
     parameters: {
       type: "object",
       properties: {
@@ -37,11 +35,6 @@ export const SAVE_AS_PDF_TOOL = {
           type: "string",
           description:
             "Optional name for the PDF. Defaults to the original's name; the extension is always .pdf.",
-        },
-        replace_original: {
-          type: "boolean",
-          description:
-            "Delete the original document after the PDF is stored. Only when the user asked for it. Defaults to false.",
         },
       },
       required: ["doc_id"],
@@ -66,9 +59,9 @@ const CONVERTIBLE = new Set(["docx", "doc"]);
 export type SaveAsPdfResult =
   | {
       ok: true;
-      file: { filename: string; document_id: string };
-      original_deleted: boolean;
-      warning?: string;
+      file: { filename: string; document_id: string; version_id: string };
+      /** The converted document, for the card's Replace original. */
+      original: { document_id: string; filename: string };
     }
   | { ok: false; error: string };
 
@@ -81,7 +74,6 @@ export async function saveDocumentAsPdf(
     documentId: string;
     filename: string;
     newFilename?: string | null;
-    replaceOriginal: boolean;
   },
 ): Promise<SaveAsPdfResult> {
   const { data: doc, error: docError } = await db
@@ -155,23 +147,12 @@ export async function saveDocumentAsPdf(
         typeof detail === "string" ? detail : "The PDF could not be stored.",
     };
   }
-  const file = uploaded.data.files[0];
-
-  if (!args.replaceOriginal) return { ok: true, file, original_deleted: false };
-  const deleted = await deleteDocument(
-    args.documentId,
-    args.userId,
-    db,
-    args.userEmail,
-  );
-  if (deleted.ok) return { ok: true, file, original_deleted: true };
   return {
     ok: true,
-    file,
-    original_deleted: false,
-    warning:
-      "kind" in deleted && deleted.kind === "forbidden"
-        ? deleted.detail
-        : "The PDF was stored, but the original could not be deleted.",
+    file: uploaded.data.files[0],
+    original: {
+      document_id: args.documentId,
+      filename: active.filename || args.filename,
+    },
   };
 }

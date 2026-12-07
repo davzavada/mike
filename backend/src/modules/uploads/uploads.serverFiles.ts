@@ -31,6 +31,8 @@ export type ServerUploadedFile = {
   filename: string;
   /** The document the worker is creating. */
   document_id: string;
+  /** Its first version. */
+  version_id: string;
 };
 
 /**
@@ -128,6 +130,7 @@ export async function uploadServerFilesToProject(
       files: manifest.files.map((file) => ({
         filename: file.filename,
         document_id: file.resource_id,
+        version_id: file.id,
       })),
     },
   };

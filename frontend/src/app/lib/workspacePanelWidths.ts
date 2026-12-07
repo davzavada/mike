@@ -122,6 +122,21 @@ export function resizeChatSplit(
     return { ...widths, chat, sideChat: total - chat };
 }
 
+/**
+ * The widths a workspace opens with, in proportion to its width: a narrow
+ * explorer, the chat as the widest panel, and the document view with what is
+ * left (about a third). `fitPanelWidths` still applies afterwards.
+ */
+export function defaultPanelWidths(workspaceWidth: number): WorkspacePanelWidths {
+    const share = (fraction: number, min: number, max: number) =>
+        Math.round(Math.min(max, Math.max(min, workspaceWidth * fraction)));
+    return {
+        explorer: share(0.19, EXPLORER_DEFAULT, 360),
+        chat: share(0.44, CHAT_DEFAULT, 880),
+        sideChat: CHAT_DEFAULT,
+    };
+}
+
 /** Whether every panel fits at its minimum with the explorer expanded. */
 export function fitsWithExplorer(
     workspaceWidth: number,

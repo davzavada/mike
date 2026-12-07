@@ -7,6 +7,7 @@ import {
     waitFor,
     within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { ToastViewportUI, clearToasts } from "@mike/ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -206,8 +207,53 @@ describe("ProjectExplorer actions", () => {
         expect(screen.queryByRole("menuitem", { name: "Open" })).toBeNull();
 
         fireEvent.contextMenu(screen.getByText("Draft"));
-        fireEvent.click(screen.getByRole("menuitem", { name: "Add to chat" }));
+        fireEvent.click(screen.getByRole("menuitem", { name: "Add to Agent" }));
         expect(onAddToChat).toHaveBeenCalledWith(document);
+    });
+
+    it("starts a tabular review and moves a file from its context menu", async () => {
+        const document = {
+            id: "doc-1",
+            filename: "Draft.docx",
+            file_type: "docx",
+            folder_id: null,
+        } as Document;
+        const folders = [
+            { id: "f-1", name: "Smlouvy", parent_folder_id: null },
+            { id: "f-2", name: "2026", parent_folder_id: "f-1" },
+        ] as ProjectFolder[];
+        const onAddToReview = vi.fn();
+        const onMoveDoc = vi.fn().mockResolvedValue(undefined);
+        render(
+            <ProjectExplorer
+                projectName="Prezident"
+                documents={[document]}
+                folders={folders}
+                onDocClick={vi.fn()}
+                onAddToReview={onAddToReview}
+                onMoveDoc={onMoveDoc}
+            />,
+        );
+
+        fireEvent.contextMenu(screen.getByText("Draft"));
+        fireEvent.click(
+            screen.getByRole("menuitem", { name: "Add to Tabular Review" }),
+        );
+        expect(onAddToReview).toHaveBeenCalledWith(document);
+
+        fireEvent.contextMenu(screen.getByText("Draft"));
+        const user = userEvent.setup();
+        await user.click(screen.getByRole("menuitem", { name: "Move to" }));
+        // Already at the root: the project itself is not a destination.
+        expect(
+            await screen.findByRole("menuitem", { name: "Prezident" }),
+        ).toHaveAttribute("aria-disabled", "true");
+        fireEvent.click(
+            screen.getByRole("menuitem", { name: "Smlouvy / 2026" }),
+        );
+        await waitFor(() =>
+            expect(onMoveDoc).toHaveBeenCalledWith("doc-1", "f-2"),
+        );
     });
 
     it("disables add to chat for a read-only composer", () => {
@@ -228,11 +274,11 @@ describe("ProjectExplorer actions", () => {
         );
         fireEvent.contextMenu(screen.getByText("Draft"));
         expect(
-            screen.getByRole("menuitem", { name: "Add to chat" }),
+            screen.getByRole("menuitem", { name: "Add to Agent" }),
         ).toHaveAttribute("aria-disabled", "true");
     });
 
-    it("renames a file without offering new subfolder", async () => {
+    it("renames a file and offers a new subfolder beside it", async () => {
         const onRenameDoc = vi.fn().mockResolvedValue(undefined);
         render(
             <ProjectExplorer
@@ -252,8 +298,8 @@ describe("ProjectExplorer actions", () => {
 
         fireEvent.contextMenu(screen.getByText("Draft"));
         expect(
-            screen.queryByRole("menuitem", { name: "New subfolder" }),
-        ).toBeNull();
+            screen.getByRole("menuitem", { name: "New subfolder" }),
+        ).toBeInTheDocument();
         fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
 
         const input = screen.getByDisplayValue("Draft.docx");

@@ -985,7 +985,7 @@ function AssistantMessageImpl({
             <ResponseStatus status={status} />
             <div className="w-full font-inter relative mt-2">
                 {events && events.length > 0 ? (
-                    <div className="flex flex-col gap-4">
+                    <div className="flex flex-col gap-1.5">
                         {groups.map((g, gIdx) => {
                             if (g.kind === "text_card") {
                                 return (
@@ -1270,6 +1270,8 @@ function AssistantMessageImpl({
                                         filename={e.filename}
                                         download_url={e.download_url}
                                         versionNumber={versionNumber}
+                                        replaces={e.replaces ?? null}
+                                        onReplaced={onDraftSaved}
                                         onOpen={
                                             canOpen
                                                 ? () =>
