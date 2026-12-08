@@ -241,6 +241,9 @@ export function MikeIcon({
             className="shrink-0 inline-block animate-[spin_3s_linear_infinite]"
             style={{
                 animationPlayState: spin ? "running" : "paused",
+                // Its own layer while it turns, so the rotation stays smooth
+                // while the page is busy rendering the answer.
+                willChange: spin ? "transform" : undefined,
                 ...style,
             }}
         >
