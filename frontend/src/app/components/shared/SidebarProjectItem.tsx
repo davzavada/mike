@@ -20,6 +20,7 @@ import {
     LIQUID_GLASS_SELECTED_CLASS,
 } from "@/app/components/ui/liquid-surface";
 import { sortByNewest } from "@/app/lib/sortByNewest";
+import { requestProjectFilesPanel } from "@/app/lib/projectFilesPanel";
 
 /** How many more of a project's chats and reviews each "See more" shows. */
 export const PROJECT_RECENT_ITEM_PAGE_SIZE = 5;
@@ -373,6 +374,19 @@ export function SidebarProjectItem({
                             <li key={section.id}>
                                 <Link
                                     href={section.href}
+                                    onClick={(event) => {
+                                        // In the project's workspace the
+                                        // files open over the current chat.
+                                        if (
+                                            section.id === "files" &&
+                                            !event.metaKey &&
+                                            !event.ctrlKey &&
+                                            !event.shiftKey &&
+                                            requestProjectFilesPanel(project.id)
+                                        ) {
+                                            event.preventDefault();
+                                        }
+                                    }}
                                     aria-label={`${section.label}: ${project.name}`}
                                     aria-current={
                                         section.active ? "page" : undefined

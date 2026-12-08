@@ -14,6 +14,7 @@ import type {
     Document,
     Message,
 } from "@/app/components/shared/types";
+import { requestProjectFilesPanel } from "@/app/lib/projectFilesPanel";
 import ProjectAssistantChatPage from "./page";
 import { getProject } from "@/app/lib/mikeApi";
 import { ToastViewportUI, clearToasts } from "@mike/ui";
@@ -275,10 +276,19 @@ function chatPicker(title: string) {
         .find((button) => button.getAttribute("aria-haspopup") === "menu")!;
 }
 
-// The files panel starts closed and opens over the chat from its rail.
+// The files panel starts closed and opens over the chat from the sidebar's
+// Files link.
+function openFilesFromSidebar(projectId = "p1") {
+    let handled = false;
+    act(() => {
+        handled = requestProjectFilesPanel(projectId);
+    });
+    return handled;
+}
+
 function explorerTree() {
     if (!screen.queryByRole("button", { name: "Open draft" })) {
-        fireEvent.click(screen.getByRole("button", { name: "Open files" }));
+        expect(openFilesFromSidebar()).toBe(true);
     }
     return screen.getByRole("button", { name: "Open draft" });
 }
@@ -371,7 +381,10 @@ describe("classic view from Add to Agent", () => {
         expect(primary.style.width).toBe("");
         expect(window.location.search).toBe("");
 
-        fireEvent.click(screen.getByRole("button", { name: "Open files" }));
+        expect(screen.queryByRole("button", { name: "Open files" })).toBeNull();
+        expect(openFilesFromSidebar("other-project")).toBe(false);
+        expect(screen.queryByRole("button", { name: "Open draft" })).toBeNull();
+        expect(openFilesFromSidebar()).toBe(true);
         expect(screen.getByRole("button", { name: "Open draft" })).toBeInTheDocument();
     });
 });
@@ -1068,7 +1081,7 @@ describe("project chat workspace lifecycle", () => {
             panel,
         );
         expect(screen.getByText("Draft viewer")).toBe(viewer);
-        expect(screen.getByTitle("Open files")).toBeVisible();
+        expect(screen.queryByTitle("Open files")).toBeNull();
         expect(state.getChat).not.toHaveBeenCalled();
         expect(state.replace).not.toHaveBeenCalled();
         expect(window.location.pathname).toBe(

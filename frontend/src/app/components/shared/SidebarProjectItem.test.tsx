@@ -11,6 +11,7 @@ import {
   SidebarProjectItem,
   mergeProjectRecentItems,
 } from "./SidebarProjectItem";
+import { listenForProjectFilesPanel } from "@/app/lib/projectFilesPanel";
 
 vi.mock("next/image", () => ({
   default: ({ className }: { className?: string }) => (
@@ -115,6 +116,25 @@ describe("SidebarProjectItem", () => {
 
     expect(onExpandedChange).toHaveBeenCalledWith(true);
     expect(listProjectChats).not.toHaveBeenCalled();
+  });
+
+  it("opens the files over an open workspace of the project instead of navigating", async () => {
+    const current = project();
+    renderItem(current);
+    const files = await screen.findByRole("link", { name: "Files: Atlas" });
+
+    // Nothing listening: the link navigates as usual.
+    expect(fireEvent.click(files)).toBe(true);
+
+    const open = vi.fn();
+    const stop = listenForProjectFilesPanel(current.id, open);
+    expect(fireEvent.click(files)).toBe(false);
+    expect(open).toHaveBeenCalledTimes(1);
+    // A new tab still gets the Files page.
+    expect(fireEvent.click(files, { metaKey: true })).toBe(true);
+    stop();
+    expect(fireEvent.click(files)).toBe(true);
+    expect(open).toHaveBeenCalledTimes(1);
   });
 
   it("lists the project's chats and reviews newest first when expanded", async () => {
