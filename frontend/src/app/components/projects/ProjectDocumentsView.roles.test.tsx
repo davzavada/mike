@@ -81,17 +81,17 @@ describe("ProjectDocumentsView folder affordances", () => {
         renderAs("editor");
         // Folder upload moved into the document table's upload menu on main;
         // the toolbar's remaining folder affordance is the create button.
-        expect(screen.getByText("Folder")).toBeInTheDocument();
+        expect(screen.getByText("New folder")).toBeInTheDocument();
     });
 
     it("offers folder operations to admins", () => {
         renderAs("owner");
-        expect(screen.getByText("Folder")).toBeInTheDocument();
+        expect(screen.getByText("New folder")).toBeInTheDocument();
     });
 
     it("withholds them from viewers", () => {
         renderAs("viewer");
-        expect(screen.queryByText("Folder")).not.toBeInTheDocument();
+        expect(screen.queryByText("New folder")).not.toBeInTheDocument();
     });
 
     it("wires no upload source at all for a viewer", () => {
@@ -119,7 +119,7 @@ describe("ProjectDocumentsView folder affordances", () => {
         // The buttons hold their slot so the toolbar does not reflow when the
         // answer lands, but they cannot be clicked before it does.
         renderAs(null);
-        const folder = screen.getByText("Folder").closest("button");
+        const folder = screen.getByText("New folder").closest("button");
         expect(folder).toBeDisabled();
     });
 });

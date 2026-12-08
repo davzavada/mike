@@ -118,6 +118,8 @@ type ProjectWorkspaceValue = {
     createChat: (documentIds?: string[]) => void;
     /** Opens the new-review dialog, preselecting these documents if given. */
     openNewReview: (documentIds?: string[]) => void;
+    /** Opens the project's sharing (access) dialog. */
+    openAccess: () => void;
     setDocumentUploadHeaderAction: (
         kind: DocumentUploadActionKind,
         action: (() => void) | null,
@@ -198,6 +200,7 @@ export function ProjectWorkspaceProvider({
     const [projectChats, setProjectChats] = useState<Chat[] | null>(null);
     const [projectChatsLoading, setProjectChatsLoading] = useState(false);
     const [accessModalOpen, setAccessModalOpen] = useState(false);
+    const openAccess = useCallback(() => setAccessModalOpen(true), []);
     // Direct access grants, loaded only when the share dialog is opened: every
     // project page would otherwise pay for a roster nobody looked at.
     const [grants, setGrants] = useState<ProjectGrant[] | null>(null);
@@ -581,6 +584,7 @@ export function ProjectWorkspaceProvider({
             creatingReview,
             createChat,
             openNewReview,
+            openAccess,
             setDocumentUploadHeaderAction,
             setDocumentFolderBreadcrumbs,
             setOwnerOnlyAction,
@@ -602,6 +606,7 @@ export function ProjectWorkspaceProvider({
             creatingReview,
             createChat,
             openNewReview,
+            openAccess,
             setDocumentUploadHeaderAction,
             accessRole,
             canDo,
@@ -613,6 +618,53 @@ export function ProjectWorkspaceProvider({
     const projectOrgId = project ? (project.org_id ?? null) : undefined;
     // Opening a project opens its workspace.
     useItemWorkspace(project?.id, projectOrgId);
+
+    // Sharing, also opened from the agent's header (Share) without the shell.
+    const accessModal = (
+        <>
+            {project && (
+                <AccessModal
+                    open={accessModalOpen}
+                    onClose={() => setAccessModalOpen(false)}
+                    resource={project}
+                    fetchAccess={getProjectPeople}
+                    currentUserEmail={user?.email ?? null}
+                    // Both identifiers: a roster row without an email
+                    // would otherwise offer the caller a Remove that locks
+                    // them out of their own project.
+                    currentUserId={user?.id ?? null}
+                    breadcrumb={[
+                        "Projects",
+                        project.name +
+                            (project.cm_number
+                                ? ` (${project.cm_number})`
+                                : ""),
+                        "Access",
+                    ]}
+                    access={{
+                        grants: grants ?? [],
+                        grantsUnavailable,
+                        orgId: project.org_id ?? null,
+                        ownerLabel: "Project owners",
+                        canManage: canDo("access.manage"),
+                        visibility: project.visibility ?? "private",
+                        onGrant: async (email, role) => {
+                            await grantProjectAccess(
+                                projectId,
+                                email,
+                                role,
+                            );
+                            await refreshGrants();
+                        },
+                        onRevoke: async (email) => {
+                            await revokeProjectAccess(projectId, email);
+                            await refreshGrants();
+                        },
+                    }}
+                />
+            )}
+        </>
+    );
 
     // Also rendered without the shell: the agent's explorer starts a review
     // from a file ("Add to Tabular Review").
@@ -638,6 +690,7 @@ export function ProjectWorkspaceProvider({
                 <DocumentWorkspaceScope orgId={projectOrgId}>
                     {children}
                     {newReviewModal}
+                    {accessModal}
                 </DocumentWorkspaceScope>
             </ProjectWorkspaceContext.Provider>
         );
@@ -674,6 +727,7 @@ export function ProjectWorkspaceProvider({
                     {children}
 
                     {newReviewModal}
+                    {accessModal}
 
                     <PermissionDeniedPopup
                         {...permissionDeniedProps(
@@ -729,47 +783,6 @@ export function ProjectWorkspaceProvider({
                         onConfirm={() => void confirmProjectDelete()}
                     />
 
-                    {project && (
-                        <AccessModal
-                            open={accessModalOpen}
-                            onClose={() => setAccessModalOpen(false)}
-                            resource={project}
-                            fetchAccess={getProjectPeople}
-                            currentUserEmail={user?.email ?? null}
-                            // Both identifiers: a roster row without an email
-                            // would otherwise offer the caller a Remove that locks
-                            // them out of their own project.
-                            currentUserId={user?.id ?? null}
-                            breadcrumb={[
-                                "Projects",
-                                project.name +
-                                    (project.cm_number
-                                        ? ` (${project.cm_number})`
-                                        : ""),
-                                "Access",
-                            ]}
-                            access={{
-                                grants: grants ?? [],
-                                grantsUnavailable,
-                                orgId: project.org_id ?? null,
-                                ownerLabel: "Project owners",
-                                canManage: canDo("access.manage"),
-                                visibility: project.visibility ?? "private",
-                                onGrant: async (email, role) => {
-                                    await grantProjectAccess(
-                                        projectId,
-                                        email,
-                                        role,
-                                    );
-                                    await refreshGrants();
-                                },
-                                onRevoke: async (email) => {
-                                    await revokeProjectAccess(projectId, email);
-                                    await refreshGrants();
-                                },
-                            }}
-                        />
-                    )}
                 </div>
             </DocumentWorkspaceScope>
         </ProjectWorkspaceContext.Provider>

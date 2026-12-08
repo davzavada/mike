@@ -21,6 +21,29 @@ interface InitialViewProps {
 }
 
 const ICON_SIZE = 30;
+
+/** Starts a quick action's workflow in the composer, asking for documents first when it needs them. */
+export function runQuickAction(
+    input: ChatInputHandle | null,
+    action: QuickAction,
+) {
+    const workflow = action.workflow;
+    if (action.document_upload) {
+        // The template-drafting default should open the picker on the
+        // Templates tab, as the pre-database quick action did. Title is
+        // the only stable handle the quick-action row exposes today; if
+        // the user renames their copy the picker falls back to Files.
+        const wantsTemplates =
+            workflow.title.trim().toLowerCase() === "draft from template";
+        input?.startWorkflowDocumentSelection(
+            workflow,
+            action.prompt,
+            wantsTemplates ? { initialDocumentTab: "templates" } : undefined,
+        );
+    } else {
+        input?.startWorkflow(workflow, action.prompt);
+    }
+}
 export function InitialView({
     onSubmit,
     onDocumentClick,
@@ -46,24 +69,7 @@ export function InitialView({
     const visibleQuickActions = quickActions.filter((action) => action.enabled);
 
     function handleQuickAction(action: QuickAction) {
-        const workflow = action.workflow;
-        if (action.document_upload) {
-            // The template-drafting default should open the picker on the
-            // Templates tab, as the pre-database quick action did. Title is
-            // the only stable handle the quick-action row exposes today; if
-            // the user renames their copy the picker falls back to Files.
-            const wantsTemplates =
-                workflow.title.trim().toLowerCase() === "draft from template";
-            chatInputRef.current?.startWorkflowDocumentSelection(
-                workflow,
-                action.prompt,
-                wantsTemplates
-                    ? { initialDocumentTab: "templates" }
-                    : undefined,
-            );
-        } else {
-            chatInputRef.current?.startWorkflow(workflow, action.prompt);
-        }
+        runQuickAction(chatInputRef.current, action);
     }
 
     return (

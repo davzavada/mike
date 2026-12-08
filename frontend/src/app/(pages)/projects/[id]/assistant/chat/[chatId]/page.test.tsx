@@ -95,6 +95,7 @@ vi.mock("@/app/contexts/AuthContext", () => ({
 }));
 vi.mock("@/app/contexts/UserProfileContext", () => ({
     useUserProfile: () => ({ profile: { displayName: "User" } }),
+    useOptionalUserProfile: () => null,
 }));
 vi.mock("@/app/contexts/SidebarContext", () => ({
     useSidebar: () => ({ setSidebarOpen: vi.fn() }),
@@ -267,6 +268,29 @@ async function renderWorkspace(canSend = true, strict = false) {
     });
 }
 
+// The header's chat picker; the start page lists the same chats as buttons.
+function chatPicker(title: string) {
+    return screen
+        .getAllByRole("button", { name: title })
+        .find((button) => button.getAttribute("aria-haspopup") === "menu")!;
+}
+
+// The files panel starts closed and opens over the chat from its rail.
+function explorerTree() {
+    if (!screen.queryByRole("button", { name: "Open draft" })) {
+        fireEvent.click(screen.getByRole("button", { name: "Open files" }));
+    }
+    return screen.getByRole("button", { name: "Open draft" });
+}
+
+// The viewer opens with the first document; drops land on it from then on.
+async function openViewer(via: "draft" | "attachment" = "draft") {
+    if (via === "draft") fireEvent.click(explorerTree());
+    else fireEvent.click(screen.getByRole("button", { name: "Open attached Excel" }));
+    await act(async () => {});
+    return screen.getByRole("region", { name: "Document viewer" });
+}
+
 describe("project side chat menu", () => {
     it("closes the side chat from the main chat and offers opening it again", async () => {
         await renderWorkspace();
@@ -309,6 +333,8 @@ describe("closing workspace panels", () => {
                 .getByRole("button", { name: "Send question" })
                 .closest<HTMLElement>('[data-chat-pane="primary"]')!;
 
+        expect(viewer()).toBeNull();
+        await openViewer();
         fireEvent.click(screen.getByRole("button", { name: "Close panel" }));
         expect(viewer()).toBeNull();
         expect(primary().style.width).toBe("");
@@ -345,17 +371,14 @@ describe("classic view from Add to Agent", () => {
         expect(primary.style.width).toBe("");
         expect(window.location.search).toBe("");
 
-        fireEvent.click(screen.getByRole("button", { name: "Expand explorer" }));
-        expect(
-            screen.getByRole("region", { name: "Document viewer" }),
-        ).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Open files" }));
         expect(screen.getByRole("button", { name: "Open draft" })).toBeInTheDocument();
     });
 });
 
 describe("project document deletion", () => {
     async function openMenu() {
-        fireEvent.click(screen.getByRole("button", { name: "Open draft" }));
+        fireEvent.click(explorerTree());
         await act(async () => {});
         fireEvent.contextMenu(screen.getByRole("tab", { name: /Draft.docx/ }));
     }
@@ -417,7 +440,7 @@ describe("project document deletion", () => {
 describe("closing document tabs", () => {
     it("selects the next tab, then the previous tab, then clears the viewer in StrictMode", async () => {
         await renderWorkspace(true, true);
-        fireEvent.click(screen.getByRole("button", { name: "Open draft" }));
+        fireEvent.click(explorerTree());
         fireEvent.click(
             screen.getByRole("button", { name: "Open attached Excel" }),
         );
@@ -460,7 +483,7 @@ describe("closing document tabs", () => {
 
     it("keeps the active document selected when an inactive tab closes", async () => {
         await renderWorkspace(true, true);
-        fireEvent.click(screen.getByRole("button", { name: "Open draft" }));
+        fireEvent.click(explorerTree());
         fireEvent.click(
             screen.getByRole("button", { name: "Open attached Excel" }),
         );
@@ -477,7 +500,7 @@ describe("closing document tabs", () => {
 describe("document viewer drops", () => {
     it("opens project documents from a drop and reuses their tabs", async () => {
         await renderWorkspace();
-        const viewer = screen.getByRole("region", { name: "Document viewer" });
+        const viewer = await openViewer("attachment");
         const dataTransfer = {
             types: ["application/mike-doc"],
             getData: vi.fn((type) =>
@@ -500,12 +523,13 @@ describe("document viewer drops", () => {
     });
 
     it("opens all documents from a multi-row drop without adding existing files to the project", async () => {
-        state.getDocument.mockResolvedValueOnce({
-            id: "excel",
-            filename: "Budget.xlsx",
-            file_type: "xlsx",
-        });
+        state.getDocument.mockImplementation(async (id: string) =>
+            id === "excel"
+                ? { id: "excel", filename: "Budget.xlsx", file_type: "xlsx" }
+                : { id, filename: "Draft.docx" },
+        );
         await renderWorkspace();
+        await openViewer();
         fireEvent.drop(
             screen.getByRole("region", { name: "Document viewer" }),
             {
@@ -540,6 +564,7 @@ describe("document viewer drops", () => {
             },
         ]);
         await renderWorkspace();
+        await openViewer();
         const file = new File(["data"], "Budget.xlsx");
         fireEvent.drop(
             screen.getByRole("region", { name: "Document viewer" }),
@@ -578,6 +603,7 @@ describe("document viewer drops", () => {
             folders: [],
         });
         await renderWorkspace(false);
+        await openViewer("attachment");
         fireEvent.drop(
             screen.getByRole("region", { name: "Document viewer" }),
             {
@@ -598,6 +624,7 @@ describe("document viewer drops", () => {
             new Error("internal database stack"),
         );
         await renderWorkspace();
+        await openViewer();
         fireEvent.drop(
             screen.getByRole("region", { name: "Document viewer" }),
             {
@@ -618,7 +645,7 @@ describe("document viewer drops", () => {
 
     it("ignores folder and tab-reorder drags", async () => {
         await renderWorkspace();
-        const viewer = screen.getByRole("region", { name: "Document viewer" });
+        const viewer = await openViewer();
         for (const type of [
             "application/mike-folder",
             "application/mike-project-tab",
@@ -654,7 +681,7 @@ describe("explorer uploads", () => {
     // External files dropped on the tree bubble up to the Explorer pane's
     // own drop handler; the mocked tree is the drop target.
     function dropOnExplorer(files: File[]) {
-        fireEvent.drop(screen.getByRole("button", { name: "Open draft" }), {
+        fireEvent.drop(explorerTree(), {
             dataTransfer: { types: ["Files"], files, items: [], getData: () => "" },
         });
     }
@@ -911,7 +938,7 @@ describe("project chat workspace lifecycle", () => {
         await waitFor(() => expect(pill).toHaveAttribute("data-active", "true"));
         await waitFor(() => expect(screen.getByTestId("draft-viewer")).toHaveAttribute("data-quotes", expect.stringContaining("Relevant language")));
 
-        fireEvent.click(screen.getByRole("button", { name: "Open draft" }));
+        fireEvent.click(explorerTree());
         expect(pill).toHaveAttribute("data-active", "false");
     });
 
@@ -1007,10 +1034,9 @@ describe("project chat workspace lifecycle", () => {
             ),
         );
         await renderWorkspace();
-        fireEvent.click(screen.getByRole("button", { name: "Open draft" }));
+        fireEvent.click(explorerTree());
         const panel = screen.getByRole("tabpanel", { name: "Draft.docx" });
         const viewer = screen.getByText("Draft viewer");
-        fireEvent.click(screen.getByRole("button", { name: "Close files" }));
         fireEvent.click(screen.getByRole("button", { name: "Send question" }));
         await waitFor(() => expect(state.streamProjectChat).toHaveBeenCalled());
         act(() => {
@@ -1042,7 +1068,7 @@ describe("project chat workspace lifecycle", () => {
             panel,
         );
         expect(screen.getByText("Draft viewer")).toBe(viewer);
-        expect(screen.getByTitle("Expand explorer")).toBeVisible();
+        expect(screen.getByTitle("Open files")).toBeVisible();
         expect(state.getChat).not.toHaveBeenCalled();
         expect(state.replace).not.toHaveBeenCalled();
         expect(window.location.pathname).toBe(
@@ -1249,7 +1275,7 @@ describe("leaving a project chat mid-stream", () => {
         expect(body.state.cancelled).toBe(false);
         // Radix opens on pointerdown, not click.
         fireEvent.pointerDown(
-            screen.getByRole("button", { name: "Other thread" }),
+            chatPicker("Other thread"),
             new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
         );
         const completedRow = (await screen.findAllByRole("menuitem")).find(
@@ -1317,7 +1343,7 @@ describe("leaving a project chat mid-stream", () => {
         );
         // Radix opens on pointerdown, not click.
         fireEvent.pointerDown(
-            screen.getByRole("button", { name: "Other thread" }),
+            chatPicker("Other thread"),
             new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
         );
         fireEvent.click(
@@ -1428,7 +1454,7 @@ describe("project explorer root drop", () => {
         );
         await renderWorkspace();
         render(<ToastViewportUI />);
-        const explorer = screen.getByRole("button", { name: "Open draft" });
+        const explorer = explorerTree();
         expect(explorer).toHaveAttribute("data-folder", "f1");
 
         await act(async () => {

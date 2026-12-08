@@ -15,10 +15,11 @@ import {
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
     ArrowUpRight,
-    ChevronRight,
     FileText,
+    Files,
     FolderOpen,
     FolderPlus,
+    Lock,
     Maximize2,
     MessageSquare,
     Search,
@@ -71,6 +72,7 @@ import {
     isProjectItemDrag,
 } from "@/app/lib/projectDragTypes";
 import { useExplorerDownload } from "@/app/hooks/useExplorerDownload";
+import { formatElapsedTime } from "@/app/lib/formatElapsedTime";
 import { useChatHistoryContext } from "@/app/contexts/ChatHistoryContext";
 import { useOptionalProjectWorkspace } from "@/app/components/projects/ProjectWorkspace";
 import {
@@ -145,6 +147,42 @@ interface Props {
 }
 
 /** Drag-handle divider for resizing panels */
+/**
+ * Legora's project header: when the project last changed, and Share. Shown
+ * beside the primary chat's own buttons.
+ */
+function ProjectHeaderExtra({
+    updatedAt,
+    onShare,
+}: {
+    updatedAt: string | null;
+    onShare?: () => void;
+}) {
+    const elapsed = formatElapsedTime(updatedAt);
+    return (
+        <>
+            {elapsed && (
+                <span
+                    className="hidden text-xs text-gray-400 lg:inline"
+                    title={updatedAt ? new Date(updatedAt).toLocaleString() : undefined}
+                >
+                    {elapsed === "now" ? "Updated just now" : `Updated ${elapsed} ago`}
+                </span>
+            )}
+            {onShare && (
+                <button
+                    type="button"
+                    onClick={onShare}
+                    className="flex h-7 items-center gap-1.5 rounded-lg border border-border bg-white px-2.5 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 dark:bg-card"
+                >
+                    <Lock aria-hidden="true" className="h-3 w-3" />
+                    Share
+                </button>
+            )}
+        </>
+    );
+}
+
 const EXPLORER_ICON_BUTTON_CLASS =
     "flex h-6 w-6 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:pointer-events-none disabled:opacity-40";
 
@@ -307,14 +345,20 @@ export default function ProjectAssistantChatPage({ params }: Props) {
     const [classicLayout, setClassicLayout] = useState(() =>
         Boolean(searchParams.get("add")),
     );
-    const [explorerCollapsed, setExplorerCollapsed] = useState(classicLayout);
-    // The project's Files view (`/projects/:id/files`): the explorer beside
-    // the project's start page, with no document viewer until a document is
-    // opened. Read once, so starting a chat there keeps the layout.
+    // The project's Files view (`/projects/:id/files`): the files panel open
+    // over the project's start page. Read once, so starting a chat there
+    // keeps the layout. Elsewhere the panel starts closed, as in Legora,
+    // and opens from the rail on the left.
     const pathname = usePathname();
     const [filesHome] = useState(
         () => pathname === `/projects/${projectId}/files`,
     );
+    const [explorerCollapsed, setExplorerCollapsed] = useState(
+        () => classicLayout || !filesHome,
+    );
+    // While a file is dragged out of the panel the dimmed backdrop lets the
+    // drag through to the chat beneath it.
+    const [explorerItemDragging, setExplorerItemDragging] = useState(false);
     const workspaceRef = useRef<HTMLDivElement>(null);
 
     // "Add to Agent" on a project file opens this page with `?add=<ids>`:
@@ -395,11 +439,23 @@ export default function ProjectAssistantChatPage({ params }: Props) {
     // viewer keeps its tabs and opens again with the next document.
     const [chatClosed, setChatClosed] = useState(false);
     const [viewerClosed, setViewerClosed] = useState(false);
-    const documentPanelWanted =
-        (!classicLayout && !filesHome) || tabs.length > 0;
+    // The viewer opens with the first document, not before.
+    const documentPanelWanted = tabs.length > 0;
     const showDocumentPanel = documentPanelWanted && !viewerClosed;
-    // With the chat and the viewer both closed, the explorer takes the room.
+    // With the chat and the viewer both closed, the explorer takes the room;
+    // otherwise it opens over them, as Legora's files panel does.
     const explorerFills = chatClosed && !showDocumentPanel;
+    const explorerOverlay = !explorerCollapsed && !explorerFills;
+    useEffect(() => {
+        if (!explorerOverlay) return;
+        const closeOnEscape = (event: KeyboardEvent) => {
+            if (event.key === "Escape" && !event.defaultPrevented) {
+                setExplorerCollapsed(true);
+            }
+        };
+        document.addEventListener("keydown", closeOnEscape);
+        return () => document.removeEventListener("keydown", closeOnEscape);
+    }, [explorerOverlay]);
     const [activeTabId, setActiveTabId] = useState<string | null>(null);
     const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
     const [resolvingEdits, setResolvingEdits] = useState<
@@ -1314,9 +1370,10 @@ export default function ProjectAssistantChatPage({ params }: Props) {
     };
 
     // ── Resize handlers ───────────────────────────────────────────────────────
+    // The overlaid panel takes no room from the others.
     const panelLayout = useMemo(
-        () => ({ explorerCollapsed, sideChatOpen }),
-        [explorerCollapsed, sideChatOpen],
+        () => ({ explorerCollapsed: !explorerFills, sideChatOpen }),
+        [explorerFills, sideChatOpen],
     );
 
     const onExplorerDividerDrag = useCallback(
@@ -1469,7 +1526,7 @@ export default function ProjectAssistantChatPage({ params }: Props) {
     return (
         <div
             ref={workspaceRef}
-            className="my-2 ml-2 mr-3 flex h-[calc(100dvh-1rem)] min-h-0 md:my-3 md:h-[calc(100dvh-1.5rem)]"
+            className="relative my-2 ml-2 mr-3 flex h-[calc(100dvh-1rem)] min-h-0 md:my-3 md:h-[calc(100dvh-1.5rem)]"
             onDragOver={(event) => {
                 if (isExternalFileDrag(event.dataTransfer)) {
                     event.preventDefault();
@@ -1516,16 +1573,43 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                     void uploadEntries(entries);
                 }}
             />
+            {/* The files panel opens over the workspace with the rest dimmed;
+                a click there or Escape closes it. */}
+            {explorerOverlay && (
+                <div
+                    aria-hidden="true"
+                    data-slot="files-backdrop"
+                    onClick={() => setExplorerCollapsed(true)}
+                    className={cn(
+                        "absolute inset-0 z-40 rounded-2xl bg-black/15",
+                        explorerItemDragging && "pointer-events-none opacity-0",
+                    )}
+                />
+            )}
             {/* LEFT: Project Explorer */}
             {!explorerCollapsed && (
                 <>
                     <div
-                        style={explorerFills ? undefined : { width: explorerWidth }}
+                        role={explorerOverlay ? "dialog" : undefined}
+                        aria-label={explorerOverlay ? "Files" : undefined}
+                        style={
+                            explorerFills
+                                ? undefined
+                                : { width: Math.max(explorerWidth, 320) }
+                        }
                         className={cn(
                             "flex flex-col overflow-hidden rounded-l-2xl rounded-r-lg",
-                            explorerFills ? "min-w-0 flex-1" : "shrink-0",
+                            explorerFills
+                                ? "min-w-0 flex-1"
+                                : "absolute inset-y-0 left-0 z-50 max-w-[calc(100%-2rem)] bg-app-surface shadow-lg",
                             LIQUID_GLASS_FLAT_CLASS,
                         )}
+                        onDragStart={(event) => {
+                            if (isProjectItemDrag(event.dataTransfer)) {
+                                setExplorerItemDragging(true);
+                            }
+                        }}
+                        onDragEnd={() => setExplorerItemDragging(false)}
                         onDragOver={(e) => {
                             e.preventDefault();
                             // Only show the upload overlay for external file drags, not internal moves
@@ -1676,7 +1760,14 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                                 documents={project?.documents ?? []}
                                 folders={project?.folders ?? []}
                                 selectedDocId={selectedDocId}
-                                onDocClick={handleDocClick}
+                                onDocClick={(document) => {
+                                    handleDocClick(document);
+                                    // Opening a file closes the panel over
+                                    // it, so the viewer shows.
+                                    if (explorerOverlay) {
+                                        setExplorerCollapsed(true);
+                                    }
+                                }}
                                 onDownloadDoc={
                                     explorerDownload.downloadDocument
                                 }
@@ -1724,36 +1815,27 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                             />
                         </div>
                     </div>
-                    <Divider onDrag={onExplorerDividerDrag} />
+                    {explorerFills && (
+                        <Divider onDrag={onExplorerDividerDrag} />
+                    )}
                 </>
             )}
 
-            {/* Collapsed explorer toggle */}
-            {explorerCollapsed && (
-                <div
-                    className={cn(
-                        "flex shrink-0 flex-col overflow-hidden rounded-l-2xl rounded-r-lg",
-                        LIQUID_GLASS_FLAT_CLASS,
-                    )}
-                >
-                    <div className="flex h-10 shrink-0 items-center justify-center px-1">
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setClassicLayout(false);
-                                setExplorerCollapsed(false);
-                            }}
-                            title="Expand explorer"
-                            aria-label="Expand explorer"
-                            className="p-1 rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
-                        >
-                            <ChevronRight className="h-3.5 w-3.5" />
-                        </button>
-                    </div>
-                </div>
-            )}
-            {explorerCollapsed && (
-                <div className="w-1.5 shrink-0" aria-hidden="true" />
+            {/* The rail the files panel opens from; it stays while the panel
+                is open over the workspace. */}
+            {(explorerCollapsed || !explorerFills) && (
+                <>
+                    <ClosedPanelRail
+                        label="Open files"
+                        icon={Files}
+                        onOpen={() => {
+                            setClassicLayout(false);
+                            setExplorerCollapsed(false);
+                        }}
+                        className="rounded-l-2xl rounded-r-lg"
+                    />
+                    <div className="w-1.5 shrink-0" aria-hidden="true" />
+                </>
             )}
 
             {documentViewers.confirmation}
@@ -1802,7 +1884,20 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                 onOpenSideChat={sideChatOpen ? undefined : handleOpenSideChat}
                 onCloseSideChat={sideChatOpen ? handleCloseSideChat : undefined}
                 onAskInSideChat={askInSideChat}
-                projectHome={filesHome}
+                // A new chat opens on the project's start page, as Legora's
+                // Agent does; Files opens the same page with the files panel.
+                projectHome
+                onNewReview={
+                    projectWorkspace
+                        ? () => projectWorkspace.openNewReview()
+                        : undefined
+                }
+                headerExtra={
+                    <ProjectHeaderExtra
+                        updatedAt={project?.updated_at ?? null}
+                        onShare={projectWorkspace?.openAccess}
+                    />
+                }
                 homeUploadAction={
                     <DocumentUploadMenu
                         primary
