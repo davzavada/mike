@@ -141,6 +141,7 @@ import {
 } from "@/app/lib/documentUploadValidation";
 import { appendMissingById } from "@/app/lib/idCollections";
 import { createFrameBatcher } from "@/app/lib/frameBatcher";
+import { listenForProjectFilesPanel } from "@/app/lib/projectFilesPanel";
 
 interface Props {
     params: Promise<{ id: string; chatId?: string }>;
@@ -446,6 +447,15 @@ export default function ProjectAssistantChatPage({ params }: Props) {
     // otherwise it opens over them, as Legora's files panel does.
     const explorerFills = chatClosed && !showDocumentPanel;
     const explorerOverlay = !explorerCollapsed && !explorerFills;
+    // The sidebar's Files link opens the panel here instead of navigating.
+    useEffect(
+        () =>
+            listenForProjectFilesPanel(projectId, () => {
+                setClassicLayout(false);
+                setExplorerCollapsed(false);
+            }),
+        [projectId],
+    );
     useEffect(() => {
         if (!explorerOverlay) return;
         const closeOnEscape = (event: KeyboardEvent) => {
@@ -1821,9 +1831,9 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                 </>
             )}
 
-            {/* The rail the files panel opens from; it stays while the panel
-                is open over the workspace. */}
-            {(explorerCollapsed || !explorerFills) && (
+            {/* The files panel otherwise opens from the sidebar's Files link;
+                the rail is only there when nothing else is on screen. */}
+            {explorerCollapsed && explorerFills && (
                 <>
                     <ClosedPanelRail
                         label="Open files"
