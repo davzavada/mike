@@ -440,9 +440,16 @@ export default function ProjectAssistantChatPage({ params }: Props) {
     // viewer keeps its tabs and opens again with the next document.
     const [chatClosed, setChatClosed] = useState(false);
     const [viewerClosed, setViewerClosed] = useState(false);
+    // A file picked from the files panel or the start page opens in a popup
+    // over the workspace, as in Legora; from there it can move beside the
+    // chat. The popup ends with its last tab.
+    const [viewerPopup, setViewerPopup] = useState(false);
+    if (viewerPopup && tabs.length === 0) setViewerPopup(false);
     // The viewer opens with the first document, not before.
     const documentPanelWanted = tabs.length > 0;
-    const showDocumentPanel = documentPanelWanted && !viewerClosed;
+    const viewerVisible = documentPanelWanted && !viewerClosed;
+    // The viewer as a panel beside the chat, which shares the width with it.
+    const showDocumentPanel = viewerVisible && !viewerPopup;
     // With the chat and the viewer both closed, the explorer takes the room;
     // otherwise it opens over them, as Legora's files panel does.
     const explorerFills = chatClosed && !showDocumentPanel;
@@ -675,6 +682,46 @@ export default function ProjectAssistantChatPage({ params }: Props) {
     const handleDocClick = (doc: Document) => {
         openTab(doc.id, doc.filename, undefined, null, doc.file_type);
     };
+
+    // A file picked to look at: in the viewer beside the chat when that is
+    // open, otherwise in the popup.
+    const handlePreviewDoc = (doc: Document) => {
+        if (!showDocumentPanel) {
+            setViewerPopup(true);
+            setViewerClosed(false);
+        }
+        handleDocClick(doc);
+    };
+
+    const closeViewerPopup = () => {
+        documentViewers.requestClose(
+            tabs.map((tab) => tab.documentId),
+            () => {
+                openRequest.current += 1;
+                setTabs([]);
+                setActiveTabId(null);
+                setSelectedDocId(null);
+                setViewerPopup(false);
+            },
+        );
+    };
+
+    // Escape closes the popup viewer, as it does the files panel.
+    const closeViewerPopupRef = useRef(closeViewerPopup);
+    useEffect(() => {
+        closeViewerPopupRef.current = closeViewerPopup;
+    });
+    const viewerPopupOpen = viewerPopup && viewerVisible;
+    useEffect(() => {
+        if (!viewerPopupOpen) return;
+        const closeOnEscape = (event: KeyboardEvent) => {
+            if (event.key === "Escape" && !event.defaultPrevented) {
+                closeViewerPopupRef.current();
+            }
+        };
+        window.addEventListener("keydown", closeOnEscape);
+        return () => window.removeEventListener("keydown", closeOnEscape);
+    }, [viewerPopupOpen]);
 
     const handleCloseAnnotation = (documentId: string) => {
         openRequest.current += 1;
@@ -1519,6 +1566,7 @@ export default function ProjectAssistantChatPage({ params }: Props) {
         resolvingEdits,
         resolvedEditStatuses,
         onDocClick: handleDocClick,
+        onPreviewDoc: handlePreviewDoc,
         onCitationClick: handleCitationClick,
         onCaseClick: handleCaseClick,
         onOpenDocument: handleOpenDocument,
@@ -1771,7 +1819,7 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                                 folders={project?.folders ?? []}
                                 selectedDocId={selectedDocId}
                                 onDocClick={(document) => {
-                                    handleDocClick(document);
+                                    handlePreviewDoc(document);
                                     // Opening a file closes the panel over
                                     // it, so the viewer shows.
                                     if (explorerOverlay) {
@@ -1958,14 +2006,26 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                     />
                 </>
             )}
-            {/* RIGHT: Document Panel */}
-            {showDocumentPanel && (
+            {/* RIGHT: Document Panel, or the popup over the workspace */}
+            {viewerVisible && viewerPopup && (
+                <div
+                    aria-hidden="true"
+                    data-testid="document-popup-backdrop"
+                    className="fixed inset-0 z-[180] bg-black/30"
+                    onClick={closeViewerPopup}
+                />
+            )}
+            {viewerVisible && (
             <div
                 role="region"
                 aria-label="Document viewer"
-                style={{ minWidth: DOCUMENT_MIN }}
+                data-popup={viewerPopup ? "true" : undefined}
+                style={viewerPopup ? undefined : { minWidth: DOCUMENT_MIN }}
                 className={cn(
-                    "relative flex flex-1 flex-col overflow-hidden rounded-l-lg rounded-r-2xl",
+                    "flex flex-col overflow-hidden",
+                    viewerPopup
+                        ? "fixed inset-x-0 top-6 bottom-6 z-[181] mx-auto w-[min(1180px,calc(100vw-3rem))] rounded-2xl bg-app-surface shadow-2xl"
+                        : "relative flex-1 rounded-l-lg rounded-r-2xl",
                     LIQUID_GLASS_FLAT_CLASS,
                 )}
                 onDragOverCapture={(event) => {
@@ -2008,7 +2068,14 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                     activeTabId={activeTabId}
                     onActivate={switchTab}
                     onClose={(id) => documentViewers.requestClose([id], () => closeTab(id))}
-                    onClosePanel={() => setViewerClosed(true)}
+                    onClosePanel={
+                        viewerPopup
+                            ? closeViewerPopup
+                            : () => setViewerClosed(true)
+                    }
+                    onDockPanel={
+                        viewerPopup ? () => setViewerPopup(false) : undefined
+                    }
                     onReorder={(draggedId, targetId, position) =>
                         setTabs((current) =>
                             reorderTabs(

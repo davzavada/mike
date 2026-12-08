@@ -29,6 +29,8 @@ interface Props {
     onClose: (documentId: string) => void;
     /** Closes the whole document viewer. */
     onClosePanel?: () => void;
+    /** Moves a viewer shown as a popup beside the chat. */
+    onDockPanel?: () => void;
     onReorder: (
         draggedId: string,
         targetId: string,
@@ -50,6 +52,7 @@ export function ProjectDocumentTabs({
     downloading,
     onClose,
     onClosePanel,
+    onDockPanel,
     onReorder,
 }: Props) {
     return (
@@ -98,6 +101,7 @@ export function ProjectDocumentTabs({
             onActivate={onActivate}
             onClose={onClose}
             onClosePanel={onClosePanel}
+            onDockPanel={onDockPanel}
             onReorder={onReorder}
         />
     );

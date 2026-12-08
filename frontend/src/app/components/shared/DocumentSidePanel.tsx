@@ -44,7 +44,6 @@ import {
 } from "@/app/components/documents/EmailLinksSection";
 
 const MIN_DOC_COLUMN_WIDTH = 420;
-const DEFAULT_DOC_COLUMN_WIDTH = 620;
 const MIN_DATA_COLUMN_WIDTH = 280;
 const DEFAULT_DATA_COLUMN_WIDTH = 340;
 const RESIZER_WIDTH = 0;
@@ -149,9 +148,6 @@ export function DocumentSidePanel({
     const [dataColumnWidth, setDataColumnWidth] = useState(
         DEFAULT_DATA_COLUMN_WIDTH,
     );
-    const [panelWidth, setPanelWidth] = useState(
-        DEFAULT_DOC_COLUMN_WIDTH + RESIZER_WIDTH + DEFAULT_DATA_COLUMN_WIDTH,
-    );
     const [isMobile, setIsMobile] = useState(false);
     const [mobilePane, setMobilePane] = useState<"document" | "details">(
         "document",
@@ -164,9 +160,6 @@ export function DocumentSidePanel({
     const replaceFileInputRef = useRef<HTMLInputElement>(null);
     const dragStartX = useRef(0);
     const dragStartDataWidth = useRef(DEFAULT_DATA_COLUMN_WIDTH);
-    const dragStartPanelWidth = useRef(
-        DEFAULT_DOC_COLUMN_WIDTH + RESIZER_WIDTH + DEFAULT_DATA_COLUMN_WIDTH,
-    );
 
     useEffect(() => setMounted(true), []);
 
@@ -174,12 +167,11 @@ export function DocumentSidePanel({
         if (!mounted) return;
         function handleWindowResize() {
             setIsMobile(window.innerWidth < 768);
-            setPanelWidth((width) => clampPanelWidth(width, dataColumnWidth));
         }
         handleWindowResize();
         window.addEventListener("resize", handleWindowResize);
         return () => window.removeEventListener("resize", handleWindowResize);
-    }, [dataColumnWidth, mounted]);
+    }, [mounted]);
 
     useEffect(() => {
         if (!doc) return;
@@ -530,49 +522,32 @@ export function DocumentSidePanel({
         document.body.style.userSelect = "none";
     }
 
-    function handlePanelResizeMouseDown(e: React.MouseEvent<HTMLDivElement>) {
-        e.preventDefault();
-        dragStartX.current = e.clientX;
-        dragStartPanelWidth.current = panelWidth;
-
-        const handleMouseMove = (event: MouseEvent) => {
-            const nextWidth =
-                dragStartPanelWidth.current +
-                (dragStartX.current - event.clientX);
-            setPanelWidth(clampPanelWidth(nextWidth, dataColumnWidth));
-        };
-
-        const handleMouseUp = () => {
-            document.removeEventListener("mousemove", handleMouseMove);
-            document.removeEventListener("mouseup", handleMouseUp);
-            document.body.style.cursor = "";
-            document.body.style.userSelect = "";
-        };
-
-        document.addEventListener("mousemove", handleMouseMove);
-        document.addEventListener("mouseup", handleMouseUp);
-        document.body.style.cursor = "col-resize";
-        document.body.style.userSelect = "none";
-    }
-
+    // A popup in the middle of the screen over a dimmed page, as Legora shows
+    // a file; a click on the dimmed page closes it.
     return createPortal(
+        <>
+        <div
+            aria-hidden="true"
+            className="fixed inset-0 z-[189] bg-black/30"
+        />
         <div
             ref={panelRef}
+            role="dialog"
+            aria-label={doc.filename}
             onPointerDownCapture={(event) =>
                 panelEvents.current.add(event.nativeEvent)
             }
             className={cn(
                 "fixed z-[190] flex flex-col",
                 LIQUID_FLOAT_PANEL_SURFACE_CLASS,
-                "inset-3 md:left-auto overflow-hidden",
+                "inset-3 overflow-hidden md:inset-x-0 md:top-6 md:bottom-6 md:mx-auto md:shadow-2xl",
             )}
-            style={isMobile ? undefined : { width: panelWidth }}
+            style={
+                isMobile
+                    ? undefined
+                    : { width: `min(${MAX_PANEL_WIDTH}px, calc(100vw - 3rem))` }
+            }
         >
-            <div
-                onMouseDown={handlePanelResizeMouseDown}
-                className="absolute inset-y-0 left-0 z-20 hidden w-1 cursor-col-resize bg-transparent transition-colors hover:bg-blue-600/60 active:bg-blue-600 md:block"
-                title="Resize document view"
-            />
             <div className="flex shrink-0 justify-end px-3 py-2 md:absolute md:right-3 md:top-3 md:z-20 md:p-0">
                 <div className="flex shrink-0 items-center gap-1.5">
                     <div className="flex h-7 items-center rounded-full bg-gray-200/70 p-0.5 md:hidden">
@@ -1155,7 +1130,8 @@ export function DocumentSidePanel({
                 }}
                 onConfirm={() => void handleDeleteDocument()}
             />
-        </div>,
+        </div>
+        </>,
         document.body,
     );
 }
@@ -1198,15 +1174,6 @@ function versionSkeletonCount(activeVersionNumber: number | null | undefined) {
         return Math.min(activeVersionNumber, 8);
     }
     return 2;
-}
-
-function clampPanelWidth(width: number, dataColumnWidth: number) {
-    const minWidth = MIN_DOC_COLUMN_WIDTH + RESIZER_WIDTH + dataColumnWidth;
-    const maxWidth =
-        typeof window === "undefined"
-            ? MAX_PANEL_WIDTH
-            : Math.min(MAX_PANEL_WIDTH, window.innerWidth - 16);
-    return Math.min(maxWidth, Math.max(minWidth, width));
 }
 
 function versionTitleFor(version: DocumentVersion | null) {
