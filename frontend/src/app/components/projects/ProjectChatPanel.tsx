@@ -851,14 +851,14 @@ export function ProjectChatPanel({
                     <div className="flex-1 space-y-4 px-4 pb-4 pt-16">
                         <div className="flex justify-end">
                             <div className="bg-gray-100 rounded-2xl p-4 w-3/4">
-                                <div className="theme-shimmer h-3 bg-[length:200%_100%] animate-[shimmer_2s_ease-in-out_infinite] rounded w-full" />
+                                <div className="theme-shimmer h-3 animate-pulse rounded w-full" />
                             </div>
                         </div>
                         <div className="space-y-2">
                             {[1, 2, 3].map((i) => (
                                 <div
                                     key={i}
-                                    className={`theme-shimmer h-3 bg-[length:200%_100%] animate-[shimmer_2s_ease-in-out_infinite] rounded ${i === 3 ? "w-4/6" : "w-full"}`}
+                                    className={`theme-shimmer h-3 animate-pulse rounded ${i === 3 ? "w-4/6" : "w-full"}`}
                                 />
                             ))}
                         </div>

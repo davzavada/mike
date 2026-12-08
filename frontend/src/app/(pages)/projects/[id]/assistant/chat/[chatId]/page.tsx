@@ -1814,6 +1814,7 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                                 ref={projectExplorerRef}
                                 projectName={project?.name}
                                 showRootRow={false}
+                                loading={!project}
                                 filter={explorerFilter}
                                 documents={project?.documents ?? []}
                                 folders={project?.folders ?? []}
