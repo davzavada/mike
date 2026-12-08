@@ -11,6 +11,7 @@ import {
     useState,
     type ComponentProps,
     type Dispatch,
+    type ReactNode,
     type Ref,
     type SetStateAction,
 } from "react";
@@ -162,6 +163,8 @@ interface Props {
      */
     projectHome?: boolean;
     /** Opens the project's full file list, from the start page. */
+    /** The start page's "Upload files" control, under its recent files. */
+    homeUploadAction?: ReactNode;
     onOpenFileList?: () => void;
 }
 
@@ -210,6 +213,7 @@ export function ProjectChatPanel({
     onIncomingExcerptAdded,
     projectHome = false,
     onOpenFileList,
+    homeUploadAction,
 }: Props) {
     const router = useRouter();
     const { user, authLoading } = useAuth();
@@ -835,6 +839,7 @@ export function ProjectChatPanel({
                         composer={composerReady ? composer : null}
                         onOpenDocument={onDocClick}
                         onOpenChat={navigateToChat}
+                        uploadAction={homeUploadAction}
                         onOpenFileList={
                             onOpenFileList ??
                             (() => router.push(`/projects/${projectId}`))

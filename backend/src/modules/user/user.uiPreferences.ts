@@ -20,7 +20,13 @@ import { type Db } from "./user.shared";
 
 export type UiPreferences = {
     font?: { reading?: string; interface?: string };
-    sidebar?: { nav?: string[]; sections?: string[]; hidden?: string[] };
+    sidebar?: {
+        nav?: string[];
+        sections?: string[];
+        hidden?: string[];
+        recentProjects?: number;
+        recentChats?: number;
+    };
     language?: string;
 };
 export type UiPreferenceField = keyof UiPreferences;
@@ -30,6 +36,7 @@ const MERGE_FUNCTION = "merge_user_ui_preferences";
 const FIELDS: UiPreferenceField[] = ["font", "sidebar", "language"];
 const MAX_TOKEN_LENGTH = 40;
 const MAX_LIST_LENGTH = 30;
+const MAX_COUNT = 50;
 
 function errorCode(error: unknown): string {
     const code =
@@ -75,6 +82,16 @@ function isTokenList(value: unknown): value is string[] {
     );
 }
 
+/** A list length the sidebar may show: a whole number from 1 to 50. */
+function isSmallCount(value: unknown): value is number {
+    return (
+        typeof value === "number" &&
+        Number.isInteger(value) &&
+        value >= 1 &&
+        value <= MAX_COUNT
+    );
+}
+
 /** The value of one field when its shape is right, else undefined. */
 function readField(
     field: UiPreferenceField,
@@ -95,6 +112,11 @@ function readField(
     for (const key of ["nav", "sections", "hidden"] as const) {
         if (value[key] === undefined) continue;
         if (!isTokenList(value[key])) return undefined;
+        sidebar[key] = value[key];
+    }
+    for (const key of ["recentProjects", "recentChats"] as const) {
+        if (value[key] === undefined) continue;
+        if (!isSmallCount(value[key])) return undefined;
         sidebar[key] = value[key];
     }
     return sidebar;

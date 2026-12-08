@@ -51,7 +51,8 @@ Feature, folder, settings and legal-source icons are single-colour Lucide line
 icons in `text-muted-foreground` (`components/shared/LineIcon.tsx`; the
 exported names such as `ChatSkeuoIcon` are kept from the earlier illustrated
 set). A finished review, run or response keeps its green as the one status
-colour. Coloured file-type icons and provider and integration logos stay
+colour. Folders inside a project are filled light-blue folder icons and a
+project is a small tan binder (`components/shared/FolderSvgIcon.tsx`). Coloured file-type icons and provider and integration logos stay
 images. Web SVG assets render
 through `components/ui/svg-asset-icon.tsx` with static imports from
 `frontend/public/icons/`. Static imports produce content-hashed URLs that can
@@ -79,11 +80,15 @@ These back the app chrome and are the ones most feature code needs.
 
 | Token | Utility | Light value | Intent |
 | --- | --- | --- | --- |
-| `--app-background` | `bg-app-background` | `#fafafa` | Page canvas behind panels. |
-| `--app-surface` | `bg-app-surface` | `#ffffff` | Resting surface of a panel, table header, menu. |
-| `--app-surface-hover` | `hover:bg-app-surface-hover` | `#f5f5f5` | Row/item hover. |
-| `--app-surface-active` | `bg-app-surface-active` | `#f0f0f0` | Selected or pressed row/item. |
-| `--app-floating` | `bg-app-floating` | `#ffffff` | Detached floating elements above a surface. |
+| `--app-background` | `bg-app-background` | `#f5f5f5` | Page canvas behind panels. |
+| `--app-surface` | `bg-app-surface` | `#fcfcfc` | Resting surface of a panel, table header, menu. |
+| `--app-surface-hover` | `hover:bg-app-surface-hover` | `#eeeeee` | Row/item hover. |
+| `--app-surface-active` | `bg-app-surface-active` | `#e8e8e8` | Selected or pressed row/item. |
+| `--app-floating` | `bg-app-floating` | `#fcfcfc` | Detached floating elements above a surface. |
+
+The light palette follows Legora: a soft grey canvas, near-white panels with a
+hairline border and no shadow (`--liquid-glass-shadow-float: none`), and a grey
+selection.
 
 Use the class-name constants in `components/ui/liquid-surface.ts` rather than
 retyping the utilities. Liquid-glass controls use

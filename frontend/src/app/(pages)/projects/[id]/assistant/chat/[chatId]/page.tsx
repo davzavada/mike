@@ -15,12 +15,14 @@ import {
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
     ArrowUpRight,
-    ChevronLeft,
     ChevronRight,
     FileText,
     FolderOpen,
     FolderPlus,
+    Maximize2,
     MessageSquare,
+    Search,
+    X,
     type LucideIcon,
 } from "lucide-react";
 import {
@@ -143,6 +145,9 @@ interface Props {
 }
 
 /** Drag-handle divider for resizing panels */
+const EXPLORER_ICON_BUTTON_CLASS =
+    "flex h-6 w-6 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:pointer-events-none disabled:opacity-40";
+
 function Divider({ onDrag }: { onDrag: (dx: number) => void }) {
     const dragging = useRef(false);
     const lastX = useRef(0);
@@ -376,6 +381,7 @@ export default function ProjectAssistantChatPage({ params }: Props) {
         Array<{ clientId: string; filename: string }>
     >([]);
     const [explorerDragOver, setExplorerDragOver] = useState(false);
+    const [explorerFilter, setExplorerFilter] = useState("");
     const [documentDragOver, setDocumentDragOver] = useState(false);
     const [documentDropError, setDocumentDropError] = useState<string | null>(
         null,
@@ -1475,6 +1481,41 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                 }
             }}
         >
+            {/* The upload pickers, shared by the files panel and the
+                start page, so either works with the other closed. */}
+            <input
+                ref={fileInputRef}
+                type="file"
+                accept={SUPPORTED_DOCUMENT_ACCEPT}
+                multiple
+                className="hidden"
+                onChange={(event) => {
+                    const files = Array.from(
+                        event.target.files ?? [],
+                    );
+                    event.target.value = "";
+                    void uploadFiles(files);
+                }}
+            />
+            <input
+                ref={folderInputRef}
+                type="file"
+                accept={SUPPORTED_DOCUMENT_ACCEPT}
+                multiple
+                className="hidden"
+                {...{
+                    webkitdirectory: "",
+                    directory: "",
+                }}
+                onChange={(event) => {
+                    const entries =
+                        documentUploadEntriesFromFiles(
+                            event.target.files ?? [],
+                        );
+                    event.target.value = "";
+                    void uploadEntries(entries);
+                }}
+            />
             {/* LEFT: Project Explorer */}
             {!explorerCollapsed && (
                 <>
@@ -1504,57 +1545,40 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                         }}
                         onDrop={handleExplorerFileDrop}
                     >
-                        {/* Explorer header */}
-                        <div className="flex h-10 shrink-0 items-center justify-between px-3">
-                            <span className="text-xs text-gray-700">
-                                Explorer
+                        {/* Explorer header, as Legora's "Files in …" panel */}
+                        <div className="flex h-10 shrink-0 items-center justify-between gap-2 pl-3 pr-2">
+                            <span
+                                className="min-w-0 truncate text-[13px] font-medium text-gray-900"
+                                title={project?.name ?? undefined}
+                            >
+                                {project?.name
+                                    ? `Files in ${project.name}`
+                                    : "Files"}
                             </span>
-                            <div className="flex items-center gap-1">
-                                <input
-                                    ref={fileInputRef}
-                                    type="file"
-                                    accept={SUPPORTED_DOCUMENT_ACCEPT}
-                                    multiple
-                                    className="hidden"
-                                    onChange={(event) => {
-                                        const files = Array.from(
-                                            event.target.files ?? [],
-                                        );
-                                        event.target.value = "";
-                                        void uploadFiles(files);
-                                    }}
-                                />
-                                <input
-                                    ref={folderInputRef}
-                                    type="file"
-                                    accept={SUPPORTED_DOCUMENT_ACCEPT}
-                                    multiple
-                                    className="hidden"
-                                    {...{
-                                        webkitdirectory: "",
-                                        directory: "",
-                                    }}
-                                    onChange={(event) => {
-                                        const entries =
-                                            documentUploadEntriesFromFiles(
-                                                event.target.files ?? [],
-                                            );
-                                        event.target.value = "";
-                                        void uploadEntries(entries);
-                                    }}
-                                />
-                                <DocumentUploadMenu
-                                    onSavedFiles={() =>
-                                        setAddDocumentsOpen(true)
-                                    }
-                                    onUploadFiles={() =>
-                                        fileInputRef.current?.click()
-                                    }
-                                    onUploadFolder={() =>
-                                        folderInputRef.current?.click()
+                            <div className="flex shrink-0 items-center gap-0.5">
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        projectExplorerRef.current?.createRootFolder()
                                     }
                                     disabled={!canEditContent}
-                                />
+                                    title="New folder"
+                                    aria-label="New folder"
+                                    className={EXPLORER_ICON_BUTTON_CLASS}
+                                >
+                                    <FolderPlus className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        router.push(`/projects/${projectId}`)
+                                    }
+                                    title="Open full file list"
+                                    aria-label="Open full file list"
+                                    className={EXPLORER_ICON_BUTTON_CLASS}
+                                >
+                                    <Maximize2 className="h-3.5 w-3.5" />
+                                </button>
                                 <HeaderActionsMenu
                                     title="Explorer actions"
                                     triggerClassName="h-6 w-6 text-gray-500 hover:text-gray-900"
@@ -1583,13 +1607,30 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                                     ]}
                                 />
                                 <button
+                                    type="button"
                                     onClick={() => setExplorerCollapsed(true)}
-                                    title="Collapse explorer"
-                                    className="rounded p-1 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                                    title="Close files"
+                                    aria-label="Close files"
+                                    className={EXPLORER_ICON_BUTTON_CLASS}
                                 >
-                                    <ChevronLeft className="h-3.5 w-3.5" />
+                                    <X className="h-3.5 w-3.5" />
                                 </button>
                             </div>
+                        </div>
+                        <div className="shrink-0 px-2 pb-1">
+                            <label className="flex h-8 items-center gap-2 rounded-lg border border-border bg-white px-2.5 text-gray-400 focus-within:ring-2 focus-within:ring-blue-500/40 dark:bg-card">
+                                <Search aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                                <input
+                                    type="search"
+                                    value={explorerFilter}
+                                    onChange={(event) =>
+                                        setExplorerFilter(event.target.value)
+                                    }
+                                    placeholder="Search..."
+                                    aria-label="Search files"
+                                    className="min-w-0 flex-1 bg-transparent text-[13px] text-gray-900 outline-none placeholder:text-gray-400"
+                                />
+                            </label>
                         </div>
 
                         {/* Drop overlay */}
@@ -1630,6 +1671,8 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                             <ProjectExplorer
                                 ref={projectExplorerRef}
                                 projectName={project?.name}
+                                showRootRow={false}
+                                filter={explorerFilter}
                                 documents={project?.documents ?? []}
                                 folders={project?.folders ?? []}
                                 selectedDocId={selectedDocId}
@@ -1665,6 +1708,19 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                                 onMoveDoc={handleMoveDoc}
                                 onMoveFolder={handleMoveFolder}
                                 uploadingDocuments={uploadingDocuments}
+                            />
+                        </div>
+                        <div className="shrink-0 p-2">
+                            <DocumentUploadMenu
+                                primary
+                                onSavedFiles={() => setAddDocumentsOpen(true)}
+                                onUploadFiles={() =>
+                                    fileInputRef.current?.click()
+                                }
+                                onUploadFolder={() =>
+                                    folderInputRef.current?.click()
+                                }
+                                disabled={!canEditContent}
                             />
                         </div>
                     </div>
@@ -1747,6 +1803,15 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                 onCloseSideChat={sideChatOpen ? handleCloseSideChat : undefined}
                 onAskInSideChat={askInSideChat}
                 projectHome={filesHome}
+                homeUploadAction={
+                    <DocumentUploadMenu
+                        primary
+                        onSavedFiles={() => setAddDocumentsOpen(true)}
+                        onUploadFiles={() => fileInputRef.current?.click()}
+                        onUploadFolder={() => folderInputRef.current?.click()}
+                        disabled={!canEditContent}
+                    />
+                }
                 onClose={sideChatOpen ? undefined : () => setChatClosed(true)}
             />
             {sideChatId !== null && (

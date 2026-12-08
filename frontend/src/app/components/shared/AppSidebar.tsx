@@ -10,12 +10,12 @@ import {
     useRef,
     useSyncExternalStore,
     type ReactNode,
-    type UIEvent,
 } from "react";
 import {
   PanelLeft,
   ChevronsUpDown,
   ChevronDown,
+  EllipsisVertical,
   Loader2,
   Plus,
 } from "lucide-react";
@@ -102,22 +102,13 @@ const NAV_ITEMS: Record<
     playbooks: { href: "/playbooks", icon: PlaybookSkeuoIcon },
 };
 
+// Enough for the usual list; a longer one (Settings → Appearance → Sidebar)
+// fetches the next page.
 const RECENT_PROJECT_PAGE_SIZE = 10;
-// A cap, not a fixed height: a few projects take only the room they need,
-// and many scroll, which is what pages in the rest.
-const RECENT_PROJECT_LIST_HEIGHT_CLASS = "max-h-44";
-// Room for an expanded project's sections and recent chats and reviews.
-const RECENT_PROJECT_LIST_EXPANDED_HEIGHT_CLASS = "max-h-80";
 const recentProjectsCache = new Map<
     string,
     { projects: Project[]; hasMore: boolean }
 >();
-
-function isNearScrollEnd(element: HTMLDivElement) {
-    return (
-        element.scrollHeight - element.scrollTop - element.clientHeight <= 32
-    );
-}
 
 interface AppSidebarProps {
     isOpen: boolean;
@@ -428,18 +419,44 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
     // reference itself.
     useAssignLatest(retryLoadMoreRecentProjectsRef, () => void loadMoreRecentProjects());
 
-    const handleRecentProjectsScroll = useCallback(
-        (event: UIEvent<HTMLDivElement>) => {
-            if (isNearScrollEnd(event.currentTarget)) {
-                void loadMoreRecentProjects();
-            }
-        },
-        [loadMoreRecentProjects],
-    );
-
-    const handleHistoryScroll = (event: UIEvent<HTMLDivElement>) => {
-        if (isNearScrollEnd(event.currentTarget)) void history.loadMore();
-    };
+    // The lists show a fixed number of entries, as in Legora (Settings →
+    // Appearance → Sidebar), with "All projects" and "All chats" for the
+    // rest. A longer list than was fetched asks for the next page.
+    const projectLimit = sidebarPreference.recentProjects;
+    const chatLimit = sidebarPreference.recentChats;
+    const loadedProjectCount = recentProjects?.length ?? 0;
+    useEffect(() => {
+        if (recentProjects !== null && loadedProjectCount < projectLimit) {
+            void loadMoreRecentProjects();
+        }
+    }, [loadMoreRecentProjects, loadedProjectCount, projectLimit, recentProjects]);
+    const historyCount = history.items.length;
+    const {
+        loading: historyLoading,
+        loadingMore: historyLoadingMore,
+        hasMore: historyHasMore,
+        loadMore: loadMoreHistory,
+        error: historyError,
+    } = history;
+    useEffect(() => {
+        if (
+            !historyError &&
+            !historyLoading &&
+            !historyLoadingMore &&
+            historyHasMore &&
+            historyCount < chatLimit
+        ) {
+            void loadMoreHistory();
+        }
+    }, [
+        chatLimit,
+        historyCount,
+        historyError,
+        historyHasMore,
+        historyLoading,
+        historyLoadingMore,
+        loadMoreHistory,
+    ]);
 
     const handleToggle = () => {
         onToggle();
@@ -469,11 +486,6 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
         if (!profile) return "";
         return profile.displayName || user?.email?.split("@")[0] || "";
     };
-
-    const anyRecentProjectExpanded =
-        displayedRecentProjects?.some((project) =>
-            expandedProjectIds.has(project.id),
-        ) ?? false;
 
     if (!user) return null;
 
@@ -645,7 +657,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                 router.push("/assistant");
                             }}
                             className={cn(
-                                "mt-2 mb-1 flex h-8 w-full shrink-0 items-center gap-2 rounded-md border border-border bg-card px-2.5 text-sm font-medium text-foreground shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40",
+                                "mt-2 mb-1 flex h-8 w-full shrink-0 items-center gap-2 rounded-lg border border-border bg-white px-2.5 text-[13px] font-medium text-foreground shadow-xs dark:bg-card transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40",
                                 LIQUID_GLASS_HOVER_CLASS,
                             )}
                         >
@@ -673,7 +685,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                     onClick={() => router.push(href)}
                                     title={!isOpen ? label : ""}
                                     className={cn(
-                                        "w-full h-8 flex items-center gap-2 px-1.5 rounded-md transition-colors text-left",
+                                        "w-full h-7 flex items-center gap-2 px-1.5 rounded-md transition-colors text-left",
                                         isActive
                                             ? `${LIQUID_GLASS_SELECTED_CLASS} text-foreground`
                                             : `text-foreground/80 ${LIQUID_GLASS_HOVER_CLASS}`,
@@ -689,7 +701,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                     />
                                     {isOpen && (
                                         <span
-                                            className={`text-sm ${isActive ? "font-medium" : ""} ${
+                                            className={`text-[13px] ${isActive ? "font-medium" : ""} ${
                                                 shouldAnimate
                                                     ? "sidebar-fade-in-2"
                                                     : ""
@@ -704,7 +716,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                     </div>
 
                     {isOpen && (
-                        <div className="mt-4 flex min-h-0 flex-1 flex-col gap-4">
+                        <div className="mt-4 flex flex-col gap-4">
                             {/* Recent Projects */}
                             {!sidebarPreference.hidden.includes("recent-projects") && (
                             <div
@@ -715,28 +727,25 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                 }}
                             >
                                 <button
+                                    type="button"
+                                    aria-expanded={!projectsCollapsed}
                                     onClick={() => setProjectsCollapsed((v) => !v)}
-                                    className={`mb-1 flex h-7 w-full items-center justify-between rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40 ${
+                                    className={`group/heading mb-0.5 flex h-6 w-full items-center justify-between rounded-md px-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40 ${
                                         shouldAnimate ? "sidebar-fade-in" : ""
                                     }`}
                                 >
-                                    <span>Recent Projects</span>
+                                    <span>{SIDEBAR_ITEM_LABELS["recent-projects"]}</span>
                                     <ChevronDown
-                                        className={`h-3.5 w-3.5 transition-transform ${
-                                            projectsCollapsed ? "-rotate-90" : ""
+                                        aria-hidden="true"
+                                        className={`h-3.5 w-3.5 transition-[transform,opacity] ${
+                                            projectsCollapsed
+                                                ? "-rotate-90"
+                                                : "opacity-0 group-hover/heading:opacity-100 group-focus-visible/heading:opacity-100"
                                         }`}
                                     />
                                 </button>
                                 {!projectsCollapsed && (
-                                    <div
-                                        className={cn(
-                                            anyRecentProjectExpanded
-                                                ? RECENT_PROJECT_LIST_EXPANDED_HEIGHT_CLASS
-                                                : RECENT_PROJECT_LIST_HEIGHT_CLASS,
-                                            "overflow-y-auto transition-[max-height] duration-200 motion-reduce:transition-none",
-                                        )}
-                                        onScroll={handleRecentProjectsScroll}
-                                    >
+                                    <div>
                                         {!displayedRecentProjects ? (
                                             <div className="space-y-1">
                                                 {[50, 65, 45].map((w, i) => (
@@ -768,14 +777,15 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                             </div>
                                         ) : (
                                             <div
-                                                className={`space-y-1 pb-1 ${
+                                                className={`space-y-0.5 ${
                                                     shouldAnimate
                                                         ? "sidebar-fade-in-2"
                                                         : ""
                                                 }`}
                                             >
-                                                {displayedRecentProjects.map(
-                                                    (project) => (
+                                                {displayedRecentProjects
+                                                    .slice(0, projectLimit)
+                                                    .map((project) => (
                                                         <SidebarProjectItem
                                                             key={project.id}
                                                             project={project}
@@ -798,9 +808,9 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                                                     `/projects/${project.id}/assistant/chat`,
                                                                 )
                                                             }
+                                                            showRecentItems={false}
                                                         />
-                                                    ),
-                                                )}
+                                                    ))}
                                                 {loadingMoreRecentProjects && (
                                                     <div className="flex h-7 items-center justify-center">
                                                         <Loader2 className="h-3.5 w-3.5 animate-spin text-gray-400" />
@@ -808,6 +818,9 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                                 )}
                                             </div>
                                         )}
+                                        <SidebarAllLink href="/projects" active={pathname === "/projects"}>
+                                            All projects
+                                        </SidebarAllLink>
                                     </div>
                                 )}
                             </div>
@@ -816,10 +829,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                             {/* History */}
                             {!sidebarPreference.hidden.includes("history") && (
                             <div
-                                className={cn(
-                                    "flex min-h-0 flex-col",
-                                    !historyCollapsed && "flex-1",
-                                )}
+                                className="flex flex-col"
                                 style={{
                                     order: sidebarPreference.sections.indexOf(
                                         "history",
@@ -831,26 +841,25 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                     aria-expanded={!historyCollapsed}
                                     aria-controls="sidebar-history"
                                     onClick={() => setHistoryCollapsed((v) => !v)}
-                                    className={`mb-1 flex h-7 w-full items-center justify-between rounded-md px-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40 ${
+                                    className={`group/heading mb-0.5 flex h-6 w-full items-center justify-between rounded-md px-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40 ${
                                         shouldAnimate ? "sidebar-fade-in" : ""
                                     }`}
                                 >
-                                    <span>History</span>
+                                    <span>{SIDEBAR_ITEM_LABELS.history}</span>
                                     <ChevronDown
-                                        className={`h-3.5 w-3.5 transition-transform ${
-                                            historyCollapsed ? "-rotate-90" : ""
+                                        aria-hidden="true"
+                                        className={`h-3.5 w-3.5 transition-[transform,opacity] ${
+                                            historyCollapsed
+                                                ? "-rotate-90"
+                                                : "opacity-0 group-hover/heading:opacity-100 group-focus-visible/heading:opacity-100"
                                         }`}
                                     />
                                 </button>
                                 <div
                                     id="sidebar-history"
                                     role="region"
-                                    aria-label="History"
-                                    className={cn(
-                                        "min-h-0 flex-1 overflow-y-auto",
-                                        historyCollapsed && "hidden",
-                                    )}
-                                    onScroll={handleHistoryScroll}
+                                    aria-label={SIDEBAR_ITEM_LABELS.history}
+                                    className={cn(historyCollapsed && "hidden")}
                                 >
                                     {history.loading ? (
                                         <div className="space-y-1.5">
@@ -888,7 +897,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                                         : ""
                                                 }`}
                                             >
-                                                {history.items.map((entry) => {
+                                                {history.items.slice(0, chatLimit).map((entry) => {
                                                     if (entry.kind === "review") {
                                                         const review = entry.item;
                                                         const title = review.title?.trim() || "Untitled review";
@@ -908,7 +917,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                                                 onClick={() => reviewStatuses.clearStatus(review.id)}
                                                                 aria-current={active ? "page" : undefined}
                                                                 className={cn(
-                                                                    "flex h-8 w-full items-center gap-2 rounded-md px-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40",
+                                                                    "flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40",
                                                                     active
                                                                         ? `${LIQUID_GLASS_SELECTED_CLASS} text-gray-900`
                                                                         : `${LIQUID_GLASS_HOVER_CLASS} text-gray-700`,
@@ -990,13 +999,16 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                                     );
                                                 })}
                                             </div>
-                                            {history.loadingMore && (
+                                            {history.loadingMore && historyCount < chatLimit && (
                                                 <div className="flex h-7 items-center justify-center">
                                                     <Loader2 className="h-3.5 w-3.5 animate-spin text-gray-400" />
                                                 </div>
                                             )}
                                         </>
                                     )}
+                                    <SidebarAllLink href="/history" active={pathname === "/history"}>
+                                        All chats
+                                    </SidebarAllLink>
                                     {!history.loading && history.error && (
                                         <button
                                             type="button"
@@ -1104,5 +1116,34 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                 </div>
             </div>
         </>
+    );
+}
+
+/** "All projects" / "All chats": the full list, after the few the sidebar shows. */
+function SidebarAllLink({
+    href,
+    active,
+    children,
+}: {
+    href: string;
+    active: boolean;
+    children: ReactNode;
+}) {
+    return (
+        <Link
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+                "mt-0.5 flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40",
+                active
+                    ? `${LIQUID_GLASS_SELECTED_CLASS} text-foreground`
+                    : `${LIQUID_GLASS_HOVER_CLASS} text-muted-foreground hover:text-foreground`,
+            )}
+        >
+            <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                <EllipsisVertical aria-hidden="true" className="h-3.5 w-3.5" />
+            </span>
+            {children}
+        </Link>
     );
 }

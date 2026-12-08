@@ -49,6 +49,10 @@ import { displayFilename } from "@mike/client";
 
 interface Props {
     projectName?: string | null;
+    /** Show the project as the tree's first row (off where a heading names it). */
+    showRootRow?: boolean;
+    /** Keep only files whose names contain this text, and their folders. */
+    filter?: string;
     documents: Document[];
     folders?: ProjectFolder[];
     selectedDocId?: string | null;
@@ -87,8 +91,10 @@ type ContextMenuState = {
 
 export const ProjectExplorer = forwardRef<ProjectExplorerHandle, Props>(function ProjectExplorer({
     projectName,
-    documents,
-    folders = [],
+    showRootRow = true,
+    filter = "",
+    documents: allDocuments,
+    folders: allFolders = [],
     selectedDocId,
     onDocClick,
     onAddToChat,
@@ -106,6 +112,37 @@ export const ProjectExplorer = forwardRef<ProjectExplorerHandle, Props>(function
     onMoveFolder,
     uploadingDocuments = [],
 }: Props, ref) {
+    const query = filter.trim().toLocaleLowerCase();
+    // A search shows the matching files inside the folders that lead to
+    // them, every one of those folders open, and folders whose own name
+    // matches.
+    const { documents, folders } = useMemo(() => {
+        if (!query) return { documents: allDocuments, folders: allFolders };
+        const byId = new Map(allFolders.map((folder) => [folder.id, folder]));
+        const keep = new Set<string>();
+        const keepPath = (folderId: string | null | undefined) => {
+            let id = folderId ?? null;
+            while (id && !keep.has(id)) {
+                keep.add(id);
+                id = byId.get(id)?.parent_folder_id ?? null;
+            }
+        };
+        const matches = allDocuments.filter((document) =>
+            displayFilename(document.filename)
+                .toLocaleLowerCase()
+                .includes(query),
+        );
+        for (const document of matches) keepPath(document.folder_id);
+        for (const folder of allFolders) {
+            if (folder.name.toLocaleLowerCase().includes(query)) {
+                keepPath(folder.id);
+            }
+        }
+        return {
+            documents: matches,
+            folders: allFolders.filter((folder) => keep.has(folder.id)),
+        };
+    }, [allDocuments, allFolders, query]);
     const directory = useMemo(() => indexFolderDirectory(
         folders, documents, document => document.folder_id ?? null,
     ), [folders, documents]);
@@ -328,7 +365,9 @@ export const ProjectExplorer = forwardRef<ProjectExplorerHandle, Props>(function
 
                 {/* Child folders */}
                 {childFolders.map((folder) => {
-                    const isExpanded = expandedIds.has(folder.id);
+                    const isExpanded = !!query || expandedIds.has(folder.id);
+                    const fileCount =
+                        directory.summaries.get(folder.id)?.count ?? 0;
                     const isRenaming = renamingId === folder.id;
                     const isDragTarget = dragOverFolderId === folder.id;
                     return (
@@ -384,7 +423,7 @@ export const ProjectExplorer = forwardRef<ProjectExplorerHandle, Props>(function
                                 }
                                 <SubfolderSvgIcon
                                     open={isExpanded}
-                                    className="h-3.5 w-3.5 shrink-0"
+                                    className="h-4 w-4 shrink-0"
                                 />
                                 {isRenaming ? (
                                     <input
@@ -400,7 +439,12 @@ export const ProjectExplorer = forwardRef<ProjectExplorerHandle, Props>(function
                                         onClick={(e) => e.stopPropagation()}
                                     />
                                 ) : (
-                                    <span className="text-xs text-gray-600 truncate">{folder.name}</span>
+                                    <>
+                                        <span className="min-w-0 truncate text-xs text-gray-700">{folder.name}</span>
+                                        <span className="shrink-0 text-[11px] text-gray-400">
+                                            {fileCount === 1 ? "1 file" : `${fileCount} files`}
+                                        </span>
+                                    </>
                                 )}
                             </div>
                             {isExpanded && (
@@ -507,7 +551,7 @@ export const ProjectExplorer = forwardRef<ProjectExplorerHandle, Props>(function
             }}
         >
             {/* Project root row */}
-            {projectName && (
+            {projectName && showRootRow && (
                 <li
                     className="flex items-center gap-2 px-2 py-1.5 select-none"
                     onContextMenu={(e) => { e.stopPropagation(); openContextMenu(e, null); }}
@@ -522,8 +566,15 @@ export const ProjectExplorer = forwardRef<ProjectExplorerHandle, Props>(function
                 when creatingIn === null — no separate top-level block. */}
             {renderLevel(null, 1)}
 
+            {query && documents.length === 0 && folders.length === 0 && (
+                <li className="px-2 py-2 text-xs text-gray-400">
+                    No matching files.
+                </li>
+            )}
+
             {/* Empty state */}
-            {documents.length === 0 &&
+            {!query &&
+                documents.length === 0 &&
                 folders.length === 0 &&
                 uploadingDocuments.length === 0 &&
                 creatingIn === undefined && (

@@ -164,6 +164,11 @@ interface Props {
     expanded: boolean;
     onExpandedChange: (expanded: boolean) => void;
     onOpenProject: () => void;
+    /**
+     * List the project's recent chats and reviews under its pages. The main
+     * sidebar leaves them out, as Legora does: they are under Chats.
+     */
+    showRecentItems?: boolean;
 }
 
 export function SidebarProjectItem({
@@ -172,6 +177,7 @@ export function SidebarProjectItem({
     expanded,
     onExpandedChange,
     onOpenProject,
+    showRecentItems = true,
 }: Props) {
     const projectPath = `/projects/${project.id}`;
     const isActive =
@@ -192,7 +198,7 @@ export function SidebarProjectItem({
     const refreshKey = isActive ? pathname : "";
 
     useEffect(() => {
-        if (!expanded) return;
+        if (!expanded || !showRecentItems) return;
         const controller = new AbortController();
         loadProjectItems(project.id, reviewCountRef.current, controller.signal)
             .then((next) => {
@@ -205,7 +211,7 @@ export function SidebarProjectItem({
                 if (!controller.signal.aborted) setLoadError(true);
             });
         return () => controller.abort();
-    }, [expanded, project.id, refreshKey, reloadKey]);
+    }, [expanded, project.id, refreshKey, reloadKey, showRecentItems]);
 
     // Re-sorted only when the loaded lists change, not on every render
     // (a pathname change re-renders every project in the sidebar).
@@ -304,7 +310,7 @@ export function SidebarProjectItem({
         <div>
             <div
                 className={cn(
-                    "group flex h-8 w-full items-center rounded-md pr-1 text-[13px] transition-colors",
+                    "group flex h-7 w-full items-center rounded-md pr-1 text-[13px] transition-colors",
                     // Expanded, the section row underneath carries the
                     // selection; the project name only turns bold.
                     isActive && !expanded
@@ -401,7 +407,7 @@ export function SidebarProjectItem({
                             </li>
                         );
                     })}
-                    {data === null && !loadError ? (
+                    {!showRecentItems ? null : data === null && !loadError ? (
                         [60, 45].map((width) => (
                             <li
                                 key={width}

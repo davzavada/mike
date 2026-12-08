@@ -1,9 +1,14 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { listProjectsPage, listTabularReviews } from "@/app/lib/mikeApi";
 import type { Chat, TabularReview } from "@/app/components/shared/types";
 import { AppSidebar } from "./AppSidebar";
+import {
+  DEFAULT_SIDEBAR_PREFERENCE,
+  resetSidebarPreferenceCache,
+  saveSidebarPreference,
+} from "@/app/lib/sidebarPreference";
 import { notifyTabularReviewsChanged } from "@/app/lib/tabularReviewChanges";
 
 type Org = { id: string; name: string; role: "owner" | "admin" | "member" };
@@ -113,6 +118,8 @@ beforeEach(() => {
   state.chats = [];
   vi.mocked(listTabularReviews).mockResolvedValue([]);
   vi.mocked(listProjectsPage).mockResolvedValue([]);
+  window.localStorage.clear();
+  resetSidebarPreferenceCache();
 });
 
 describe("AppSidebar workspace switcher", () => {
@@ -121,7 +128,7 @@ describe("AppSidebar workspace switcher", () => {
     const review = { id: "review", title: "Running review", updated_at: "2026-10-15T00:00:00Z", is_running: true } as TabularReview;
     vi.mocked(listTabularReviews).mockResolvedValueOnce([review]);
     render(<AppSidebar isOpen onToggle={vi.fn()} />);
-    const history = within(screen.getByRole("region", { name: "History" }));
+    const history = within(screen.getByRole("region", { name: "Chats" }));
     const row = await history.findByRole("link", { name: "Tabular review: Running review (Running)" });
     const chat = history.getByRole("button", { name: "Keep this chat" });
     let resolve!: (rows: TabularReview[]) => void;
@@ -146,9 +153,9 @@ describe("AppSidebar workspace switcher", () => {
     ] as TabularReview[]);
     state.pathname = "/projects/matter/tabular-reviews/project-review";
     render(<AppSidebar isOpen onToggle={vi.fn()} />);
-    expect(screen.getByRole("button", { name: "History" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Chats" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.queryByText("Assistant History")).toBeNull();
-    const history = within(screen.getByRole("region", { name: "History" }));
+    const history = within(screen.getByRole("region", { name: "Chats" }));
     const projectReview = await history.findByRole("link", { name: "Tabular review: Matter Alpha: Older review edited today" });
     expect(projectReview).toHaveAttribute("title", "Matter Alpha: Older review edited today");
     expect(projectReview).toHaveTextContent("Matter Alpha: Older review edited today");
@@ -324,7 +331,7 @@ describe("AppSidebar workspace switcher", () => {
     // `hidden`: the open menu takes the rest of the page out of the
     // accessibility tree.
     expect(
-      screen.getByRole("button", { name: "Recent Projects", hidden: true }),
+      screen.getByRole("button", { name: "Projects", expanded: true, hidden: true }),
     ).toHaveClass("text-xs");
     expect(label).not.toHaveClass("uppercase");
     expect(label).not.toHaveClass("tracking-wider");
@@ -536,11 +543,11 @@ describe("AppSidebar workspace switcher", () => {
       const offset = options?.offset ?? 0;
       return rows.slice(offset, offset + (options?.limit ?? rows.length));
     });
+    // A list longer than one page (Settings → Sidebar → Recent projects).
+    saveSidebarPreference({ ...DEFAULT_SIDEBAR_PREFERENCE, recentProjects: 20 });
     render(<AppSidebar isOpen onToggle={vi.fn()} />);
 
-    const first = await screen.findByText("Created matter 1");
-    expect(screen.getByText("Created matter 10")).toBeInTheDocument();
-    expect(screen.queryByText("Created matter 11")).not.toBeInTheDocument();
+    await screen.findByText("Created matter 1");
     expect(screen.queryByText("Someone else's matter")).not.toBeInTheDocument();
     expect(listProjectsPage).toHaveBeenLastCalledWith(expect.objectContaining({
       workspace: workspaceId,
@@ -550,9 +557,7 @@ describe("AppSidebar workspace switcher", () => {
       limit: 11,
     }));
 
-    const scrollArea = first.closest(".overflow-y-auto") as HTMLElement;
-    fireEvent.scroll(scrollArea);
-
+    // The first page holds ten; the list asks for the rest by itself.
     expect(await screen.findByText("Created matter 12")).toBeInTheDocument();
     expect(listProjectsPage).toHaveBeenLastCalledWith({
       workspace: workspaceId,
@@ -564,22 +569,25 @@ describe("AppSidebar workspace switcher", () => {
     });
     expect(screen.queryByText("Someone else's matter")).not.toBeInTheDocument();
 
+    // Nothing more to fetch: the last page was short.
     const callCount = vi.mocked(listProjectsPage).mock.calls.length;
-    fireEvent.scroll(scrollArea);
+    await act(async () => {});
     expect(listProjectsPage).toHaveBeenCalledTimes(callCount);
   });
 
   it("ignores a recent-project page from before a workspace round trip", async () => {
     state.organizations = [ACME];
     const firstPage = Array.from({ length: 11 }, (_, i) => project(`fresh-${i}`, `Fresh ${i}`));
-    let resolveOld!: (rows: ReturnType<typeof project>[]) => void;
+    let resolveOld: ((rows: ReturnType<typeof project>[]) => void) | undefined;
     vi.mocked(listProjectsPage).mockImplementation((options) => {
-      if (options?.offset) return new Promise(done => { resolveOld = done; });
+      // Only the first page request counts as the old one: the list asks
+      // again once it is back in the personal workspace.
+      if (options?.offset) return new Promise(done => { resolveOld ??= done; });
       return Promise.resolve(options?.workspace === "personal" ? firstPage : [project("org", "Org matter")]);
     });
+    saveSidebarPreference({ ...DEFAULT_SIDEBAR_PREFERENCE, recentProjects: 20 });
     const { rerender } = render(<AppSidebar isOpen onToggle={vi.fn()} />);
-    const first = await screen.findByText("Fresh 0");
-    fireEvent.scroll(first.closest(".overflow-y-auto") as HTMLElement);
+    await screen.findByText("Fresh 0");
     await waitFor(() => expect(resolveOld).toBeTypeOf("function"));
     state.workspaceId = ACME.id;
     rerender(<AppSidebar isOpen onToggle={vi.fn()} />);
@@ -587,7 +595,7 @@ describe("AppSidebar workspace switcher", () => {
     state.workspaceId = "personal";
     rerender(<AppSidebar isOpen onToggle={vi.fn()} />);
     await screen.findByText("Fresh 0");
-    await act(async () => resolveOld([project("stale", "Stale page")]));
+    await act(async () => resolveOld?.([project("stale", "Stale page")]));
     expect(screen.queryByText("Stale page")).not.toBeInTheDocument();
     expect(screen.queryByText("Org matter")).not.toBeInTheDocument();
   });
@@ -596,7 +604,7 @@ describe("AppSidebar workspace switcher", () => {
     render(<AppSidebar isOpen onToggle={vi.fn()} />);
 
     const placeholder = await screen.findByText("No projects yet");
-    const button = screen.getByRole("button", { name: "Recent Projects" });
+    const button = screen.getByRole("button", { name: "Projects", expanded: true });
     const horizontalPadding = (element: HTMLElement) =>
       [...element.classList].filter((name) => /^px-/.test(name));
     expect(horizontalPadding(placeholder)).toEqual(horizontalPadding(button));

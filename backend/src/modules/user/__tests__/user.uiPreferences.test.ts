@@ -28,6 +28,8 @@ describe("validateUiPreferencesPayload", () => {
                     nav: ["projects", "assistant"],
                     sections: ["history", "recent-projects"],
                     hidden: ["ide"],
+                    recentProjects: 5,
+                    recentChats: 3,
                 },
                 language: "cs",
             }),
@@ -39,6 +41,8 @@ describe("validateUiPreferencesPayload", () => {
                     nav: ["projects", "assistant"],
                     sections: ["history", "recent-projects"],
                     hidden: ["ide"],
+                    recentProjects: 5,
+                    recentChats: 3,
                 },
                 language: "cs",
             },
@@ -68,6 +72,11 @@ describe("validateUiPreferencesPayload", () => {
                 sidebar: { nav: Array.from({ length: 31 }, () => "a") },
             }).ok,
         ).toBe(false);
+        for (const recentChats of [0, 51, 2.5, "5"]) {
+            expect(
+                validateUiPreferencesPayload({ sidebar: { recentChats } }).ok,
+            ).toBe(false);
+        }
     });
 });
 

@@ -16,8 +16,8 @@
     /* Tier 2: compact controls (shadcn `shadow-xs`). */
     --liquid-glass-shadow-subtle: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
     /* Tier 3: persistent app chrome (shadcn `shadow-sm`). */
-    --liquid-glass-shadow-float:
-        0 1px 3px 0 rgba(0, 0, 0, 0.06), 0 1px 2px -1px rgba(0, 0, 0, 0.06);
+    /* Legora draws its panels flat: a hairline border and no shadow. */
+    --liquid-glass-shadow-float: none;
     /* Menus and dialogs (shadcn `shadow-lg`). */
     --liquid-glass-shadow-modal:
         0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.08);

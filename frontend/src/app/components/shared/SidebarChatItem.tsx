@@ -117,7 +117,7 @@ export function SidebarChatItem({
             // the row's size or styling.
             data-slot="sidebar-chat-row"
             className={cn(
-                "group relative flex h-8 w-full items-center rounded-md transition-colors",
+                "group relative flex h-7 w-full items-center rounded-md transition-colors",
                 isActive
                     ? `${LIQUID_GLASS_SELECTED_CLASS} pr-1`
                     : menuOpen

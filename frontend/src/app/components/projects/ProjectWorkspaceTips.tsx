@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 const PROJECT_WORKSPACE_TIPS = [
-    "You can drag and drop a document from the Explorer to the Chat.",
+    "You can drag and drop a document from Files to the Chat.",
     "Ask the Chat to explain a difficult passage or summarise a project document.",
     "Ask the Chat to edit a project document and save the changes as a new version.",
     "The Chat can create a new project document using your instructions and project context.",
