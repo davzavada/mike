@@ -140,9 +140,9 @@ export function PreResponseWrapperUI({
                             className="ml-1 inline-flex shrink-0 items-baseline"
                             aria-hidden="true"
                         >
-                            <span className="mr-0.5 h-0.5 w-0.5 rounded-full bg-gray-400 animate-[bounce_1.4s_infinite_0s]" />
-                            <span className="mr-0.5 h-0.5 w-0.5 rounded-full bg-gray-400 animate-[bounce_1.4s_infinite_0.2s]" />
-                            <span className="h-0.5 w-0.5 rounded-full bg-gray-400 animate-[bounce_1.4s_infinite_0.4s]" />
+                            <span className="mr-0.5 h-0.5 w-0.5 rounded-full bg-gray-400 animate-[mike-dot_1.4s_ease-in-out_infinite_0s]" />
+                            <span className="mr-0.5 h-0.5 w-0.5 rounded-full bg-gray-400 animate-[mike-dot_1.4s_ease-in-out_infinite_0.2s]" />
+                            <span className="h-0.5 w-0.5 rounded-full bg-gray-400 animate-[mike-dot_1.4s_ease-in-out_infinite_0.4s]" />
                         </span>
                     )}
                 </span>

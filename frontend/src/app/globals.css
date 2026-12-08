@@ -227,12 +227,15 @@
         }
     }
 
+    /* Skeleton bars fade rather than sweep a gradient: opacity runs on
+       the compositor, a moving background repaints every frame. */
     @keyframes shimmer {
-        from {
-            background-position: 0 0;
+        0%,
+        100% {
+            opacity: 1;
         }
-        to {
-            background-position: -200% 0;
+        50% {
+            opacity: 0.5;
         }
     }
 }

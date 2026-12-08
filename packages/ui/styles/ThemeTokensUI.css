@@ -246,12 +246,20 @@
 }
 
 .theme-shimmer {
-    background-image: linear-gradient(
-        to right,
-        var(--shimmer-edge),
-        var(--shimmer-middle),
-        var(--shimmer-edge)
-    );
+    background-color: var(--shimmer-edge);
+}
+
+/* Loading marks only fade: opacity runs on the compositor, so they stay
+   smooth while the page is busy. */
+@keyframes mike-dot {
+    0%,
+    80%,
+    100% {
+        opacity: 0.25;
+    }
+    40% {
+        opacity: 1;
+    }
 }
 
 .content-bottom-fade {
