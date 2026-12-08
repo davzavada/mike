@@ -4,6 +4,34 @@
 @import "../../../packages/ui/styles/ThemeTokensUI.css";
 @import "../../../packages/ui/styles/DesignTokensUI.css";
 
+/* Loading skeletons appear only when loading takes a moment: hidden for the
+   first 350ms, so a fast load shows its content without a skeleton or an
+   empty state flashing first. Opacity only, so it stays smooth. */
+@theme {
+    --animate-pulse:
+        mike-reveal 120ms ease-out 350ms both,
+        mike-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 470ms infinite;
+
+    @keyframes mike-reveal {
+        from {
+            opacity: 0;
+        }
+        to {
+            opacity: 1;
+        }
+    }
+
+    @keyframes mike-pulse {
+        0%,
+        100% {
+            opacity: 1;
+        }
+        50% {
+            opacity: 0.5;
+        }
+    }
+}
+
 /* Tailwind v4 scans this application's sources automatically; the shared
    primitives in @mike/ui live outside it and are registered here. */
 @source "../../../packages/ui/src";
@@ -224,18 +252,6 @@
         }
         to {
             opacity: 1;
-        }
-    }
-
-    /* Skeleton bars fade rather than sweep a gradient: opacity runs on
-       the compositor, a moving background repaints every frame. */
-    @keyframes shimmer {
-        0%,
-        100% {
-            opacity: 1;
-        }
-        50% {
-            opacity: 0.5;
         }
     }
 }

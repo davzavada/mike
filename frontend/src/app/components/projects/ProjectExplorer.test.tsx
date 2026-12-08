@@ -21,6 +21,17 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
+describe("ProjectExplorer while the project loads", () => {
+    it("does not call a project empty before its files arrive", () => {
+        const { rerender } = render(
+            <ProjectExplorer documents={[]} onDocClick={vi.fn()} loading />,
+        );
+        expect(screen.queryByText("No documents in this project.")).toBeNull();
+        rerender(<ProjectExplorer documents={[]} onDocClick={vi.fn()} />);
+        expect(screen.getByText("No documents in this project.")).toBeVisible();
+    });
+});
+
 describe("ProjectExplorer uploads", () => {
     it("shows pending uploads as rows inside the rounded explorer outline", () => {
         render(

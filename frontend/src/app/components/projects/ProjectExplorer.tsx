@@ -51,6 +51,8 @@ interface Props {
     projectName?: string | null;
     /** Show the project as the tree's first row (off where a heading names it). */
     showRootRow?: boolean;
+    /** The project is still loading: say nothing rather than "empty". */
+    loading?: boolean;
     /** Keep only files whose names contain this text, and their folders. */
     filter?: string;
     documents: Document[];
@@ -92,6 +94,7 @@ type ContextMenuState = {
 export const ProjectExplorer = forwardRef<ProjectExplorerHandle, Props>(function ProjectExplorer({
     projectName,
     showRootRow = true,
+    loading = false,
     filter = "",
     documents: allDocuments,
     folders: allFolders = [],
@@ -574,6 +577,7 @@ export const ProjectExplorer = forwardRef<ProjectExplorerHandle, Props>(function
 
             {/* Empty state */}
             {!query &&
+                !loading &&
                 documents.length === 0 &&
                 folders.length === 0 &&
                 uploadingDocuments.length === 0 &&
