@@ -96,6 +96,8 @@ interface ChatPanelHeaderProps {
     responseStatuses?: Record<string, "loading" | "complete">;
     newChatDisabled?: boolean;
     actions: ReactNode;
+    /** Shown before the header's buttons, e.g. a project's Share. */
+    extra?: ReactNode;
     onLoad: (chatId: string) => void;
     onNewChat: () => void;
     /** Left out of the history list: the chat open in the other panel. */
@@ -118,6 +120,7 @@ export function ChatPanelHeader({
     responseStatuses = {},
     newChatDisabled = false,
     actions,
+    extra,
     onLoad,
     onNewChat,
     hiddenChatId,
@@ -242,8 +245,9 @@ export function ChatPanelHeader({
                 )}
             </div>
 
-            {(currentChatId || actions || onClose) && (
-                <div className="pointer-events-auto flex shrink-0 items-center">
+            {(currentChatId || actions || onClose || extra) && (
+                <div className="pointer-events-auto flex shrink-0 items-center gap-2">
+                    {extra}
                     <div className={cn(HEADER_PILL_CLASS, "px-0.5")}>
                         {currentChatId && (
                             <button

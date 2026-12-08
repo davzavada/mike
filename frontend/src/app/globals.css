@@ -632,3 +632,15 @@ html[data-reading-font="system-sans"] {
         white-space: normal;
     }
 }
+
+/* Legora's file list (DocTable `compactColumns`): Name, Owned by and
+   Uploaded at. The owner column takes the place the type column held. */
+.doc-table-compact .doc-col-type,
+.doc-table-compact .doc-col-size,
+.doc-table-compact .doc-col-updated {
+    display: none;
+}
+
+.doc-table-compact .doc-col-creator {
+    margin-left: auto;
+}

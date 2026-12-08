@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/app/lib/utils";
 import { useDocumentConversionPolling } from "@/app/hooks/useDocumentConversionPolling";
 import { indexFolderDirectory } from "../shared/folderDirectoryIndex";
 import {
@@ -304,6 +305,11 @@ interface DocTableProps {
     catalog?: DocTableCatalog;
     /** Adds a Creator column; the project directory shows who added each row. */
     showCreator?: boolean;
+    /**
+     * Legora's columns: Name, Owned by and Uploaded at (Type, Size and
+     * Updated are left out). Needs `showCreator`.
+     */
+    compactColumns?: boolean;
 }
 
 export interface DocTableCatalog {
@@ -350,21 +356,21 @@ function ProjectTableLoadingHeader({ showCreator }: { showCreator: boolean }) {
                 <div className="mr-3 h-2.5 w-2.5 rounded bg-gray-100 animate-pulse" />
                 <span className="mr-1">Name</span>
             </TableStickyCell>
-            <TableHeaderCell className="ml-auto flex w-20 items-center gap-1 max-sm:hidden">
+            <TableHeaderCell className="doc-col-type ml-auto flex w-20 items-center gap-1 max-sm:hidden">
                 <span>Type</span>
             </TableHeaderCell>
-            <TableHeaderCell className="flex w-24 items-center gap-1">
+            <TableHeaderCell className="doc-col-size flex w-24 items-center gap-1">
                 <span>Size</span>
             </TableHeaderCell>
             {showCreator && (
-                <TableHeaderCell className="flex w-32 items-center gap-1">
+                <TableHeaderCell className="doc-col-creator flex w-32 items-center gap-1">
                     <span>Creator</span>
                 </TableHeaderCell>
             )}
-            <TableHeaderCell className="flex w-32 items-center gap-1">
+            <TableHeaderCell className="doc-col-created flex w-32 items-center gap-1">
                 <span>Created</span>
             </TableHeaderCell>
-            <TableHeaderCell className="flex w-32 items-center gap-1">
+            <TableHeaderCell className="doc-col-updated flex w-32 items-center gap-1">
                 <span>Updated</span>
             </TableHeaderCell>
             <TableHeaderCell className="w-8" />
@@ -387,21 +393,21 @@ function ProjectTableLoading({ showCreator }: { showCreator: boolean }) {
                             />
                         </div>
                     </div>
-                    <div className="ml-auto w-20 shrink-0 max-sm:hidden">
+                    <div className="doc-col-type ml-auto w-20 shrink-0 max-sm:hidden">
                         <div className="h-3 w-8 rounded bg-gray-100 animate-pulse" />
                     </div>
-                    <div className="w-24 shrink-0">
+                    <div className="doc-col-size w-24 shrink-0">
                         <div className="h-3 w-12 rounded bg-gray-100 animate-pulse" />
                     </div>
                     {showCreator && (
-                        <div className="w-32 shrink-0">
+                        <div className="doc-col-creator w-32 shrink-0">
                             <CreatorLabelSkeleton className="w-16" />
                         </div>
                     )}
-                    <div className="w-32 shrink-0">
+                    <div className="doc-col-created w-32 shrink-0">
                         <div className="h-3 w-16 rounded bg-gray-100 animate-pulse" />
                     </div>
-                    <div className="w-32 shrink-0">
+                    <div className="doc-col-updated w-32 shrink-0">
                         <div className="h-3 w-16 rounded bg-gray-100 animate-pulse" />
                     </div>
                     <div className="w-8 shrink-0" />
@@ -467,6 +473,7 @@ export function DocTable({
     defaultSort = null,
     catalog,
     showCreator = false,
+    compactColumns = false,
 }: DocTableProps) {
     const [addDocsOpen, setAddDocsOpen] = useState(false);
     const { user } = useAuth();
@@ -536,7 +543,7 @@ export function DocTable({
         if (!showCreator) return null;
         const mine = !!user?.id && row.user_id === user.id;
         return (
-            <div className="w-32 shrink-0 text-xs text-gray-500">
+            <div className="doc-col-creator w-32 shrink-0 text-xs text-gray-500">
                 <CreatorLabel
                     label={mine ? "Me" : row.owner_display_name?.trim() || "Shared"}
                     photo={mine ? ownProfile?.profilePhoto ?? row.owner_profile_photo : row.owner_profile_photo}
@@ -2308,11 +2315,11 @@ export function DocTable({
                         />
                     </div>
                 </div>
-                <div className="ml-auto w-20 shrink-0 max-sm:hidden" />
-                <div className="w-24 shrink-0" />
-                {showCreator && <div className="w-32 shrink-0" />}
-                <div className="w-32 shrink-0" />
-                <div className="w-32 shrink-0" />
+                <div className="doc-col-type ml-auto w-20 shrink-0 max-sm:hidden" />
+                <div className="doc-col-size w-24 shrink-0" />
+                {showCreator && <div className="doc-col-creator w-32 shrink-0" />}
+                <div className="doc-col-created w-32 shrink-0" />
+                <div className="doc-col-updated w-32 shrink-0" />
                 <div className="w-8 shrink-0" />
             </div>
         );
@@ -2365,7 +2372,7 @@ export function DocTable({
                         )}
                     </div>
                 </div>
-                <div className="ml-auto w-20 shrink-0 max-sm:hidden text-xs text-gray-300 lowercase truncate">
+                <div className="doc-col-type ml-auto w-20 shrink-0 max-sm:hidden text-xs text-gray-300 lowercase truncate">
                     {entryKind === "folder"
                         ? "folder"
                         : fileType ??
@@ -2373,10 +2380,10 @@ export function DocTable({
                               ? filename.split(".").pop()
                               : "file")}
                 </div>
-                <div className="w-24 shrink-0 text-xs text-gray-300">{statusLabel}</div>
+                <div className="doc-col-size w-24 shrink-0 text-xs text-gray-300">{statusLabel}</div>
                 {renderCreatorCell({ user_id: user?.id })}
-                <div className="w-32 shrink-0 text-xs text-gray-300">—</div>
-                <div className="w-32 shrink-0 text-xs text-gray-300">—</div>
+                <div className="doc-col-created w-32 shrink-0 text-xs text-gray-300">—</div>
+                <div className="doc-col-updated w-32 shrink-0 text-xs text-gray-300">—</div>
                 <div className="w-8 shrink-0" />
             </div>
         );
@@ -2927,10 +2934,10 @@ export function DocTable({
                                                     {renamingDocumentId !== doc.id && !isProcessing && agentRowButton(doc)}
                                                 </div>
                                             </div>
-                                            <div className="ml-auto w-20 shrink-0 max-sm:hidden text-xs text-gray-500 lowercase truncate">
+                                            <div className="doc-col-type ml-auto w-20 shrink-0 max-sm:hidden text-xs text-gray-500 lowercase truncate">
                                                 {doc.file_type ?? <span className="text-gray-300">—</span>}
                                             </div>
-                                            <div className="w-24 shrink-0 text-xs text-gray-500 truncate">
+                                            <div className="doc-col-size w-24 shrink-0 text-xs text-gray-500 truncate">
                                                 {doc.size_bytes != null ? (
                                                     formatBytes(doc.size_bytes)
                                                 ) : (
@@ -2938,14 +2945,14 @@ export function DocTable({
                                                 )}
                                             </div>
                                             {renderCreatorCell(doc)}
-                                            <div className="w-32 shrink-0 text-xs text-gray-500 truncate">
+                                            <div className="doc-col-created w-32 shrink-0 text-xs text-gray-500 truncate">
                                                 {doc.created_at ? (
                                                     formatDate(doc.created_at)
                                                 ) : (
                                                     <span className="text-gray-300">—</span>
                                                 )}
                                             </div>
-                                            <div className="w-32 shrink-0 text-xs text-gray-500 truncate">
+                                            <div className="doc-col-updated w-32 shrink-0 text-xs text-gray-500 truncate">
                                                 {doc.updated_at ? (
                                                     formatDate(doc.updated_at)
                                                 ) : (
@@ -3232,13 +3239,13 @@ export function DocTable({
                                         )}
                                     </div>
                                 </div>
-                                <div className="ml-auto w-20 shrink-0 max-sm:hidden text-xs text-gray-300">—</div>
-                                <div className="w-24 shrink-0 text-xs text-gray-300">—</div>
+                                <div className="doc-col-type ml-auto w-20 shrink-0 max-sm:hidden text-xs text-gray-300">—</div>
+                                <div className="doc-col-size w-24 shrink-0 text-xs text-gray-300">—</div>
                                 {renderCreatorCell(folder)}
-                                <div className="w-32 shrink-0 truncate text-xs text-gray-500">
+                                <div className="doc-col-created w-32 shrink-0 truncate text-xs text-gray-500">
                                     {formatDate(folder.created_at)}
                                 </div>
-                                <div className="w-32 shrink-0 truncate text-xs text-gray-500">
+                                <div className="doc-col-updated w-32 shrink-0 truncate text-xs text-gray-500">
                                     {formatDate(
                                         folder.updated_at ?? folder.created_at,
                                     )}
@@ -4342,7 +4349,10 @@ export function DocTable({
     return (
         <div
             ref={tableRootRef}
-            className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden"
+            className={cn(
+                "relative flex h-full min-h-0 flex-1 flex-col overflow-hidden",
+                compactColumns && "doc-table-compact",
+            )}
         >
             <input
                 ref={versionUploadInputRef}
@@ -4528,25 +4538,25 @@ export function DocTable({
                                 <span className="mr-1">Name</span>
                                 {nameFilterButton}
                             </TableStickyCell>
-                            <TableHeaderCell className="ml-auto flex w-20 items-center gap-1 max-sm:hidden">
+                            <TableHeaderCell className="doc-col-type ml-auto flex w-20 items-center gap-1 max-sm:hidden">
                                 <span>Type</span>
                                 {typeFilterButton}
                             </TableHeaderCell>
-                            <TableHeaderCell className="flex w-24 items-center gap-1">
+                            <TableHeaderCell className="doc-col-size flex w-24 items-center gap-1">
                                 <span>Size</span>
                                 {sizeFilterButton}
                             </TableHeaderCell>
                             {showCreator && (
-                                <TableHeaderCell className="flex w-32 items-center gap-1">
-                                    <span>Creator</span>
+                                <TableHeaderCell className="doc-col-creator flex w-32 items-center gap-1">
+                                    <span>{compactColumns ? "Owned by" : "Creator"}</span>
                                     {creatorFilterButton}
                                 </TableHeaderCell>
                             )}
-                            <TableHeaderCell className="flex w-32 items-center gap-1">
-                                <span>Created</span>
+                            <TableHeaderCell className="doc-col-created flex w-32 items-center gap-1">
+                                <span>{compactColumns ? "Uploaded at" : "Created"}</span>
                                 {createdFilterButton}
                             </TableHeaderCell>
-                            <TableHeaderCell className="flex w-32 items-center gap-1">
+                            <TableHeaderCell className="doc-col-updated flex w-32 items-center gap-1">
                                 <span>Updated</span>
                                 {updatedFilterButton}
                             </TableHeaderCell>
@@ -4846,12 +4856,12 @@ export function DocTable({
                                                                         agentRowButton(doc)}
                                                                 </div>
                                                             </div>
-                                                            <div className="ml-auto w-20 shrink-0 max-sm:hidden text-xs text-gray-500 lowercase truncate">
+                                                            <div className="doc-col-type ml-auto w-20 shrink-0 max-sm:hidden text-xs text-gray-500 lowercase truncate">
                                                                 {doc.file_type ?? (
                                                                     <span className="text-gray-300">—</span>
                                                                 )}
                                                             </div>
-                                                            <div className="w-24 shrink-0 text-xs text-gray-500 truncate">
+                                                            <div className="doc-col-size w-24 shrink-0 text-xs text-gray-500 truncate">
                                                                 {doc.size_bytes != null ? (
                                                                     formatBytes(doc.size_bytes)
                                                                 ) : (
@@ -4859,14 +4869,14 @@ export function DocTable({
                                                                 )}
                                                             </div>
                                                             {renderCreatorCell(doc)}
-                                                            <div className="w-32 shrink-0 text-xs text-gray-500 truncate">
+                                                            <div className="doc-col-created w-32 shrink-0 text-xs text-gray-500 truncate">
                                                                 {doc.created_at ? (
                                                                     formatDate(doc.created_at)
                                                                 ) : (
                                                                     <span className="text-gray-300">—</span>
                                                                 )}
                                                             </div>
-                                                            <div className="w-32 shrink-0 text-xs text-gray-500 truncate">
+                                                            <div className="doc-col-updated w-32 shrink-0 text-xs text-gray-500 truncate">
                                                                 {doc.updated_at ? (
                                                                     formatDate(doc.updated_at)
                                                                 ) : (

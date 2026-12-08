@@ -53,6 +53,7 @@ export function ProjectHome({
     onOpenChat,
     onOpenFileList,
     uploadAction,
+    actions,
 }: {
     project: Project | null;
     chats: readonly Chat[];
@@ -63,6 +64,8 @@ export function ProjectHome({
     onOpenFileList: () => void;
     /** Shown at the foot of the recent files, as Legora's "Upload files". */
     uploadAction?: ReactNode;
+    /** Chips under the composer: quick actions and a new review. */
+    actions?: ReactNode;
 }) {
     const files = useMemo(
         () => recentDocuments(project?.documents ?? []),
@@ -85,6 +88,11 @@ export function ProjectHome({
                     <p className="mt-1 text-center text-xs text-gray-500">{subtitle}</p>
                 )}
                 <div className="mt-8 w-full max-w-2xl">{composer}</div>
+                {actions && (
+                    <div className="mt-3 flex w-full max-w-2xl flex-wrap justify-center gap-1.5 empty:hidden">
+                        {actions}
+                    </div>
+                )}
 
                 <div className="mt-12 grid w-full gap-3 @2xl:grid-cols-2">
                     <section

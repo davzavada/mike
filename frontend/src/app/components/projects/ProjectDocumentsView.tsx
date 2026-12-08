@@ -10,7 +10,7 @@ import {
     useState,
 } from "react";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
+import { FolderPlus } from "lucide-react";
 import {
     createGoogleDrivePickerSession,
     createProjectFolder,
@@ -340,8 +340,8 @@ export function ProjectDocumentsView({ projectId, folderId = null }: Props) {
                         !roleKnown || !createFolderAction || projectLoading
                     }
                 >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Folder</span>
+                    <FolderPlus className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">New folder</span>
                 </TabPillButtonUI>
             )}
         </div>
@@ -363,6 +363,7 @@ export function ProjectDocumentsView({ projectId, folderId = null }: Props) {
             />
             <DocTable
                 showCreator
+                compactColumns
                 scopeKey={projectId}
                 documents={documents}
                 setDocuments={setDocuments}

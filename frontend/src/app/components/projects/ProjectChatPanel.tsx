@@ -16,7 +16,18 @@ import {
     type SetStateAction,
 } from "react";
 import { useRouter } from "next/navigation";
-import { Brain, MessageSquare, Pencil, Trash2, X } from "lucide-react";
+import {
+    Brain,
+    MessageSquare,
+    Pencil,
+    Table2,
+    Trash2,
+    X,
+    Zap,
+} from "lucide-react";
+import { useQuickActions } from "@/app/hooks/useQuickActions";
+import { useWorkspacePreferences } from "@/app/hooks/useWorkspacePreferences";
+import { runQuickAction } from "@/app/components/assistant/InitialView";
 import { findPendingAskInput } from "@/app/lib/pendingAskInput";
 import { deleteChat } from "@/app/lib/mikeApi";
 import { loadAssistantChat } from "@/app/lib/assistantTurns";
@@ -42,6 +53,9 @@ import {
 } from "@/app/components/assistant/ChatInput";
 import { ChatInputPrompt } from "@/app/components/assistant/ChatInputPrompt";
 import { ProjectHome } from "./ProjectHome";
+
+const PROJECT_HOME_CHIP_CLASS =
+    "inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-white px-2.5 text-xs text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:pointer-events-none disabled:opacity-50 dark:bg-card";
 import { ResponseSelectionMenuUI, MikeIcon } from "@mike/ui";
 import { ChatPanelHeader } from "@/app/components/shared/ChatPanelHeader";
 import { HeaderActionsMenu } from "@/app/components/shared/HeaderActionsMenu";
@@ -163,6 +177,10 @@ interface Props {
      */
     projectHome?: boolean;
     /** Opens the project's full file list, from the start page. */
+    /** Opens a new tabular review, offered under the start page's composer. */
+    onNewReview?: () => void;
+    /** Shown in the chat header before its buttons (the project's Share). */
+    headerExtra?: ReactNode;
     /** The start page's "Upload files" control, under its recent files. */
     homeUploadAction?: ReactNode;
     onOpenFileList?: () => void;
@@ -214,6 +232,8 @@ export function ProjectChatPanel({
     projectHome = false,
     onOpenFileList,
     homeUploadAction,
+    headerExtra,
+    onNewReview,
 }: Props) {
     const router = useRouter();
     const { user, authLoading } = useAuth();
@@ -238,6 +258,14 @@ export function ProjectChatPanel({
     const [chatDragOver, setChatDragOver] = useState(false);
     const panelRef = useRef<HTMLDivElement>(null);
     const chatInputRef = useRef<ChatInputHandle | null>(null);
+    // The start page offers the quick actions under its composer, as the
+    // assistant's does, and a new tabular review: Legora's chips.
+    const { quickActions } = useQuickActions(projectHome && !isSideChat);
+    const { quickActionsVisible, governedByOrganization } =
+        useWorkspacePreferences();
+    const showQuickActions = governedByOrganization
+        ? quickActionsVisible === true
+        : quickActionsVisible !== false;
     const messagesContainerRef = useRef<HTMLDivElement>(null);
     const latestUserMessageRef = useRef<HTMLDivElement>(null);
     useImperativeHandle(
@@ -718,6 +746,7 @@ export function ProjectChatPanel({
                         responseStatuses={responseStatuses}
                         hiddenChatId={hiddenChatId}
                         onClose={onClose}
+                        extra={headerExtra}
                         newChatDisabled={!canEditContent}
                         onLoad={navigateToChat}
                         onNewChat={handleNewChat}
@@ -840,6 +869,47 @@ export function ProjectChatPanel({
                         onOpenDocument={onDocClick}
                         onOpenChat={navigateToChat}
                         uploadAction={homeUploadAction}
+                        actions={
+                            <>
+                                {showQuickActions &&
+                                    quickActions
+                                        .filter((action) => action.enabled)
+                                        .map((action) => (
+                                            <button
+                                                key={action.id}
+                                                type="button"
+                                                onClick={() =>
+                                                    runQuickAction(
+                                                        chatInputRef.current,
+                                                        action,
+                                                    )
+                                                }
+                                                className={PROJECT_HOME_CHIP_CLASS}
+                                            >
+                                                <Zap
+                                                    aria-hidden="true"
+                                                    className="h-3 w-3 text-amber-500"
+                                                />
+                                                {action.name?.trim() ||
+                                                    action.workflow.title}
+                                            </button>
+                                        ))}
+                                {onNewReview && (
+                                    <button
+                                        type="button"
+                                        onClick={onNewReview}
+                                        disabled={!canEditContent}
+                                        className={PROJECT_HOME_CHIP_CLASS}
+                                    >
+                                        <Table2
+                                            aria-hidden="true"
+                                            className="h-3 w-3 text-orange-500"
+                                        />
+                                        Tabular Review
+                                    </button>
+                                )}
+                            </>
+                        }
                         onOpenFileList={
                             onOpenFileList ??
                             (() => router.push(`/projects/${projectId}`))
