@@ -1010,7 +1010,7 @@ describe("project chat workspace lifecycle", () => {
         fireEvent.click(screen.getByRole("button", { name: "Open draft" }));
         const panel = screen.getByRole("tabpanel", { name: "Draft.docx" });
         const viewer = screen.getByText("Draft viewer");
-        fireEvent.click(screen.getByTitle("Collapse explorer"));
+        fireEvent.click(screen.getByRole("button", { name: "Close files" }));
         fireEvent.click(screen.getByRole("button", { name: "Send question" }));
         await waitFor(() => expect(state.streamProjectChat).toHaveBeenCalled());
         act(() => {

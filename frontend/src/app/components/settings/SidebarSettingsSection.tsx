@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { GlassCardUI, ToggleSwitchUI } from "@mike/ui";
 import { SettingsHeading } from "@/app/components/settings/SettingsHeading";
 import { SettingsRow } from "@/app/components/settings/SettingsRow";
+import { SettingsSelectRow } from "@/app/components/settings/SettingsSelectRow";
 import {
     SettingsDescription,
     SettingsLabel,
@@ -13,6 +14,9 @@ import { LIQUID_GLASS_HOVER_CLASS } from "@/app/components/ui/liquid-surface";
 import {
     DEFAULT_SIDEBAR_PREFERENCE,
     SIDEBAR_ITEM_LABELS,
+    SIDEBAR_RECENT_COUNT_OPTIONS,
+    withSidebarSectionFirst,
+    type SidebarSectionId,
     getServerSidebarPreference,
     getSidebarPreference,
     saveSidebarPreference,
@@ -93,6 +97,27 @@ function SidebarItemRow({
     );
 }
 
+function countOptions(description: string) {
+    return SIDEBAR_RECENT_COUNT_OPTIONS.map((count) => ({
+        value: String(count),
+        label: String(count),
+        description,
+    }));
+}
+
+const SHOW_FIRST_DESCRIPTION = "Choose whether projects or chats come first";
+const SHOW_FIRST_OPTIONS = (["recent-projects", "history"] as const).map(
+    (id) => ({
+        value: id,
+        label: SIDEBAR_ITEM_LABELS[id],
+        description: SHOW_FIRST_DESCRIPTION,
+    }),
+);
+const RECENT_PROJECT_OPTIONS = countOptions(
+    "Number of recent projects to show",
+);
+const RECENT_CHAT_OPTIONS = countOptions("Number of recent chats to show");
+
 /**
  * Settings → Appearance: which links and lists the left sidebar shows, and in
  * what order. A change applies at once and is saved to the account
@@ -121,6 +146,46 @@ export function SidebarSettingsSection() {
     return (
         <section className="space-y-3">
             <SettingsHeading id="sidebar">Sidebar</SettingsHeading>
+            <GlassCardUI>
+                <SettingsSelectRow
+                    id="sidebar-show-first"
+                    label="Show first"
+                    options={SHOW_FIRST_OPTIONS}
+                    value={preference.sections[0]}
+                    onChange={(value) =>
+                        saveSidebarPreference(
+                            withSidebarSectionFirst(
+                                preference,
+                                value as SidebarSectionId,
+                            ),
+                        )
+                    }
+                />
+                <SettingsSelectRow
+                    id="sidebar-recent-projects"
+                    label="Recent projects"
+                    options={RECENT_PROJECT_OPTIONS}
+                    value={String(preference.recentProjects)}
+                    onChange={(value) =>
+                        saveSidebarPreference({
+                            ...preference,
+                            recentProjects: Number(value),
+                        })
+                    }
+                />
+                <SettingsSelectRow
+                    id="sidebar-recent-chats"
+                    label="Recent chats"
+                    options={RECENT_CHAT_OPTIONS}
+                    value={String(preference.recentChats)}
+                    onChange={(value) =>
+                        saveSidebarPreference({
+                            ...preference,
+                            recentChats: Number(value),
+                        })
+                    }
+                />
+            </GlassCardUI>
             <GlassCardUI>
                 <SettingsRow>
                     <div className="min-w-0 space-y-1">

@@ -52,6 +52,7 @@ export function ProjectHome({
     onOpenDocument,
     onOpenChat,
     onOpenFileList,
+    uploadAction,
 }: {
     project: Project | null;
     chats: readonly Chat[];
@@ -60,6 +61,8 @@ export function ProjectHome({
     onOpenDocument: (document: Document) => void;
     onOpenChat: (chatId: string) => void;
     onOpenFileList: () => void;
+    /** Shown at the foot of the recent files, as Legora's "Upload files". */
+    uploadAction?: ReactNode;
 }) {
     const files = useMemo(
         () => recentDocuments(project?.documents ?? []),
@@ -73,7 +76,7 @@ export function ProjectHome({
     return (
         <div className="@container min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-[12vh]">
             <div className="mx-auto flex w-full max-w-4xl flex-col items-center">
-                <h1 className="max-w-full text-center font-serif text-2xl text-gray-900 [overflow-wrap:anywhere]">
+                <h1 className="max-w-full text-center text-2xl font-medium tracking-tight text-gray-900 [overflow-wrap:anywhere]">
                     {project?.name ?? (
                         <span className="inline-block h-7 w-56 animate-pulse rounded bg-gray-200" />
                     )}
@@ -132,6 +135,9 @@ export function ProjectHome({
                                 ))
                             )}
                         </div>
+                        {uploadAction && (
+                            <div className="mt-auto px-1 pt-2">{uploadAction}</div>
+                        )}
                     </section>
 
                     <section

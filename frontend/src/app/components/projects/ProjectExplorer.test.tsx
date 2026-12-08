@@ -366,3 +366,54 @@ describe("ProjectExplorer moves", () => {
         );
     });
 });
+
+describe("ProjectExplorer search", () => {
+    const folders = [
+        { id: "f-1", name: "Korespondence", parent_folder_id: null },
+        { id: "f-2", name: "Přílohy", parent_folder_id: null },
+    ] as ProjectFolder[];
+    const documents = [
+        { id: "d-1", filename: "Výzva.pdf", file_type: "pdf", folder_id: "f-1" },
+        { id: "d-2", filename: "Smlouva.docx", file_type: "docx", folder_id: "f-2" },
+        { id: "d-3", filename: "Plná moc.pdf", file_type: "pdf", folder_id: null },
+    ] as Document[];
+
+    it("counts each folder's files beside its name", () => {
+        render(
+            <ProjectExplorer
+                documents={documents}
+                folders={folders}
+                onDocClick={vi.fn()}
+            />,
+        );
+        expect(screen.getAllByText("1 file")).toHaveLength(2);
+    });
+
+    it("keeps matching files, opening the folders that lead to them", () => {
+        render(
+            <ProjectExplorer
+                documents={documents}
+                folders={folders}
+                filter="výz"
+                onDocClick={vi.fn()}
+            />,
+        );
+        expect(screen.getByText("Korespondence")).toBeVisible();
+        expect(screen.getByText("Výzva")).toBeVisible();
+        expect(screen.queryByText("Přílohy")).toBeNull();
+        expect(screen.queryByText("Plná moc")).toBeNull();
+    });
+
+    it("says when nothing matches", () => {
+        render(
+            <ProjectExplorer
+                documents={documents}
+                folders={folders}
+                filter="nic"
+                onDocClick={vi.fn()}
+            />,
+        );
+        expect(screen.getByText("No matching files.")).toBeVisible();
+        expect(screen.queryByText("No documents in this project.")).toBeNull();
+    });
+});

@@ -25,9 +25,14 @@ export const SIDEBAR_ITEM_LABELS: Record<SidebarItemId, string> = {
     "tabular-reviews": "Tabular Review",
     workflows: "Workflows",
     playbooks: "Playbooks",
-    "recent-projects": "Recent Projects",
-    history: "History",
+    "recent-projects": "Projects",
+    history: "Chats",
 };
+
+/** How many recent projects and chats the sidebar lists, as in Legora. */
+export const SIDEBAR_RECENT_COUNT_OPTIONS = [3, 5, 10, 20] as const;
+export const DEFAULT_RECENT_PROJECTS = 5;
+export const DEFAULT_RECENT_CHATS = 10;
 
 export type SidebarPreference = {
     /** The navigation links, top to bottom. */
@@ -36,13 +41,25 @@ export type SidebarPreference = {
     sections: SidebarSectionId[];
     /** Entries left out of the sidebar. */
     hidden: SidebarItemId[];
+    /** How many recent projects the Projects list shows. */
+    recentProjects: number;
+    /** How many recent chats (and reviews and runs) the Chats list shows. */
+    recentChats: number;
 };
 
 export const DEFAULT_SIDEBAR_PREFERENCE: SidebarPreference = {
     nav: [...SIDEBAR_NAV_IDS],
     sections: [...SIDEBAR_SECTION_IDS],
     hidden: [],
+    recentProjects: DEFAULT_RECENT_PROJECTS,
+    recentChats: DEFAULT_RECENT_CHATS,
 };
+
+function normaliseCount(saved: unknown, fallback: number): number {
+    return (SIDEBAR_RECENT_COUNT_OPTIONS as readonly unknown[]).includes(saved)
+        ? (saved as number)
+        : fallback;
+}
 
 const STORAGE_KEY = "mike.sidebarPreference";
 
@@ -82,6 +99,11 @@ export function normaliseSidebarPreference(saved: unknown): SidebarPreference {
         nav: normaliseOrder(SIDEBAR_NAV_IDS, value.nav),
         sections: normaliseOrder(SIDEBAR_SECTION_IDS, value.sections),
         hidden,
+        recentProjects: normaliseCount(
+            value.recentProjects,
+            DEFAULT_RECENT_PROJECTS,
+        ),
+        recentChats: normaliseCount(value.recentChats, DEFAULT_RECENT_CHATS),
     };
 }
 
@@ -105,6 +127,17 @@ export function withSidebarItemVisible(
 ): SidebarPreference {
     const hidden = preference.hidden.filter((entry) => entry !== id);
     return { ...preference, hidden: visible ? hidden : [...hidden, id] };
+}
+
+/** The preference with Projects or Chats listed first. */
+export function withSidebarSectionFirst(
+    preference: SidebarPreference,
+    first: SidebarSectionId,
+): SidebarPreference {
+    return {
+        ...preference,
+        sections: [first, ...preference.sections.filter((id) => id !== first)],
+    };
 }
 
 /** The preference with one entry moved a place up (-1) or down (+1). */

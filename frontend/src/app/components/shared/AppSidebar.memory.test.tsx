@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { listProjectChats, listProjectsPage } from "@/app/lib/mikeApi";
@@ -248,32 +248,33 @@ describe("AppSidebar account dropdown", () => {
         name: "Show the agent, files and reviews of Other matter",
       }),
     ).toHaveAttribute("aria-expanded", "false");
-    // The expanded button can render before the row's loading effect runs.
-    await waitFor(() =>
-      expect(listProjectChats).toHaveBeenCalledWith("open-project"),
-    );
-    expect(listProjectChats).not.toHaveBeenCalledWith("other-project");
+    // The open project lists its pages only, as in Legora: its chats are
+    // under Chats, so none are fetched for the row.
+    expect(
+      screen.getByRole("link", { name: "Agent: Open matter" }),
+    ).toBeInTheDocument();
+    expect(listProjectChats).not.toHaveBeenCalled();
   });
 
-  it("gives the recent projects list more room while a project is expanded", async () => {
-    const user = userEvent.setup();
-    vi.mocked(listProjectsPage).mockResolvedValue([
-      { id: "open-project", name: "Open matter" },
-    ] as never);
-    state.pathname = "/projects/open-project";
+  it("lists as many recent projects as Settings asks for, then All projects", async () => {
+    vi.mocked(listProjectsPage).mockResolvedValue(
+      Array.from({ length: 8 }, (_, i) => ({
+        id: `p${i}`,
+        name: `Matter ${i}`,
+      })) as never,
+    );
     render(<AppSidebar isOpen onToggle={vi.fn()} />);
 
-    const toggle = await screen.findByRole("button", {
-      name: "Hide the agent, files and reviews of Open matter",
-    });
-    const list = toggle.closest(".overflow-y-auto");
-    expect(list).toHaveClass("max-h-80");
-    expect(list).not.toHaveClass("h-80");
-
-    await user.click(toggle);
-
-    expect(list).toHaveClass("max-h-44");
-    expect(list).not.toHaveClass("h-44");
+    expect(await screen.findByText("Matter 4")).toBeInTheDocument();
+    expect(screen.queryByText("Matter 5")).toBeNull();
+    expect(screen.getByRole("link", { name: "All projects" })).toHaveAttribute(
+      "href",
+      "/projects",
+    );
+    expect(screen.getByRole("link", { name: "All chats" })).toHaveAttribute(
+      "href",
+      "/history",
+    );
   });
 
   it("fades contents in when a sidebar that loaded closed is opened", () => {
@@ -282,7 +283,7 @@ describe("AppSidebar account dropdown", () => {
     rerender(<AppSidebar isOpen onToggle={vi.fn()} />);
 
     expect(screen.getByText("Assistant")).toHaveClass("sidebar-fade-in-2");
-    expect(screen.getByText("Recent Projects").closest("button")).toHaveClass(
+    expect(screen.getByRole("button", { name: "Projects", expanded: true })).toHaveClass(
       "sidebar-fade-in",
     );
   });

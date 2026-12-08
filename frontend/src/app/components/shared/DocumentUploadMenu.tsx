@@ -20,6 +20,11 @@ interface DocumentUploadMenuProps {
     onDriveImport?: (() => void) | null;
     disabled?: boolean;
     toolbar?: boolean;
+    /**
+     * Legora's full-width black "Upload files" button, at the foot of a
+     * file panel; its menu opens upwards.
+     */
+    primary?: boolean;
 }
 
 export function DocumentUploadMenu({
@@ -30,6 +35,7 @@ export function DocumentUploadMenu({
     onDriveImport,
     disabled = false,
     toolbar = false,
+    primary = false,
 }: DocumentUploadMenuProps) {
     const TriggerButton = toolbar ? TabPillButtonUI : HeaderButtonUI;
     const triggerDisabled =
@@ -38,19 +44,30 @@ export function DocumentUploadMenu({
     return (
         <Dropdown>
             <DropdownTrigger asChild>
-                <TriggerButton
-                    disabled={triggerDisabled}
-                    title="Upload"
-                    aria-label="Upload"
-                    {...(toolbar ? { className: "pl-2" } : { iconOnly: true })}
-                >
-                    <Upload aria-hidden="true" className="h-3.5 w-3.5" />
-                    {toolbar && "Upload"}
-                </TriggerButton>
+                {primary ? (
+                    <button
+                        type="button"
+                        disabled={triggerDisabled}
+                        className="flex h-8 w-full items-center justify-center gap-2 rounded-lg bg-primary px-3 text-[13px] font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50"
+                    >
+                        Upload files
+                    </button>
+                ) : (
+                    <TriggerButton
+                        disabled={triggerDisabled}
+                        title="Upload"
+                        aria-label="Upload"
+                        {...(toolbar ? { className: "pl-2" } : { iconOnly: true })}
+                    >
+                        <Upload aria-hidden="true" className="h-3.5 w-3.5" />
+                        {toolbar && "Upload"}
+                    </TriggerButton>
+                )}
             </DropdownTrigger>
             <DropdownContent
-                align="end"
-                className="min-w-40 p-1"
+                align={primary ? "center" : "end"}
+                side={primary ? "top" : undefined}
+                className={primary ? "w-[var(--radix-dropdown-menu-trigger-width)] p-1" : "min-w-40 p-1"}
             >
                 {onSavedFiles !== undefined && (
                     <DropdownItem

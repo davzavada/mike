@@ -7,26 +7,31 @@ export type LineIconProps = Omit<LucideProps, "ref">;
  * The accent each kind of thing is drawn in: soft enough to sit beside text,
  * distinct enough to tell a chat from a review or a playbook at a glance.
  */
+// Legora draws its navigation and list icons in one muted grey, so every
+// kind of thing does here too; the keys stay so callers can still say what
+// an icon stands for. Status colours (a finished review's green) are passed
+// as a tone of their own and are unaffected.
+const MUTED_TONE = "text-muted-foreground";
 export const ICON_TONES = {
-    blue: "text-blue-500 dark:text-blue-400",
-    violet: "text-violet-500 dark:text-violet-400",
-    amber: "text-amber-500 dark:text-amber-400",
-    emerald: "text-emerald-600 dark:text-emerald-400",
-    teal: "text-teal-600 dark:text-teal-400",
-    orange: "text-orange-500 dark:text-orange-400",
-    rose: "text-rose-500 dark:text-rose-400",
-    sky: "text-sky-500 dark:text-sky-400",
-    indigo: "text-indigo-500 dark:text-indigo-400",
-    pink: "text-pink-500 dark:text-pink-400",
-    slate: "text-slate-500 dark:text-slate-400",
+    blue: MUTED_TONE,
+    violet: MUTED_TONE,
+    amber: MUTED_TONE,
+    emerald: MUTED_TONE,
+    teal: MUTED_TONE,
+    orange: MUTED_TONE,
+    rose: MUTED_TONE,
+    sky: MUTED_TONE,
+    indigo: MUTED_TONE,
+    pink: MUTED_TONE,
+    slate: MUTED_TONE,
 } as const;
 
 /**
  * A decorative single-colour lucide icon, the shadcn way of drawing feature
  * and section icons. `name` is written to `data-icon` (what the icon stands
- * for, e.g. "chat-complete"). `tone` is its accent colour and wins over a
- * colour the caller passes, so a kind of thing keeps its colour everywhere;
- * without one the icon is muted and the caller may recolour it.
+ * for, e.g. "chat-complete"). A status `tone` (anything but the muted grey)
+ * wins over a colour the caller passes; otherwise the icon is muted and the
+ * caller may recolour it, e.g. darker when its row is selected.
  */
 export function lineIcon(
     Icon: LucideIcon,
@@ -40,9 +45,9 @@ export function lineIcon(
                 data-icon={name}
                 {...props}
                 className={
-                    tone
+                    tone && tone !== MUTED_TONE
                         ? cn("shrink-0", className, tone)
-                        : cn("shrink-0", "text-muted-foreground", className)
+                        : cn("shrink-0", MUTED_TONE, className)
                 }
             />
         );

@@ -25,7 +25,7 @@
     --citation-selected-muted-text: #1e3a8a;
 
     --dropdown-input-background: var(--color-gray-100, #f3f4f6);
-    --liquid-glass-hover-background: #f5f6f8;
+    --liquid-glass-hover-background: var(--app-surface-hover, #eeeeee);
     --liquid-glass-selected-background: var(--app-surface-active, #eff0f3);
     --liquid-glass-modal-row-hover-background: #f3f4f6;
     --liquid-glass-modal-row-selected-background: #e5e7eb;

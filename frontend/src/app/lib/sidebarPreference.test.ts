@@ -9,6 +9,7 @@ import {
     subscribeSidebarPreference,
     withSidebarItemMoved,
     withSidebarItemVisible,
+    withSidebarSectionFirst,
 } from "./sidebarPreference";
 
 const KEY = "mike.sidebarPreference";
@@ -81,6 +82,8 @@ describe("sidebar preference", () => {
                 nav: ["library", "unknown", "library", "assistant"],
                 sections: "history",
                 hidden: ["ide", "ide", 42, "nope"],
+                recentProjects: 7,
+                recentChats: 3,
             }),
         ).toEqual({
             nav: [
@@ -94,7 +97,17 @@ describe("sidebar preference", () => {
             ],
             sections: ["recent-projects", "history"],
             hidden: ["ide"],
+            // A count Settings does not offer reads as the default.
+            recentProjects: 5,
+            recentChats: 3,
         });
+    });
+
+    it("puts Projects or Chats first", () => {
+        expect(
+            withSidebarSectionFirst(DEFAULT_SIDEBAR_PREFERENCE, "history")
+                .sections,
+        ).toEqual(["history", "recent-projects"]);
     });
 
     it("reads unparsable storage as nothing saved", () => {
