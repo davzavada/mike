@@ -345,6 +345,10 @@ describe("closing workspace panels", () => {
 
         expect(viewer()).toBeNull();
         await openViewer();
+        // A file from the files panel opens in the popup; dock it first.
+        expect(viewer()).toHaveAttribute("data-popup", "true");
+        fireEvent.click(screen.getByRole("button", { name: "Open beside chat" }));
+        expect(viewer()).not.toHaveAttribute("data-popup");
         fireEvent.click(screen.getByRole("button", { name: "Close panel" }));
         expect(viewer()).toBeNull();
         expect(primary().style.width).toBe("");
@@ -360,6 +364,42 @@ describe("closing workspace panels", () => {
         fireEvent.click(screen.getByRole("button", { name: "Open chat" }));
         expect(primary().parentElement).toHaveClass("contents");
         expect(screen.queryByRole("button", { name: "Open chat" })).toBeNull();
+    });
+});
+
+describe("file popup", () => {
+    it("opens a file from the files panel in a popup that closes with its tabs", async () => {
+        await renderWorkspace();
+        const viewer = () =>
+            screen.queryByRole("region", { name: "Document viewer" });
+
+        await openViewer();
+        expect(viewer()).toHaveAttribute("data-popup", "true");
+        expect(screen.queryByRole("button", { name: "Open draft" })).toBeNull();
+        fireEvent.keyDown(window, { key: "Escape" });
+        await act(async () => {});
+        expect(viewer()).toBeNull();
+        expect(screen.queryAllByRole("tab")).toHaveLength(0);
+        expect(
+            screen.queryByRole("button", { name: "Open document viewer" }),
+        ).toBeNull();
+
+        await openViewer();
+        fireEvent.click(screen.getByTestId("document-popup-backdrop"));
+        await act(async () => {});
+        expect(viewer()).toBeNull();
+    });
+
+    it("opens files beside the chat once the viewer is docked there", async () => {
+        await renderWorkspace();
+        await openViewer();
+        fireEvent.click(screen.getByRole("button", { name: "Open beside chat" }));
+        fireEvent.click(explorerTree());
+        await act(async () => {});
+        expect(
+            screen.getByRole("region", { name: "Document viewer" }),
+        ).not.toHaveAttribute("data-popup");
+        expect(screen.queryByTestId("document-popup-backdrop")).toBeNull();
     });
 });
 

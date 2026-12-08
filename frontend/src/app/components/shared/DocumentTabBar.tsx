@@ -11,7 +11,7 @@ import {
     DocumentTabActions,
     type DocumentActions,
 } from "@/app/components/shared/DocumentTabActions";
-import { Plus, X } from "lucide-react";
+import { PanelRight, Plus, X } from "lucide-react";
 import { FileTypeIcon } from "@/app/components/shared/FileTypeIcon";
 import type { TabDropPosition } from "@/app/lib/reorderTabs";
 import { cn } from "@/app/lib/utils";
@@ -37,6 +37,8 @@ interface Props {
     onActivate: (id: string) => void;
     onClose: (id: string) => void;
     onClosePanel?: () => void;
+    /** Moves a viewer shown as a popup beside the chat. */
+    onDockPanel?: () => void;
     /** Renders a + after the last tab; `addLabel` names it for assistive tech. */
     onAdd?: () => void;
     addLabel?: string;
@@ -58,6 +60,7 @@ export function DocumentTabBar({
     onActivate,
     onClose,
     onClosePanel,
+    onDockPanel,
     onAdd,
     addLabel = "Add",
     onReorder,
@@ -364,11 +367,25 @@ export function DocumentTabBar({
                     />
                 )}
             </div>
+            {onDockPanel && (
+                <button
+                    type="button"
+                    onClick={onDockPanel}
+                    title="Open beside chat"
+                    aria-label="Open beside chat"
+                    className="mt-2 ml-2 inline-flex h-7 w-7 shrink-0 items-center justify-center self-start rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                >
+                    <PanelRight className="h-4 w-4" />
+                </button>
+            )}
             {onClosePanel && (
                 <CloseButton
                     onClick={onClosePanel}
                     label="Close panel"
-                    className="mt-2 ml-2 mr-2 self-start"
+                    className={cn(
+                        "mt-2 mr-2 self-start",
+                        onDockPanel ? "ml-0.5" : "ml-2",
+                    )}
                 />
             )}
         </div>

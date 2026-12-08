@@ -139,6 +139,8 @@ interface Props {
     resolvingEdits: Record<string, string>;
     resolvedEditStatuses: Record<string, "accepted" | "rejected">;
     onDocClick: (document: Document) => void;
+    /** A file picked on the start page; falls back to onDocClick. */
+    onPreviewDoc?: (document: Document) => void;
     onCitationClick: (
         citation: Citation,
         showQuotes?: boolean,
@@ -210,6 +212,7 @@ export function ProjectChatPanel({
     resolvingEdits,
     resolvedEditStatuses,
     onDocClick,
+    onPreviewDoc,
     onCitationClick,
     onCaseClick,
     onOpenDocument,
@@ -866,7 +869,7 @@ export function ProjectChatPanel({
                         chats={chats}
                         chatsLoading={chatsLoading}
                         composer={composerReady ? composer : null}
-                        onOpenDocument={onDocClick}
+                        onOpenDocument={onPreviewDoc ?? onDocClick}
                         onOpenChat={navigateToChat}
                         uploadAction={homeUploadAction}
                         actions={
