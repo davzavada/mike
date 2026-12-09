@@ -10,13 +10,16 @@ export const ALLOWED_DOCUMENT_TYPES = new Set([
   // Email files, stored as they are (lib/emailDocument.ts).
   "eml",
   "msg",
-  // Plain text and Markdown, stored as they are (lib/plainTextDocument.ts).
+  // Plain text, Markdown and HTML, stored as they are
+  // (lib/plainTextDocument.ts).
   "txt",
   "md",
+  "html",
+  "htm",
 ]);
 
 export const ALLOWED_DOCUMENT_TYPES_LABEL =
-  "pdf, docx, doc, xlsx, xlsm, xls, pptx, ppt, eml, msg, txt, md";
+  "pdf, docx, doc, xlsx, xlsm, xls, pptx, ppt, eml, msg, txt, md, html, htm";
 
 // The lowercased extension of a filename, or "" when it has none. Three call
 // sites spelled this out with the same semantics; the other extension readers
@@ -30,15 +33,22 @@ const WORD_TYPES = new Set(["docx", "doc"]);
 const SPREADSHEET_TYPES = new Set(["xlsx", "xlsm", "xls"]);
 const PRESENTATION_TYPES = new Set(["pptx", "ppt"]);
 const EMAIL_TYPES = new Set(["eml", "msg"]);
-const PLAIN_TEXT_TYPES = new Set(["txt", "md"]);
+const HTML_TYPES = new Set(["html", "htm"]);
+const PLAIN_TEXT_TYPES = new Set(["txt", "md", ...HTML_TYPES]);
 
 /**
- * A plain-text file (.txt, Markdown .md). It is stored unchanged; its text
- * is the file decoded and its preview a PDF of that text
+ * A file read as text: plain text (.txt), Markdown (.md) or a web page
+ * (.html, .htm). It is stored unchanged; its text is the file decoded (a
+ * page's text without its markup) and its preview a PDF of that text
  * (lib/plainTextDocument.ts).
  */
 export function isPlainTextDocumentType(fileType: string | null | undefined) {
   return PLAIN_TEXT_TYPES.has((fileType ?? "").toLowerCase());
+}
+
+/** A web page (.html, .htm), one of the plain-text types. */
+export function isHtmlDocumentType(fileType: string | null | undefined) {
+  return HTML_TYPES.has((fileType ?? "").toLowerCase());
 }
 
 /**
@@ -113,6 +123,11 @@ export function contentTypeForDocumentType(fileType: string | null | undefined) 
       return "text/plain";
     case "md":
       return "text/markdown";
+    // A page is served as its source, never as a page: nothing a stored file
+    // contains should run in the browser.
+    case "html":
+    case "htm":
+      return "text/plain";
     default:
       return "application/octet-stream";
   }

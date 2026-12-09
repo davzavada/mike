@@ -77,6 +77,12 @@ export function htmlToPlainText(html: string): string {
     wordwrap: false,
     selectors: [
       { selector: "img", format: "skip" },
+      // Headings keep their case: a court's or a party's name in capitals
+      // reads as a different string to search and quote.
+      ...["h1", "h2", "h3", "h4", "h5", "h6"].map((selector) => ({
+        selector,
+        options: { uppercase: false },
+      })),
       {
         selector: "a",
         options: { hideLinkHrefIfSameAsText: true, linkBrackets: ["<", ">"] },

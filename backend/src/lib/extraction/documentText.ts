@@ -11,7 +11,7 @@ import {
   requiresLibreOfficeTextExtraction,
 } from "../documentTypes";
 import { parseEmailFile } from "../emailFile";
-import { decodePlainText } from "../plainTextDocument";
+import { plainTextDocumentText } from "../plainTextDocument";
 
 type ExtractedText = { text: string; textlessPageCount: number | null };
 
@@ -130,7 +130,7 @@ export async function extractDocumentText(
   if (type === "pdf") return extractPdfTextForIndex(raw);
   if (isEmailDocumentType(type)) return extractEmailText(raw, type);
   if (isPlainTextDocumentType(type)) {
-    return { text: decodePlainText(raw), textlessPageCount: null };
+    return { text: plainTextDocumentText(raw, type), textlessPageCount: null };
   }
   if (requiresLibreOfficeTextExtraction(type)) {
     const pdf = await docxToPdf(Buffer.from(raw));

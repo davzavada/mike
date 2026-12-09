@@ -95,6 +95,9 @@ describe("contentTypeForDocumentType", () => {
             msg: "application/vnd.ms-outlook",
             txt: "text/plain",
             md: "text/markdown",
+            // A page is served as its source (documentTypes.ts).
+            html: "text/plain",
+            htm: "text/plain",
         };
         for (const type of ALLOWED_DOCUMENT_TYPES) {
             expect(contentTypeForDocumentType(type)).toBe(expected[type]);

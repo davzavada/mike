@@ -4,9 +4,15 @@ import { join } from "node:path";
 import {
   decodePlainText,
   plainTextToHtml,
+  plainTextDocumentText,
   plainTextToPdf,
 } from "./plainTextDocument";
-import { contentTypeForDocumentType, isPlainTextDocumentType } from "./documentTypes";
+import {
+  ALLOWED_DOCUMENT_TYPES,
+  contentTypeForDocumentType,
+  isHtmlDocumentType,
+  isPlainTextDocumentType,
+} from "./documentTypes";
 import { extractDocumentText } from "./extraction/documentText";
 
 describe("plain-text documents", () => {
@@ -47,5 +53,45 @@ describe("plain-text documents", () => {
     expect(contentTypeForDocumentType("txt")).toBe("text/plain");
     const raw = Uint8Array.from(Buffer.from("Smlouva o dílo")).buffer;
     expect((await extractDocumentText(raw, "txt")).text).toBe("Smlouva o dílo");
+  });
+
+  it("reads a web page as its text, without markup, scripts or styles", async () => {
+    const page = Buffer.from(`<!DOCTYPE html><html><head><title>T</title>
+<style>.x { color: red; }</style><script>alert("x")</script></head>
+<body><h1>Rozsudek</h1><p>Soud <b>rozhodl</b> &amp; zamítl.</p>
+<img src="https://example.com/a.png"><a href="https://example.com/n">nález</a></body></html>`);
+    const text = plainTextDocumentText(page, "html");
+    expect(text).toContain("Soud rozhodl & zamítl.");
+    expect(text).toContain("nález <https://example.com/n>");
+    expect(text).not.toMatch(/alert|color: red|<b>|a\.png/);
+    // A text file keeps its angle brackets: only a page is read as markup.
+    expect(plainTextDocumentText(Buffer.from("<b>x</b>"), "txt")).toBe("<b>x</b>");
+    const raw = Uint8Array.from(page).buffer;
+    expect((await extractDocumentText(raw, "htm")).text).toContain("Rozsudek");
+  });
+
+  it("prints a page's text, never the page itself", async () => {
+    let printed = "";
+    await plainTextToPdf(
+      Buffer.from('<p>Text</p><img src="https://example.com/a.png"><script>x()</script>'),
+      async (input, out) => {
+        printed = await readFile(input, "utf8");
+        const output = join(out, "..", "out.pdf");
+        await writeFile(output, "%PDF-fake");
+        return output;
+      },
+      "html",
+    );
+    expect(printed).toContain("<pre>Text</pre>");
+    expect(printed).not.toContain("example.com");
+    expect(printed).not.toContain("<script>");
+  });
+
+  it("allows .html and .htm, served as plain text", () => {
+    expect(ALLOWED_DOCUMENT_TYPES.has("html")).toBe(true);
+    expect(ALLOWED_DOCUMENT_TYPES.has("htm")).toBe(true);
+    expect(isHtmlDocumentType("HTM")).toBe(true);
+    expect(isPlainTextDocumentType("html")).toBe(true);
+    expect(contentTypeForDocumentType("html")).toBe("text/plain");
   });
 });

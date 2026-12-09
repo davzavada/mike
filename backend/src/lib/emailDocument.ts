@@ -18,8 +18,9 @@ import os from "node:os";
 import path from "node:path";
 
 import { officeFileToPdf } from "./convert";
-import { documentSuffix } from "./documentTypes";
+import { documentSuffix, isPlainTextDocumentType } from "./documentTypes";
 import { emailToHtml, parseEmailFile, type EmailAttachment } from "./emailFile";
+import { plainTextToPdf } from "./plainTextDocument";
 
 type Pdf = Awaited<
   ReturnType<(typeof import("pdf-lib"))["PDFDocument"]["load"]>
@@ -36,6 +37,11 @@ async function attachmentPdfBytes(
 ): Promise<Buffer> {
   const type = documentSuffix(attachment.filename);
   if (type === "pdf") return attachment.content;
+  // Text, Markdown and web pages are printed as their text, as when uploaded
+  // on their own: an attached page is never rendered with its own markup.
+  if (isPlainTextDocumentType(type)) {
+    return plainTextToPdf(attachment.content, toPdf, type);
+  }
   // A fixed name: the attachment's own name never touches the filesystem.
   const input = path.join(directory, `attachment-${index}.${type}`);
   await fs.promises.writeFile(input, attachment.content);

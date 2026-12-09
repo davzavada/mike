@@ -327,7 +327,11 @@ async function buildPdfRendition(args: {
       pdfPath = join(args.workingDirectory, "text-rendition.pdf");
       await writeFile(
         pdfPath,
-        await plainTextToPdf(await readFile(args.sourceFilePath)),
+        await plainTextToPdf(
+          await readFile(args.sourceFilePath),
+          undefined,
+          args.fileType,
+        ),
       );
     } else if (isEmail) {
       // The message, followed by its attachments unless they are

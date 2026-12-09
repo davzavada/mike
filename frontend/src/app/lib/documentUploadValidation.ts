@@ -1,9 +1,9 @@
-// Email and text files are stored as they are; the backend builds their
+// Email, text and web-page files are stored as they are; the backend builds their
 // preview and text (backend lib/emailDocument.ts, lib/plainTextDocument.ts).
 export const SUPPORTED_DOCUMENT_ACCEPT =
-    ".pdf,.docx,.doc,.xlsx,.xlsm,.xls,.pptx,.ppt,.eml,.msg,.txt,.md";
+    ".pdf,.docx,.doc,.xlsx,.xlsm,.xls,.pptx,.ppt,.eml,.msg,.txt,.md,.html,.htm";
 export const UNSUPPORTED_DOCUMENT_WARNING_MESSAGE =
-    "Unsupported file type. Only PDF, Word, Excel, PowerPoint, email (.eml, .msg) and text (.txt, .md) files can be uploaded.";
+    "Unsupported file type. Only PDF, Word, Excel, PowerPoint, email (.eml, .msg), text (.txt, .md) and web page (.html, .htm) files can be uploaded.";
 
 const SUPPORTED_DOCUMENT_EXTENSIONS = new Set([
     "pdf",
@@ -18,6 +18,8 @@ const SUPPORTED_DOCUMENT_EXTENSIONS = new Set([
     "msg",
     "txt",
     "md",
+    "html",
+    "htm",
 ]);
 
 export function isSupportedDocumentFile(file: File): boolean {
