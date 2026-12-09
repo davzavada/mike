@@ -80,6 +80,9 @@ import type { MessageExcerpt } from "@mike/client";
 const ICON_SIZE = 28;
 const DEFAULT_ASSISTANT_BOTTOM_PADDING = 116;
 const ASSISTANT_HEADER_HEIGHT = 48;
+/** The transcript beside a document: at most 45rem wide, centred, and never
+ * closer than 1.5rem to the panel's edges (Legora's agent column). */
+const SPLIT_CHAT_COLUMN_CLASS = "md:px-[max(1.5rem,calc((100%_-_45rem)/2))]";
 
 function AssistantGreeting({ username }: { username: string }) {
     return (
@@ -848,7 +851,12 @@ export function ProjectChatPanel({
 
                 {/* Messages / greeting / shimmer */}
                 {!chatLoaded ? (
-                    <div className="flex-1 space-y-4 px-4 pb-4 pt-16">
+                    <div
+                        className={cn(
+                            "flex-1 space-y-4 px-4 pb-4 pt-16",
+                            width !== undefined && SPLIT_CHAT_COLUMN_CLASS,
+                        )}
+                    >
                         <div className="flex justify-end">
                             <div className="bg-gray-100 rounded-2xl p-4 w-3/4">
                                 <div className="theme-shimmer h-3 animate-pulse rounded w-full" />
@@ -931,6 +939,10 @@ export function ProjectChatPanel({
                             // scrolling at the panel's edge.
                             width === undefined &&
                                 "md:px-[max(1rem,calc((100%_-_48rem)/2))]",
+                            // Beside a document, as Legora: a column of at
+                            // most 45rem with room on both sides.
+                            width !== undefined &&
+                                SPLIT_CHAT_COLUMN_CLASS,
                         )}
                         style={{
                             paddingBottom: DEFAULT_ASSISTANT_BOTTOM_PADDING,
@@ -1030,12 +1042,18 @@ export function ProjectChatPanel({
                     }
                 />
                 {composerReady && !showProjectHome && (
-                    <div className="absolute bottom-3 left-3 right-3 z-30">
+                    <div
+                        className={cn(
+                            "absolute bottom-3 left-3 right-3 z-30",
+                            width !== undefined && "md:left-4 md:right-4",
+                        )}
+                    >
                         <div className="pointer-events-none absolute -bottom-3 inset-x-0 z-0 h-7 bg-app-surface" />
                         <div
                             className={cn(
                                 "relative z-20 w-full",
                                 width === undefined && "mx-auto max-w-3xl",
+                                width !== undefined && "mx-auto max-w-[47rem]",
                             )}
                         >
                             {composer}
