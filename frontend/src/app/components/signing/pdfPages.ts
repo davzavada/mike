@@ -22,6 +22,14 @@ export type LoadedPdf = {
     destroy: () => void;
 };
 
+/** A newer `renderPage` call took the canvas before this one painted. */
+export class SupersededRenderError extends Error {
+    constructor() {
+        super("A newer render replaced this one");
+        this.name = "SupersededRenderError";
+    }
+}
+
 export async function loadPdf(data: ArrayBuffer | Uint8Array): Promise<LoadedPdf> {
     const lib = await getPdfJs();
     // PDF.js hands the buffer to its worker, so it gets a copy.
@@ -33,39 +41,47 @@ export async function loadPdf(data: ArrayBuffer | Uint8Array): Promise<LoadedPdf
     });
     const doc = await task.promise;
     let running: { cancel: () => void; promise: Promise<unknown> } | null = null;
+    // One canvas, one render at a time: a second render on a canvas PDF.js is
+    // still painting throws. Each call waits for the one before it to end,
+    // whether that one was only fetching its page or already painting, and
+    // a call that a newer one has overtaken by then does not paint at all.
+    let latest = 0;
+    let queue: Promise<unknown> = Promise.resolve();
 
     return {
         pageCount: doc.numPages,
-        async renderPage(pageNumber, canvas, cssWidth) {
-            // One canvas, one render at a time: a second render on a canvas
-            // PDF.js is still painting throws.
-            if (running) {
-                running.cancel();
-                await running.promise.catch(() => undefined);
-            }
-            const page = await doc.getPage(pageNumber);
-            const base = page.getViewport({ scale: 1 });
-            const ratio = Math.min(window.devicePixelRatio || 1, 2);
-            const viewport = page.getViewport({
-                scale: (cssWidth / base.width) * ratio,
-            });
-            canvas.width = Math.round(viewport.width);
-            canvas.height = Math.round(viewport.height);
-            const context = canvas.getContext("2d");
-            if (context) {
-                const render = page.render({
-                    canvas,
-                    canvasContext: context,
-                    viewport,
+        renderPage(pageNumber, canvas, cssWidth) {
+            const turn = ++latest;
+            running?.cancel();
+            const result = queue.then(async () => {
+                if (turn !== latest) throw new SupersededRenderError();
+                const page = await doc.getPage(pageNumber);
+                if (turn !== latest) throw new SupersededRenderError();
+                const base = page.getViewport({ scale: 1 });
+                const ratio = Math.min(window.devicePixelRatio || 1, 2);
+                const viewport = page.getViewport({
+                    scale: (cssWidth / base.width) * ratio,
                 });
-                running = render;
-                try {
-                    await render.promise;
-                } finally {
-                    if (running === render) running = null;
+                canvas.width = Math.round(viewport.width);
+                canvas.height = Math.round(viewport.height);
+                const context = canvas.getContext("2d");
+                if (context) {
+                    const render = page.render({
+                        canvas,
+                        canvasContext: context,
+                        viewport,
+                    });
+                    running = render;
+                    try {
+                        await render.promise;
+                    } finally {
+                        if (running === render) running = null;
+                    }
                 }
-            }
-            return { width: base.width, height: base.height };
+                return { width: base.width, height: base.height };
+            });
+            queue = result.catch(() => undefined);
+            return result;
         },
         destroy() {
             running?.cancel();
