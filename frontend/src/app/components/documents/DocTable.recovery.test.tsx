@@ -10,7 +10,7 @@ import {
 } from "./DocTable";
 import { ToastViewportUI, clearToasts } from "@mike/ui";
 import { SelectionActionsMenu } from "@/app/components/shared/SelectionActionsMenu";
-import { deleteDocument, downloadDocumentsZip } from "@/app/lib/mikeApi";
+import { MikeApiError, deleteDocument, downloadDocumentsZip } from "@/app/lib/mikeApi";
 vi.mock("@/app/lib/mikeApi", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/app/lib/mikeApi")>(),
   downloadDocumentsZip: vi.fn().mockRejectedValue(new Error("download failed")),
@@ -154,6 +154,45 @@ describe("DocTable failure reporting", () => {
         expect(
             screen.getByRole("button", { name: "Retry" }),
         ).toBeInTheDocument();
+    });
+
+    it("treats a file another view already deleted as deleted", async () => {
+        const user = userEvent.setup();
+        let actions: DocTableSelectionActions | null = null;
+        vi.mocked(deleteDocument).mockImplementation(async (id) => {
+            if (id === "doc-1") {
+                throw new MikeApiError({ message: "Document not found", status: 404 });
+            }
+        });
+
+        render(
+            <Harness
+                documents={[
+                    makeDoc("doc-1", "Lease.pdf"),
+                    makeDoc("doc-2", "NDA.pdf"),
+                ]}
+                operations={makeOperations()}
+                onActions={(next) => {
+                    actions = next;
+                }}
+            />,
+        );
+
+        await user.click(screen.getByLabelText("Select Lease.pdf"));
+        await user.click(screen.getByLabelText("Select NDA.pdf"));
+        await waitFor(() => expect(actions).not.toBeNull());
+        await user.click(screen.getByRole("button", { name: "Actions" }));
+        await user.click(screen.getByRole("menuitem", { name: /^Delete/ }));
+        await user.click(
+            await screen.findByRole("button", { name: /^Delete/ }),
+        );
+
+        await waitFor(() => expect(deleteDocument).toHaveBeenCalledTimes(2));
+        await waitFor(() =>
+            expect(screen.queryByText("Lease")).not.toBeInTheDocument(),
+        );
+        expect(screen.queryByText("NDA")).not.toBeInTheDocument();
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
     it("reports a row delete again when its Retry fails too", async () => {
