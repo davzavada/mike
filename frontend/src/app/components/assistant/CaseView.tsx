@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import DOMPurify from "dompurify";
-import { Loader2 } from "lucide-react";
 import { PillButtonUI, LIQUID_GLASS_FLAT_CLASS } from "@mike/ui";
 import { cn } from "@/app/lib/utils";
+import { DocumentLoadingSkeleton } from "../shared/views/DocumentLoadingSkeleton";
 import { documentCapabilities } from "../shared/documentCapabilities";
 import type {
     PanelDocument,
@@ -213,19 +213,10 @@ export function CaseView({
 
             <div className="flex min-h-0 flex-1 flex-col">
                 {visibleLoading && (
-                    <div
-                        role="status"
-                        aria-label="Loading document"
-                        className={cn(
-                            "flex h-full min-h-0 items-center justify-center p-5",
-                            surfaceClassName,
-                        )}
-                    >
-                        <Loader2
-                            aria-hidden="true"
-                            className="h-7 w-7 animate-spin text-muted-foreground"
-                        />
-                    </div>
+                    <DocumentLoadingSkeleton
+                        sheet={false}
+                        className={surfaceClassName}
+                    />
                 )}
                 {visibleError && (
                     <div

@@ -1,7 +1,6 @@
 "use client";
 
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
 import { useFetchDocxBytes } from "@/app/hooks/useFetchDocxBytes";
 import { useDocxAutosave } from "@/app/hooks/useDocxAutosave";
 import { DocxRenderBoundary } from "./DocxRenderBoundary";
@@ -11,6 +10,7 @@ import type { DocxCloseGuard, DocxMode, DocxSaveState, DocxSurface } from "./Doc
 import type { CitationQuote } from "../types";
 import { WarningPopup } from "@/app/components/popups/WarningPopup";
 import { viewRoundingClass, type ViewRounding } from "./viewRounding";
+import { DocumentLoadingSkeleton } from "./DocumentLoadingSkeleton";
 
 const DocxRenderer = lazy(() => import("./EigenpalDocxRenderer"));
 const RENDER_ERROR = "This document could not be displayed. Please download it to view it.";
@@ -225,11 +225,7 @@ function DocxViewContent(props: Props) {
                             className="rounded px-1 focus-visible:outline-2 focus-visible:outline-blue-500/40">×</button>
                     </div>
                 )}
-                {pending && (
-                    <div role="status" aria-label="Loading document" className="absolute inset-0 z-10 flex items-center justify-center bg-app-surface">
-                        <Loader2 aria-hidden="true" className="h-7 w-7 animate-spin text-muted-foreground" />
-                    </div>
-                )}
+                {pending && <DocumentLoadingSkeleton className="document-canvas absolute inset-0 z-10" />}
                 {message && <div role="alert" className="flex h-full items-center justify-center p-5 text-sm text-destructive">{message}</div>}
                 {!onSaveStateChange && <DocxSaveErrorPopup error={saveError} />}
                 <div className="docx-view-container min-h-0 flex-1" hidden={!!message}>

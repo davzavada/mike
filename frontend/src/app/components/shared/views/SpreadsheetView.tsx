@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
 import LuckyExcel, { type LuckyExcelSheet } from "luckyexcel";
 import type { WorkbookInstance } from "@fortune-sheet/react";
 import type { Cell, Sheet } from "@fortune-sheet/core";
@@ -13,6 +12,7 @@ import {
     type SpreadsheetSession,
 } from "./SpreadsheetWorkbook";
 import { viewRoundingClass, type ViewRounding } from "./viewRounding";
+import { SpreadsheetLoadingSkeleton } from "./DocumentLoadingSkeleton";
 
 type HighlightRange = { row: [number, number]; column: [number, number] };
 type WorkbookComponent = typeof import("@fortune-sheet/react").Workbook;
@@ -605,9 +605,7 @@ function SpreadsheetSourceView({
     if (!sheets || !WorkbookComponent) {
         return (
             <div className={frameClass}>
-                <div className="flex h-full items-center justify-center">
-                    <Loader2 className="h-7 w-7 animate-spin text-gray-400" />
-                </div>
+                <SpreadsheetLoadingSkeleton />
             </div>
         );
     }

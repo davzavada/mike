@@ -53,6 +53,28 @@ describe("PDF page rendering", () => {
     });
 });
 
+describe("the wait before a page is painted", () => {
+    it("holds the document's place until PDF.js has opened it", async () => {
+        let open!: () => void;
+        mocks.docGate = new Promise<void>(resolve => {open = resolve;});
+        const view = render(<PdfView doc={{document_id:"doc"}} />);
+        expect(await view.findByRole("status", {name:"Loading document"})).toBeInTheDocument();
+        await act(async () => {open();});
+        await waitFor(() => expect(view.queryByRole("status", {name:"Loading document"})).toBeNull());
+    });
+    it("shimmers a sheet until its page is painted", async () => {
+        let paint!: () => void;
+        mocks.waits.set(1, new Promise<void>(resolve => {paint = resolve;}));
+        const {container} = render(<PdfView doc={{document_id:"doc"}} />);
+        await waitFor(() => expect(mocks.render).toHaveBeenCalledWith(1));
+        const sheet = container.querySelector('[data-page="1"]')!;
+        expect(sheet).toHaveClass("animate-pulse");
+        await act(async () => {paint();});
+        await waitFor(() => expect(sheet).not.toHaveClass("animate-pulse"));
+        expect(container.querySelector('[data-page="2"]')).toHaveClass("animate-pulse");
+    });
+});
+
 describe("citation selection while a cited page renders", () => {
     const highlighted = (view: ReturnType<typeof render>, page: number) =>
         view.container.querySelectorAll(".shadow-md")[page - 1]?.querySelector(".pdf-text-highlight") ?? null;
