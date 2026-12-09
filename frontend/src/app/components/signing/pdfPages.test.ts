@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { base64ToBytes, loadPdf, readFileAsBase64, readFileAsDataUrl } from "./pdfPages";
+import {
+    SupersededRenderError,
+    base64ToBytes,
+    loadPdf,
+    readFileAsBase64,
+    readFileAsDataUrl,
+} from "./pdfPages";
 
 const pdfjs = vi.hoisted(() => ({
     getDocument: vi.fn(),
@@ -101,6 +107,52 @@ describe("pdfPages", () => {
         expect(cancel).toHaveBeenCalledTimes(1);
         finish();
         await Promise.all([first, second]);
+    });
+
+    it("paints one page at a time when calls arrive together, and only the newest", async () => {
+        // PDF.js refuses a canvas that is still being painted. Two calls in
+        // the same tick used to both pass the check and paint together.
+        let painting = 0;
+        let overlapped = false;
+        const { page } = fakeDocument({
+            render: () => {
+                painting += 1;
+                if (painting > 1) overlapped = true;
+                return {
+                    promise: new Promise<void>((resolve) => setTimeout(resolve, 5)).then(() => {
+                        painting -= 1;
+                    }),
+                    cancel: vi.fn(),
+                };
+            },
+        });
+        const pdf = await loadPdf(new Uint8Array(4));
+        const canvas = document.createElement("canvas");
+
+        const first = pdf.renderPage(1, canvas, 320);
+        const second = pdf.renderPage(1, canvas, 480);
+        const third = pdf.renderPage(1, canvas, 600);
+
+        await expect(first).rejects.toBeInstanceOf(SupersededRenderError);
+        await expect(second).rejects.toBeInstanceOf(SupersededRenderError);
+        await expect(third).resolves.toEqual({ width: 600, height: 800 });
+        expect(overlapped).toBe(false);
+        expect(page.render).toHaveBeenCalledTimes(1);
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        expect(canvas.width).toBe(Math.round(600 * ratio));
+    });
+
+    it("keeps painting after a page failed", async () => {
+        const { page } = fakeDocument();
+        page.render.mockImplementationOnce(() => ({
+            promise: Promise.reject(new Error("broken page")),
+            cancel: vi.fn(),
+        }));
+        const pdf = await loadPdf(new Uint8Array(4));
+        const canvas = document.createElement("canvas");
+
+        await expect(pdf.renderPage(1, canvas, 300)).rejects.toThrow("broken page");
+        await expect(pdf.renderPage(2, canvas, 300)).resolves.toEqual({ width: 600, height: 800 });
     });
 
     it("stops painting and releases the document when destroyed", async () => {
