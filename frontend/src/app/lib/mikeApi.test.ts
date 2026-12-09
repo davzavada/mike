@@ -3,6 +3,20 @@ import { setUserProfilePhoto, listDeletedOrganizations, restoreOrganization } fr
 import { listOrgDepartures, reassignOrgDepartureArchives, deleteOrgDepartureArchives } from "./mikeApi";
 import { getGoogleWorkspaceStatus, startGoogleWorkspaceOAuth, cancelGoogleWorkspaceOAuth, disconnectGoogleWorkspace, updateGoogleWorkspaceSettings, setGoogleWorkspaceToolEnabled, updateGoogleDriveSettings, setGoogleDriveToolEnabled, createGoogleDrivePickerSession } from "./mikeApi";
 import { getCourtListenerConnector, setCourtListenerConnectorEnabled, saveCourtListenerConnectorToken, deleteCourtListenerConnectorToken } from "./mikeApi";
+import {
+    addSigningCertificate,
+    deleteSigningCertificate,
+    getDocumentPdfForSigning,
+    getDocumentSigningState,
+    getSigningSettings,
+    previewSignatureAppearance,
+    signDocument,
+    testSigningTimestamp,
+    timestampDocument,
+    updateSigningCertificate,
+    updateSigningSettings,
+} from "./mikeApi";
+import type { SignatureStyle } from "./mikeApi";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AssistantEvent, Chat } from "@/app/components/shared/types";
 import { subscribeTabularReviewChanges } from "./tabularReviewChanges";
@@ -2499,6 +2513,22 @@ describe("workflow endpoints", () => {
 // ---------------------------------------------------------------------------
 
 describe("thin endpoint wrappers", () => {
+    const STYLE: SignatureStyle = {
+        layout: "text",
+        language: "cs",
+        show_label: true,
+        show_name: true,
+        show_date: true,
+        show_reason: false,
+        show_location: false,
+        show_issuer: false,
+        custom_text: "",
+        border: true,
+        background: false,
+        font_size: 9,
+        color: "#1f2937",
+    };
+
     type WrapperCase = {
         name: string;
         call: () => Promise<unknown>;
@@ -3554,6 +3584,151 @@ describe("thin endpoint wrappers", () => {
             url: "/projects/p1/access/counsel%2Beu%40outside.example",
             method: "DELETE",
         },
+        // Document signing
+        {
+            name: "getSigningSettings",
+            call: () => getSigningSettings(),
+            url: "/signing",
+        },
+        {
+            name: "updateSigningSettings",
+            call: () =>
+                updateSigningSettings({
+                    timestamp: { url: "https://tsa.example/tsr", username: "jana", password: null },
+                    image: null,
+                }),
+            url: "/signing/settings",
+            method: "PUT",
+            body: {
+                timestamp: { url: "https://tsa.example/tsr", username: "jana", password: null },
+                image: null,
+            },
+        },
+        {
+            name: "addSigningCertificate",
+            call: () =>
+                addSigningCertificate({
+                    fileBase64: "AAEC",
+                    password: "secret",
+                    rememberPassword: true,
+                }),
+            url: "/signing/certificates",
+            method: "POST",
+            body: {
+                file_base64: "AAEC",
+                password: "secret",
+                label: null,
+                remember_password: true,
+            },
+        },
+        {
+            name: "updateSigningCertificate",
+            call: () => updateSigningCertificate("cert/1", { password: null }),
+            url: "/signing/certificates/cert%2F1",
+            method: "PATCH",
+            body: { password: null },
+        },
+        {
+            name: "deleteSigningCertificate",
+            call: () => deleteSigningCertificate("cert/1"),
+            url: "/signing/certificates/cert%2F1",
+            method: "DELETE",
+        },
+        {
+            name: "testSigningTimestamp",
+            call: () => testSigningTimestamp(),
+            url: "/signing/timestamp/test",
+            method: "POST",
+        },
+        {
+            name: "previewSignatureAppearance",
+            call: () =>
+                previewSignatureAppearance({
+                    style: STYLE,
+                    image: null,
+                    width: 200,
+                    height: 70,
+                    timeZone: "Europe/Prague",
+                }),
+            url: "/signing/preview",
+            method: "POST",
+            body: {
+                style: STYLE,
+                image: null,
+                width: 200,
+                height: 70,
+                time_zone: "Europe/Prague",
+            },
+        },
+        {
+            // Without a style the server previews the saved one.
+            name: "previewSignatureAppearance (saved style)",
+            call: () => previewSignatureAppearance({ width: 200, height: 70 }),
+            url: "/signing/preview",
+            method: "POST",
+            body: { width: 200, height: 70, time_zone: null },
+        },
+        {
+            name: "getDocumentSigningState",
+            call: () => getDocumentSigningState("doc/1"),
+            url: "/signing/documents/doc%2F1",
+        },
+        {
+            name: "signDocument",
+            call: () =>
+                signDocument("doc/1", {
+                    certificateId: "c1",
+                    password: "secret",
+                    timestamp: true,
+                    placement: { page: 2, x: 0.6, y: 0.8, width: 0.3, height: 0.1 },
+                    reason: " Souhlasím ",
+                    location: "",
+                    output: "version",
+                    timeZone: "Europe/Prague",
+                }),
+            url: "/signing/documents/doc%2F1/sign",
+            method: "POST",
+            body: {
+                certificate_id: "c1",
+                password: "secret",
+                timestamp: true,
+                placement: { page: 2, x: 0.6, y: 0.8, width: 0.3, height: 0.1 },
+                reason: "Souhlasím",
+                location: null,
+                output: "version",
+                time_zone: "Europe/Prague",
+            },
+        },
+        {
+            // An invisible signature with a stored password.
+            name: "signDocument (invisible, stored password)",
+            call: () =>
+                signDocument("d1", {
+                    certificateId: "c1",
+                    timestamp: false,
+                    placement: null,
+                    output: "copy",
+                }),
+            url: "/signing/documents/d1/sign",
+            method: "POST",
+            body: {
+                certificate_id: "c1",
+                password: null,
+                timestamp: false,
+                placement: null,
+                reason: null,
+                location: null,
+                output: "copy",
+                time_zone: null,
+            },
+        },
+        {
+            name: "timestampDocument",
+            call: () => timestampDocument("doc/1", "copy"),
+            url: "/signing/documents/doc%2F1/timestamp",
+            method: "POST",
+            body: { output: "copy" },
+        },
     ];
 
     it.each(cases)(
@@ -3585,6 +3760,15 @@ describe("thin endpoint wrappers", () => {
 // ---------------------------------------------------------------------------
 
 describe("unwrapping and blob wrappers", () => {
+    it("getDocumentPdfForSigning returns the PDF's bytes", async () => {
+        fetchMock.mockResolvedValue(new Response("%PDF-1.7", { status: 200 }));
+
+        const bytes = await getDocumentPdfForSigning("doc/1");
+
+        expect(new TextDecoder().decode(bytes)).toBe("%PDF-1.7");
+        expect(lastFetchCall().url).toBe("/api/signing/documents/doc%2F1/pdf");
+    });
+
     it("builds an encoded workflow add-on asset display URL", () => {
         expect(workflowAddonAssetDisplayUrl("workflow/1", "asset 1")).toBe(
             "/api/workflow-addons/workflow%2F1/assets/asset%201/display",

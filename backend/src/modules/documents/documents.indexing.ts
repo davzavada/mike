@@ -5,6 +5,7 @@ import { DbJobDeferredError, type Db, type DbJob } from "../../lib/dbq/types";
 import { NonRetryableJobError } from "../../lib/dbq/runner";
 import { AppError } from "../../lib/appError";
 import { reportError, setOperation } from "../../lib/observability/sentry";
+import { recordVersionSignatures } from "./documents.signatures";
 
 export { extractDocumentText } from "../../lib/extraction/documentText";
 
@@ -36,6 +37,9 @@ export async function handleDocumentExtractText(db: Db, job: DbJob): Promise<voi
       if (!raw) throw new Error("document_text_source_unavailable");
       const hash = createHash("sha256").update(Buffer.from(raw)).digest("hex");
       if (version.content_sha256 && version.content_sha256 !== hash) throw new Error("document_text_source_changed");
+      // The one place every new or replaced version's bytes pass through,
+      // whichever way the file arrived: note the signatures a PDF carries.
+      if (fileType.toLowerCase() === "pdf") await recordVersionSignatures(db, versionId, new Uint8Array(raw));
       let extracted: { text: string; textlessPageCount: number | null };
       try {
         extracted = await extract(

@@ -14,6 +14,7 @@ import {
     MessageSquare,
     Pencil,
     Plus,
+    Signature,
     Table2,
     Trash2,
     Upload,
@@ -57,6 +58,8 @@ interface Props {
     onHide?: () => void;
     onUnhide?: () => void;
     onDownload?: () => void;
+    /** Opens the Sign dialog for the row's document. */
+    onSign?: () => void;
     onClearResults?: () => void;
     clearResultsDisabled?: boolean;
     onRemoveFromFolder?: () => void;
@@ -106,6 +109,7 @@ export function RowActionMenuItems({
     onHide,
     onUnhide,
     onDownload,
+    onSign,
     onClearResults,
     clearResultsDisabled,
     onRemoveFromFolder,
@@ -231,6 +235,12 @@ export function RowActionMenuItems({
                 <DropdownItem onSelect={run(onDownload)}>
                     <Download className="h-3.5 w-3.5" />
                     Download
+                </DropdownItem>
+            )}
+            {onSign && (
+                <DropdownItem onSelect={run(onSign)}>
+                    <Signature className="h-3.5 w-3.5" />
+                    Sign
                 </DropdownItem>
             )}
             {onShowAllVersions && (

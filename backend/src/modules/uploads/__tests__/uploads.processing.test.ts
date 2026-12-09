@@ -16,6 +16,7 @@ import { EXTRACTION_OPS } from "../../../lib/extraction/ops";
 import { ExtractionBusyError, ExtractionLimitError, withExtractionRequest, withExtractionSlot } from "../../../lib/extraction/isolated";
 import { Document, Packer, Paragraph } from "docx";
 import { diagnosticErrorTags } from "../../../lib/observability/sentryPrivacy";
+import { signedPdfBytes } from "../../../__tests__/helpers/signedPdfBytes";
 
 const mocks = vi.hoisted(() => ({
   maxUploadBytes: 100 * 1024 * 1024,
@@ -1390,6 +1391,36 @@ describe("upload processing", () => {
       filename: asset.filename,
     });
     expect(mocks.copyFile).toHaveBeenCalledOnce();
+  });
+
+  it("notes a signed PDF's signatures with the upload, before the text job runs", async () => {
+    const bytes = signedPdfBytes(["ETSI.CAdES.detached", "ETSI.RFC3161"]);
+    mocks.createFileReadStream.mockImplementation(() => Readable.from([bytes]));
+    const db = fakeDb({ documents: [{ data: { id: baseFile.resource_id } }] });
+
+    await processUploadFile(db as never, baseSession, {
+      ...baseFile, expected_size_bytes: bytes.length,
+    });
+
+    const noted = db.calls.filter((call) => call.table === "document_version_signatures");
+    expect(noted).toEqual([
+      {
+        table: "document_version_signatures",
+        operation: "upsert",
+        payload: expect.objectContaining({ signature_count: 1, timestamp_count: 1 }),
+      },
+    ]);
+  });
+
+  it("notes nothing for an upload that is not a PDF", async () => {
+    const db = fakeDb({ documents: [{ data: { id: baseFile.resource_id } }] });
+    mocks.createFileReadStream.mockImplementation(() => Readable.from([Buffer.from("plain text")]));
+
+    await processUploadFile(db as never, baseSession, {
+      ...baseFile, filename: "notes.txt", file_type: "txt", expected_size_bytes: 10,
+    });
+
+    expect(db.calls.some((call) => call.table === "document_version_signatures")).toBe(false);
   });
 
   it("creates a new document version from the sealed object", async () => {

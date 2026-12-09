@@ -1,0 +1,129 @@
+# Document signing
+
+A person uploads their signing certificate once, in **Settings > Signing**,
+and then signs PDFs from the files table, a document's panel or the viewer's
+header. A signature can carry a timestamp, and a document can get a timestamp
+without a signature.
+
+## What a signature is
+
+The backend writes a PAdES baseline signature (`/SubFilter
+/ETSI.CAdES.detached`): a CMS `SignedData` over the PDF's byte range, with the
+signing-certificate-v2 attribute and the certificate chain from the uploaded
+file. With a timestamp the signature is PAdES B-T: the timestamp token is an
+unsigned attribute of the signer. "Timestamp only" adds a document timestamp
+(`/Type /DocTimeStamp`, `/SubFilter /ETSI.RFC3161`).
+
+Every signature is an incremental update. The bytes already in the file are
+never rewritten, so signatures the document carried before stay valid, and a
+second person can sign after the first.
+
+A certificate kept in a `.p12` or `.pfx` file makes an advanced electronic
+signature based on a qualified certificate (in Czech law, *uznávaný
+elektronický podpis*). A qualified electronic signature needs the private key
+on a qualified signature creation device, a smart card or a token, and such a
+key cannot be exported into a file. The certificate's QcStatements extension
+tells the two apart; the settings page shows "Qualified certificate" from it.
+
+## What is stored
+
+| Data | Where | Protection |
+| --- | --- | --- |
+| PKCS#12 file | `user_signing_certificates.encrypted_pkcs12` | AES-256-GCM, key from `MCP_CONNECTORS_ENCRYPTION_SECRET` or `USER_API_KEYS_ENCRYPTION_SECRET` |
+| Certificate password | `user_signing_certificates.encrypted_password` | Same encryption; stored only when the person asks, otherwise typed for each signature |
+| Timestamp authority password | `user_signing_settings.encrypted_tsa_password` | Same encryption |
+| Signature style and image | `user_signing_settings.style`, `signature_image` | Not secret |
+
+Both tables are reachable by the service role only. The API never returns the
+PKCS#12 file or either password. Routes that store or use a key carry
+`requireMfaIfEnrolled`.
+
+Rotating the encryption secret makes stored certificates unreadable. The
+person then removes the certificate and uploads it again.
+
+## Where the signed file goes
+
+- A PDF gets the signed file as its next version (`document_versions.source =
+  'signed'`), or as a copy in the same project folder.
+- A Word document is signed as its PDF rendition. The signed PDF is saved as a
+  copy, because a PDF cannot be a version of a `.docx`.
+- A document with an open draft is refused until the draft is saved or
+  discarded.
+
+Signing is not offered to the assistant as a tool. A signature is the
+person's legal act, so only the person starts it.
+
+## Timestamp authorities
+
+The backend speaks RFC 3161 over HTTP, with HTTP Basic authentication when a
+user name is saved. Requests go through the same destination guard as MCP
+connectors, so an address inside the deployment's private network is refused.
+
+| Service | Address |
+| --- | --- |
+| PostSignum, prepaid package | `https://www3.postsignum.cz/TSS/TSS_user/` |
+| PostSignum, flat rate | `https://tsa.postsignum.cz:444/TSS/HttpTspServer/` |
+| PostSignum, test | `https://demo.postsignum.cz:444/DEMO-TSS/HttpTspServer/` |
+| DigiCert, free, not qualified | `http://timestamp.digicert.com` |
+| Sectigo, free, not qualified | `http://timestamp.sectigo.com` |
+
+Qualified timestamps need an account with the provider. **Test** in the
+settings asks the saved authority for one timestamp and reports the time it
+returned; a paid service counts that request.
+
+PostSignum serves its port-444 addresses with a TLS certificate issued under
+its own root, which Node does not ship. The backend therefore trusts
+`backend/assets/tsa-roots/postsignum-root-qca-4.pem` (SHA-256
+`AC7F7862…987E77F0`, the file PostSignum publishes) for timestamp requests
+and for nothing else. To support another authority with a private chain, add
+its root to that directory as a `.pem` file.
+
+PostSignum answers a wrong password with a refusal whose text reads "not
+authenticated"; the backend reports it the same way as an HTTP 401.
+
+I.CA's `tsa.ica.cz` asks for a TLS client certificate during the handshake.
+The backend cannot present one, so I.CA timestamps are not supported.
+
+## The mark in the files list
+
+A file that carries an electronic signature shows a small seal beside its
+name in every files list; a file that carries a document timestamp alone
+shows a stamp. The tooltip gives the number of signatures.
+
+The mark says that the file contains a signature. Nothing checks the
+certificate chain, revocation or whether the document changed afterwards, and
+the tooltip says so. Use a validator for that.
+
+`backend/src/lib/pdfSignatures.ts` counts the signature dictionaries in the
+raw bytes (a `/ByteRange` that starts at 0; `/SubFilter /ETSI.RFC3161` marks
+a document timestamp). The count is stored in `document_version_signatures`,
+one row per version that carries any, and is written at three points: when an
+upload is stored, when Mike signs or timestamps a file, and when the text
+extraction job reads a version, which covers every other way a file arrives.
+The files list reads the row of each document's current version.
+
+PDFs stored before this existed get their mark from a one-off run that reads
+each stored PDF once:
+
+```bash
+npm run backfill:document-signatures --prefix backend
+```
+
+## Limits
+
+- RSA and elliptic-curve keys. The digest follows the key: SHA-256, or
+  SHA-384 and SHA-512 for P-384 and P-521.
+- No long-term validation data (PAdES B-LT): the signature embeds no OCSP
+  responses or CRLs. A validator fetches revocation data itself.
+- An encrypted PDF is refused. Remove its password first.
+- PDFs up to 80 MB, certificate files up to 100 KB, ten certificates per
+  person.
+
+## Code
+
+`backend/src/modules/signing/` holds the feature; its facade
+(`signing.service.ts`) lists the topic files. Document access and version
+writes stay in `modules/documents/` (`documents.signing.ts`, and
+`documents.signatures.ts` for the mark). The web client
+is `frontend/src/app/components/signing/` and the three sections under
+`frontend/src/app/components/settings/Signing*.tsx`.

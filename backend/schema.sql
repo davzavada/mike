@@ -1397,7 +1397,8 @@ create table if not exists public.document_versions (
       'assistant_edit'::text,
       'user_accept'::text,
       'user_reject'::text,
-      'generated'::text
+      'generated'::text,
+      'signed'::text
     ]))
 );
 
@@ -10014,6 +10015,21 @@ create table if not exists public.document_version_texts (
 alter table public.document_version_texts enable row level security;
 revoke all on public.document_version_texts from public, anon, authenticated;
 grant select,insert,update,delete on public.document_version_texts to service_role;
+
+-- How many electronic signatures and document timestamps a PDF version
+-- carries, so the files list can mark a signed document without opening it.
+-- A row exists only for a version that carries at least one; the count does
+-- not say the signature is valid (20261209_03_document_version_signatures).
+create table if not exists public.document_version_signatures (
+  version_id uuid primary key references public.document_versions(id) on delete cascade,
+  signature_count integer not null default 0 check (signature_count >= 0),
+  timestamp_count integer not null default 0 check (timestamp_count >= 0),
+  checked_at timestamptz not null default now()
+);
+
+alter table public.document_version_signatures enable row level security;
+revoke all on public.document_version_signatures from public, anon, authenticated;
+grant select, insert, update, delete on public.document_version_signatures to service_role;
 create extension if not exists pg_trgm;
 -- Managed Supabase may install extensions outside public.
 do $$
@@ -12543,6 +12559,58 @@ revoke all on function public.publish_playbook_review(uuid, uuid, text, jsonb, u
 grant execute on function public.publish_playbook_review(uuid, uuid, text, jsonb, uuid, uuid, text, jsonb, jsonb)
   to service_role;
 
+-- ---------------------------------------------------------------------------
+-- Document signing (Settings > Signing; modules/signing). Backend-only rows:
+-- the PKCS#12 file, its optional stored password and the timestamp
+-- authority's password are encrypted by the backend before they are stored.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.user_signing_certificates (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  label text not null check (length(label) between 1 and 120),
+  encrypted_pkcs12 text not null check (octet_length(encrypted_pkcs12) <= 400000),
+  pkcs12_iv text not null,
+  pkcs12_tag text not null,
+  encrypted_password text,
+  password_iv text,
+  password_tag text,
+  subject_name text not null,
+  subject_organization text,
+  issuer_name text not null,
+  serial_number text not null,
+  not_before timestamptz not null,
+  not_after timestamptz not null,
+  fingerprint_sha256 text not null,
+  key_algorithm text not null,
+  qualified boolean not null default false,
+  qscd boolean not null default false,
+  created_at timestamptz not null default now(),
+  unique (user_id, fingerprint_sha256)
+);
+
+alter table public.user_signing_certificates enable row level security;
+revoke all on public.user_signing_certificates from anon, authenticated;
+grant all on public.user_signing_certificates to service_role;
+
+create table if not exists public.user_signing_settings (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  tsa_url text check (tsa_url is null or length(tsa_url) between 1 and 500),
+  tsa_username text check (tsa_username is null or length(tsa_username) <= 200),
+  encrypted_tsa_password text,
+  tsa_password_iv text,
+  tsa_password_tag text,
+  style jsonb not null default '{}'::jsonb
+    check (jsonb_typeof(style) = 'object' and octet_length(style::text) <= 4000),
+  -- A PNG or JPEG data URL drawn in the visible signature.
+  signature_image text check (signature_image is null or octet_length(signature_image) <= 699116),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.user_signing_settings enable row level security;
+revoke all on public.user_signing_settings from anon, authenticated;
+grant all on public.user_signing_settings to service_role;
+
 insert into public.schema_migrations (filename) values
   ('20260419_tabular_chat_jsonb.sql'),
   ('20260421_01_docx_editing.sql'),
@@ -12758,5 +12826,7 @@ insert into public.schema_migrations (filename) values
   ('20261206_01_user_ui_preferences.sql'),
   ('20261206_02_plain_text_upload_types.sql'),
   ('20261206_03_email_attachment_documents.sql'),
-  ('20261209_01_html_upload_types.sql')
+  ('20261209_01_html_upload_types.sql'),
+  ('20261209_02_document_signing.sql'),
+  ('20261209_03_document_version_signatures.sql')
 on conflict (filename) do nothing;

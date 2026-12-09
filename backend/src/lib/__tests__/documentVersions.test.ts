@@ -257,6 +257,52 @@ describe("attachActiveVersionPaths", () => {
         });
     });
 
+    it("says how many signatures the active version carries", async () => {
+        const db = makeDb({
+            document_versions: [
+                // PostgREST answers a one-to-one embed as an object, or as a
+                // one-element array when it reads the relationship as a list.
+                {
+                    ...FULL_VERSION,
+                    document_version_signatures: {
+                        signature_count: 2,
+                        timestamp_count: 1,
+                    },
+                },
+                {
+                    ...FULL_VERSION,
+                    id: "ver-2",
+                    document_version_signatures: [
+                        { signature_count: 0, timestamp_count: 1 },
+                    ],
+                },
+                { ...FULL_VERSION, id: "ver-3", document_version_signatures: null },
+                { ...FULL_VERSION, id: "ver-4" },
+            ],
+        });
+        const docs = await attachActiveVersionPaths<TestDoc>(db, [
+            { id: "doc-1", current_version_id: "ver-1" },
+            { id: "doc-2", current_version_id: "ver-2" },
+            { id: "doc-3", current_version_id: "ver-3" },
+            { id: "doc-4", current_version_id: "ver-4" },
+            { id: "doc-5", current_version_id: "gone" },
+        ]);
+        expect(
+            docs.map((doc) => [doc.signature_count, doc.timestamp_count]),
+        ).toEqual([
+            [2, 1],
+            [0, 1],
+            [0, 0],
+            [0, 0],
+            [0, 0],
+        ]);
+
+        const [unversioned] = await attachActiveVersionPaths<TestDoc>(db, [
+            { id: "doc-6", current_version_id: null },
+        ]);
+        expect(unversioned).toMatchObject({ signature_count: 0, timestamp_count: 0 });
+    });
+
     it("reflects in-place byte updates without changing the version or document timestamp", async () => {
         const version = { ...FULL_VERSION };
         const db = makeDb({ document_versions: [version] });

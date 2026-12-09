@@ -47,9 +47,20 @@ interface VersionPathRow extends DocRow {
     size_bytes?: number | null;
     page_count?: number | null;
     textless_page_count?: number | null;
+    /**
+     * Electronic signatures and document timestamps the active version
+     * carries (0 when none, or when the file has not been checked yet).
+     */
+    signature_count?: number;
+    timestamp_count?: number;
     /** An email whose attachments are documents of their own. */
     email_attachments_separate?: boolean;
 }
+
+type SignatureCountRow = {
+    signature_count?: number | null;
+    timestamp_count?: number | null;
+};
 
 export interface ActiveVersion {
     text_revision?: string;
@@ -201,6 +212,8 @@ export async function attachActiveVersionPaths<T extends VersionPathRow>(
             d.size_bytes = null;
             d.page_count = null;
             d.textless_page_count = null;
+            d.signature_count = 0;
+            d.timestamp_count = 0;
             d.content_sha256 = null;
             d.email_attachments_separate = false;
         }
@@ -215,7 +228,7 @@ export async function attachActiveVersionPaths<T extends VersionPathRow>(
             db
                 .from("document_versions")
                 .select(
-                    "id, storage_path, pdf_storage_path, version_number, filename, source, file_type, size_bytes, page_count, textless_page_count, content_sha256, text_revision, email_attachments_separate",
+                    "id, storage_path, pdf_storage_path, version_number, filename, source, file_type, size_bytes, page_count, textless_page_count, content_sha256, text_revision, email_attachments_separate, document_version_signatures(signature_count, timestamp_count)",
                 )
                 .in("id", batch)
                 .is("deleted_at", null),
@@ -232,6 +245,8 @@ export async function attachActiveVersionPaths<T extends VersionPathRow>(
             size_bytes: number | null;
             page_count: number | null;
             textless_page_count: number | null;
+            signature_count: number;
+            timestamp_count: number;
             text_revision?: string;
             content_sha256: string | null;
             email_attachments_separate: boolean;
@@ -251,8 +266,15 @@ export async function attachActiveVersionPaths<T extends VersionPathRow>(
         text_revision?: string;
         content_sha256: string | null;
         email_attachments_separate?: boolean | null;
+        document_version_signatures?: SignatureCountRow | SignatureCountRow[] | null;
     }[]) {
+        // One row per version; PostgREST returns it as an object or as a
+        // one-element array depending on how it reads the relationship.
+        const joined = r.document_version_signatures;
+        const signatures = Array.isArray(joined) ? joined[0] : joined;
         byId.set(r.id, {
+            signature_count: signatures?.signature_count ?? 0,
+            timestamp_count: signatures?.timestamp_count ?? 0,
             text_revision: r.text_revision,
             storage_path: r.storage_path ?? null,
             pdf_storage_path: r.pdf_storage_path ?? null,
@@ -279,6 +301,8 @@ export async function attachActiveVersionPaths<T extends VersionPathRow>(
         d.size_bytes = v?.size_bytes ?? null;
         d.page_count = v?.page_count ?? null;
         d.textless_page_count = v?.textless_page_count ?? null;
+        d.signature_count = v?.signature_count ?? 0;
+        d.timestamp_count = v?.timestamp_count ?? 0;
         d.content_sha256 = v?.content_sha256 ?? null;
         d.email_attachments_separate = v?.email_attachments_separate ?? false;
     }

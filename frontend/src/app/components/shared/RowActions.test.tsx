@@ -34,6 +34,23 @@ describe("RowActions", () => {
         ).not.toBeInTheDocument();
     });
 
+    it("offers Sign only for a row that can be signed", async () => {
+        const user = userEvent.setup();
+        const onSign = vi.fn();
+        const { unmount } = render(<RowActions onSign={onSign} onDelete={vi.fn()} />);
+
+        await user.click(screen.getByRole("button", { name: "Open row actions" }));
+        await user.click(screen.getByRole("menuitem", { name: "Sign" }));
+
+        expect(onSign).toHaveBeenCalledOnce();
+        expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+        unmount();
+
+        render(<RowActions onDelete={vi.fn()} />);
+        await user.click(screen.getByRole("button", { name: "Open row actions" }));
+        expect(screen.queryByRole("menuitem", { name: "Sign" })).not.toBeInTheDocument();
+    });
+
     it("supports a concise edit label", async () => {
         const user = userEvent.setup();
         render(<RowActions onEditDetails={vi.fn()} editDetailsLabel="Edit" />);

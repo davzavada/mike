@@ -11,6 +11,7 @@ import {
     Loader2,
     Pencil,
     Plus,
+    Signature,
     Trash2,
     Upload,
 } from "lucide-react";
@@ -94,6 +95,8 @@ interface DocumentSidePanelProps {
      * email an attachment came from. Without it those links are not shown.
      */
     onOpenDocument?: (documentId: string) => void;
+    /** Opens the Sign dialog for the document. Without it Sign is not offered. */
+    onSign?: (doc: Document) => void;
 }
 
 export function DocumentSidePanel({
@@ -119,6 +122,7 @@ export function DocumentSidePanel({
     onAdd,
     addLabel = "Add",
     onOpenDocument,
+    onSign,
 }: DocumentSidePanelProps) {
     const [mounted, setMounted] = useState(false);
     const [uploading, setUploading] = useState(false);
@@ -1002,7 +1006,7 @@ export function DocumentSidePanel({
 
                     <div
                         className={cn(
-                            "flex shrink-0 items-center justify-between py-3",
+                            "flex shrink-0 items-center justify-between gap-2 py-3",
                             "bg-white/25",
                             // No versions list fills the column, so the
                             // actions are pinned to the bottom themselves.
@@ -1068,18 +1072,30 @@ export function DocumentSidePanel({
                             <Trash2 className="h-3.5 w-3.5 shrink-0" />
                             Delete
                         </PillButtonUI>
-                                <PillButtonUI
-                                    tone="blue"
-                                    size="normal"
-                                    onClick={() =>
-                                        fileInputRef.current?.click()
-                                    }
-                                    disabled={uploading}
-                                    loading={uploading}
-                                >
-                                    <Upload className="h-3.5 w-3.5 shrink-0" />
-                                    Upload new version
-                                </PillButtonUI>
+                                <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+                                    {onSign && (
+                                        <PillButtonUI
+                                            tone="white"
+                                            size="normal"
+                                            onClick={() => onSign(doc)}
+                                        >
+                                            <Signature className="h-3.5 w-3.5 shrink-0" />
+                                            Sign
+                                        </PillButtonUI>
+                                    )}
+                                    <PillButtonUI
+                                        tone="blue"
+                                        size="normal"
+                                        onClick={() =>
+                                            fileInputRef.current?.click()
+                                        }
+                                        disabled={uploading}
+                                        loading={uploading}
+                                    >
+                                        <Upload className="h-3.5 w-3.5 shrink-0" />
+                                        Upload new version
+                                    </PillButtonUI>
+                                </div>
                             </>
                         )}
                     </div>

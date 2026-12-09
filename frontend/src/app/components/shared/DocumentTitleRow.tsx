@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download, ExternalLink, SquarePen } from "lucide-react";
+import { Download, ExternalLink, Signature, SquarePen } from "lucide-react";
 import { downloadDocumentFile } from "@/app/lib/downloadDocument";
 import { userFacingApiError } from "@/app/lib/userFacingError";
 import { TextButtonUI, textButtonUIClassName } from "@mike/ui";
@@ -13,6 +13,7 @@ import { documentCapabilities } from "./documentCapabilities";
 import { LegalSourceIcon } from "./LegalSourceIcon";
 import type { DocxSaveState } from "./views/DocxRenderer.types";
 import { DocxSaveErrorPopup } from "./views/DocxSaveErrorPopup";
+import { openSignDocument } from "@/app/components/signing/SignDocumentHost";
 import { displayFilename } from "@mike/client";
 
 function isSafeSourceUrl(value: string): boolean {
@@ -29,6 +30,7 @@ export function DocumentTitleRow({
     isReloading,
     onDownload,
     saveState,
+    onVersionChange,
     toolbarVisible,
     onToggleToolbar,
 }: {
@@ -38,8 +40,8 @@ export function DocumentTitleRow({
     onDownload?: () => Promise<void> | undefined;
     saveState?: DocxSaveState | null;
     /**
-     * Versions are kept as backups but no longer shown or switched here;
-     * callers may still pass these.
+     * Versions are kept as backups and not listed here. Signing adds one,
+     * and the viewer is moved to it through this.
      */
     onVersionChange?: (version: DocumentVersion) => void;
     canDeleteVersions?: boolean;
@@ -53,6 +55,10 @@ export function DocumentTitleRow({
         (document.type === "docx" ||
             document.type === "pdf" ||
             document.type === "spreadsheet");
+    // A stored PDF or Word file can be signed; a Word file is signed as its
+    // PDF. An unsaved document (no version yet) has nothing to sign.
+    const canSign =
+        !external && (document.type === "pdf" || document.type === "docx");
     // A provider's links are shown only when credential-free HTTPS.
     const actions = (document.actions ?? []).filter(
         (action) => !external || isSafeSourceUrl(action.url),
@@ -105,6 +111,32 @@ export function DocumentTitleRow({
                             onClick={onToggleToolbar}
                         >
                             <SquarePen aria-hidden="true" className="h-3.5 w-3.5" />
+                        </TextButtonUI>
+                    )}
+                    {canSign && (
+                        <TextButtonUI
+                            size="icon-xs"
+                            aria-label="Sign"
+                            title="Sign"
+                            disabled={isReloading}
+                            onClick={() =>
+                                openSignDocument({
+                                    documentId: document.document_id,
+                                    filename: document.title,
+                                    onSigned: (result) => {
+                                        if (result.output !== "version") return;
+                                        onVersionChange?.({
+                                            id: result.version.id,
+                                            version_number: result.version.version_number,
+                                            source: "signed",
+                                            created_at: new Date().toISOString(),
+                                            filename: result.version.filename,
+                                        });
+                                    },
+                                })
+                            }
+                        >
+                            <Signature aria-hidden="true" className="h-3.5 w-3.5" />
                         </TextButtonUI>
                     )}
                     {isFile && (

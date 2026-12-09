@@ -20,6 +20,9 @@ infrastructure, and development workflow, including optional local integrations.
 | [LuckyExcel](https://github.com/dream-num/Luckyexcel) | Importing Excel workbooks into the spreadsheet viewer. |
 | [SheetJS Community Edition](https://git.sheetjs.com/sheetjs/sheetjs) | Reading and processing spreadsheet data on the backend. |
 | [ExcelJS](https://github.com/exceljs/exceljs) | Building Excel workbook exports. |
+| [pdf-lib](https://github.com/cantoo-scribe/pdf-lib) | Adding signature fields and their visible appearance to PDFs as incremental updates, through the `@cantoo/pdf-lib` fork and `@cantoo/fontkit`. |
+| [Forge](https://github.com/digitalbazaar/forge) | Opening PKCS#12 certificate files for document signing. |
+| [Inter](https://rsms.me/inter/) | Typeface of visible signatures, bundled in `backend/assets/fonts/` under the SIL Open Font License 1.1. |
 | [JSZip](https://github.com/Stuk/jszip) | Reading and writing ZIP-based document packages. |
 | [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser) | Parsing document XML. |
 | [Defuddle](https://github.com/kepano/defuddle) | Extracting the main content of web pages the assistant reads. |

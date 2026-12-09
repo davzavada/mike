@@ -27,7 +27,11 @@ const doc: Document = {
 
 function renderPanel(
     onClose = vi.fn(),
-    options: { readOnly?: boolean; versions?: DocumentVersion[] } = {},
+    options: {
+        readOnly?: boolean;
+        versions?: DocumentVersion[];
+        onSign?: (doc: Document) => void;
+    } = {},
 ) {
     render(
         <DocumentSidePanel
@@ -45,6 +49,7 @@ function renderPanel(
             onUploadNewVersion={vi.fn()}
             onReplaceVersion={vi.fn()}
             onDelete={vi.fn()}
+            onSign={options.onSign}
         />,
     );
     return onClose;
@@ -91,4 +96,23 @@ it("titles the document view and lists the latest version first", () => {
         "Download Version 2",
         "Download Version 1",
     ]);
+});
+
+it("offers Sign beside the upload when the document can be signed", () => {
+    const onSign = vi.fn();
+    renderPanel(vi.fn(), { readOnly: false, onSign });
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign" }));
+
+    expect(onSign).toHaveBeenCalledWith(doc);
+});
+
+it("does not offer Sign where nothing can be signed", () => {
+    renderPanel(vi.fn(), { readOnly: false });
+    expect(screen.queryByRole("button", { name: "Sign" })).not.toBeInTheDocument();
+});
+
+it("does not offer Sign in a read-only panel", () => {
+    renderPanel(vi.fn(), { readOnly: true, onSign: vi.fn() });
+    expect(screen.queryByRole("button", { name: "Sign" })).not.toBeInTheDocument();
 });

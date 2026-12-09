@@ -177,6 +177,35 @@ describe("guardedFetch", () => {
         expect(nextInit.dispatcher).toBe(init.dispatcher);
     });
 
+    it("uses a dispatcher of its own for a caller that trusts extra roots", async () => {
+        resolvesTo("93.184.216.34");
+        fetchSpy.mockImplementation(
+            async () =>
+                new Response("ok", { status: 200 }) as unknown as Awaited<
+                    ReturnType<typeof undiciFetch>
+                >,
+        );
+        const dispatcherOf = (call: number) =>
+            (fetchSpy.mock.calls[call][1] as { dispatcher?: unknown }).dispatcher;
+        const roots = ["-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"];
+
+        await guardedFetch("https://public.example.com/plain");
+        await guardedFetch("https://tsa.example.com/a", undefined, { extraCa: roots });
+        await guardedFetch("https://tsa.example.com/b", undefined, {
+            extraCa: [...roots],
+        });
+        await guardedFetch("https://public.example.com/empty", undefined, {
+            extraCa: [],
+        });
+
+        // Everyone else keeps the default trust; the same set of roots shares
+        // one pooled, address-guarded dispatcher.
+        expect(dispatcherOf(1)).toBeInstanceOf(Agent);
+        expect(dispatcherOf(1)).not.toBe(dispatcherOf(0));
+        expect(dispatcherOf(2)).toBe(dispatcherOf(1));
+        expect(dispatcherOf(3)).toBe(dispatcherOf(0));
+    });
+
     it("sends the request through the undici package's fetch, never the global one", async () => {
         // Regression: Node's built-in fetch is undici pinned at the version
         // Node shipped with (6.x on Node 22), while `guardedAgent` is built by

@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import dns from "dns/promises";
 import net from "net";
+import tls from "node:tls";
 import { promisify } from "node:util";
 import { Agent, fetch as undiciFetch } from "undici";
 import { AppError } from "../appError";
@@ -431,36 +432,63 @@ export function authConfigPatch(config: McpConnectorAuthConfig): Record<string, 
 // attacker to race (DNS-rebinding / TOCTOU). Reusing the dispatcher also lets
 // undici pool validated HTTPS connections instead of leaving a new Agent and
 // keep-alive socket behind for every MCP request.
-const guardedAgent = new Agent({
-    connect: {
-        lookup: (hostname, _options, callback) => {
-            dns.lookup(hostname, { all: true, verbatim: true })
-                .then((addresses) => {
-                    if (
-                        !addresses.length ||
-                        addresses.some(({ address }) => isBlockedIp(address))
-                    ) {
-                        // Shared by every caller; guardedFetch re-labels it
-                        // with the caller's own wording.
-                        callback(
-                            new BlockedDestinationError(
-                                "Destination resolves to a blocked network address.",
-                            ),
-                            [],
-                        );
-                        return;
-                    }
-                    callback(null, addresses);
-                })
-                .catch((err: unknown) =>
-                    callback(
-                        err instanceof Error ? err : new Error(String(err)),
-                        [],
+const guardedLookup: net.LookupFunction = (hostname, _options, callback) => {
+    dns.lookup(hostname, { all: true, verbatim: true })
+        .then((addresses) => {
+            if (
+                !addresses.length ||
+                addresses.some(({ address }) => isBlockedIp(address))
+            ) {
+                // Shared by every caller; guardedFetch re-labels it
+                // with the caller's own wording.
+                callback(
+                    new BlockedDestinationError(
+                        "Destination resolves to a blocked network address.",
                     ),
+                    [],
                 );
-        },
-    },
-});
+                return;
+            }
+            callback(null, addresses);
+        })
+        .catch((err: unknown) =>
+            callback(err instanceof Error ? err : new Error(String(err)), []),
+        );
+};
+
+const guardedAgent = new Agent({ connect: { lookup: guardedLookup } });
+
+// Some services a user may point the server at present a TLS certificate
+// from a root Node does not ship (the Czech qualified timestamp authorities
+// do). A caller that knows such roots passes them as `extraCa`; the request
+// then runs on a dispatcher with the same address guard that trusts those
+// roots on top of the default ones. One dispatcher per distinct set, so
+// connections are pooled the same way as on the shared one.
+const agentsByExtraCa = new Map<string, Agent>();
+
+function defaultRootCertificates(): string[] {
+    // getCACertificates also returns NODE_EXTRA_CA_CERTS; older runtimes
+    // only expose the bundled list.
+    const read = (tls as { getCACertificates?: (type: "default") => string[] })
+        .getCACertificates;
+    return read ? read("default") : [...tls.rootCertificates];
+}
+
+function agentFor(extraCa: readonly string[] | undefined): Agent {
+    if (!extraCa?.length) return guardedAgent;
+    const key = crypto.createHash("sha256").update(extraCa.join("\n")).digest("hex");
+    let agent = agentsByExtraCa.get(key);
+    if (!agent) {
+        agent = new Agent({
+            connect: {
+                lookup: guardedLookup,
+                ca: [...defaultRootCertificates(), ...extraCa],
+            },
+        });
+        agentsByExtraCa.set(key, agent);
+    }
+    return agent;
+}
 
 // The single guarded egress helper for every outbound MCP request (connector
 // transport, OAuth discovery/registration/refresh). It rejects non-HTTPS,
@@ -484,6 +512,8 @@ type GuardedFetchOptions = {
     label?: string;
     /** Also allow plain http: URLs (public web pages). */
     allowHttp?: boolean;
+    /** PEM root certificates to trust in addition to the default ones. */
+    extraCa?: readonly string[];
 };
 
 export async function guardedFetch(
@@ -552,10 +582,11 @@ async function guardedFetchUnlabelled(
                   ...(input.body ? { duplex: "half" } : {}),
                   ...init,
               };
+    const dispatcher = agentFor(options.extraCa);
     let response = (await undiciFetch(url, {
         ...requestInit,
         redirect: "manual",
-        dispatcher: guardedAgent,
+        dispatcher,
     } as Parameters<typeof undiciFetch>[1])) as unknown as Response;
 
     const method = (
@@ -607,7 +638,7 @@ async function guardedFetchUnlabelled(
             method,
             headers: Object.fromEntries(headers.entries()),
             redirect: "manual",
-            dispatcher: guardedAgent,
+            dispatcher,
         } as Parameters<typeof undiciFetch>[1])) as unknown as Response;
     }
     return response;

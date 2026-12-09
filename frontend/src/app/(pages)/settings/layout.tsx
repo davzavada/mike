@@ -20,6 +20,7 @@ import {
     PersonalisationSkeuoIcon,
     PrivacySkeuoIcon,
     SecuritySkeuoIcon,
+    SigningSkeuoIcon,
 } from "@/app/components/shared/SettingsSkeuoIcons";
 import {
     ConnectorSkeuoIcon,
@@ -62,6 +63,13 @@ const GROUPS: SettingsSectionGroup[] = [
                 description: "Your password and multi-factor authentication.",
                 href: "/settings/security",
                 icon: SecuritySkeuoIcon,
+            },
+            {
+                id: "signing",
+                label: "Signing",
+                description: "Your certificates, timestamps and how your signature looks.",
+                href: "/settings/signing",
+                icon: SigningSkeuoIcon,
             },
             {
                 id: "organizations",
