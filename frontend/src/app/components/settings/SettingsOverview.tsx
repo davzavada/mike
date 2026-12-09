@@ -100,10 +100,10 @@ function SettingsOverviewSkeleton() {
             <GlassCardUI>
                 {[0, 1, 2].map((row) => (
                     <div key={row} className={ROW_CLASS}>
-                        <div className="h-6 w-6 shrink-0 animate-pulse rounded-md bg-gray-100" />
+                        <div className="h-6 w-6 shrink-0 animate-pulse rounded-md bg-gray-200" />
                         <div className="min-w-0 flex-1 space-y-2">
-                            <div className="h-4 w-32 animate-pulse rounded bg-gray-100" />
-                            <div className="h-4 w-56 max-w-full animate-pulse rounded bg-gray-100" />
+                            <div className="h-4 w-32 animate-pulse rounded bg-gray-200" />
+                            <div className="h-4 w-56 max-w-full animate-pulse rounded bg-gray-200" />
                         </div>
                     </div>
                 ))}

@@ -1017,7 +1017,7 @@ function LoadingRows({ columns }: { columns: string[] }) {
         <TableRow key={row} interactive={false}>
           <TableStickyCell hover={false} bgClassName="bg-transparent">
             <SkeletonCheckbox />
-            <span className="mr-2 h-4 w-4 shrink-0 animate-pulse rounded-full bg-gray-100" />
+            <span className="mr-2 h-4 w-4 shrink-0 animate-pulse rounded-full bg-gray-200" />
             <SkeletonLine className="w-40" />
           </TableStickyCell>
           {columns.map((width, index) => (

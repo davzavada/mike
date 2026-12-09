@@ -138,7 +138,7 @@ function PlaybookPickerModalForWorkspace({
                     className="flex items-center rounded-md px-3 py-2.5"
                   >
                     <div
-                      className="h-3 animate-pulse rounded bg-gray-100"
+                      className="h-3 animate-pulse rounded bg-gray-200"
                       style={{ width: `${width}%` }}
                     />
                   </div>

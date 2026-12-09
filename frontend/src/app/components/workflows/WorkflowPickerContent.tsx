@@ -137,10 +137,10 @@ export function WorkflowPickerContent({
                                         className="flex items-center justify-between gap-3 rounded-md px-3 py-2.5"
                                     >
                                         <div
-                                            className="h-3 animate-pulse rounded bg-gray-100"
+                                            className="h-3 animate-pulse rounded bg-gray-200"
                                             style={{ width: `${width}%` }}
                                         />
-                                        <div className="h-3 w-10 shrink-0 animate-pulse rounded bg-gray-100" />
+                                        <div className="h-3 w-10 shrink-0 animate-pulse rounded bg-gray-200" />
                                     </div>
                                 ),
                             )}
@@ -292,7 +292,7 @@ function WorkflowPreviewSkeleton({ mode }: { mode: "prompt" | "columns" }) {
             ).map((width, index) => (
                 <div
                     key={index}
-                    className={`h-3 animate-pulse rounded bg-gray-100 ${width}`}
+                    className={`h-3 animate-pulse rounded bg-gray-200 ${width}`}
                 />
             ))}
         </div>

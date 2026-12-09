@@ -293,6 +293,11 @@ both be visible without a tooltip, opening a dialog, or horizontal scrolling.
 - A shared minimum height can align short cards and loading states; it must not
   prevent longer content from increasing the height. Loading, connected, empty,
   and error states use the same outer layout.
+- A loading placeholder is `bg-gray-200` with `animate-pulse`, in the shape of
+  what it stands for. `bg-gray-100` is the tone of the page itself, so a
+  placeholder in it cannot be seen on a table or any other content that sits
+  directly on the page. A document that is opening uses
+  `DocumentLoadingSkeleton` from `components/shared/views/`.
 - Verify realistic emails and deliberately long addresses at mobile, tablet,
   and desktop widths in light and dark mode. Check the text nodes as well as
   the outer card: a card can fit while its subtitle silently clips.

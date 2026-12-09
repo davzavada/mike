@@ -861,7 +861,7 @@ function WorkspaceFileDirectory({
                                     className="h-3.5 w-3.5"
                                 />
                                 <div
-                                    className="h-3 rounded bg-gray-100 animate-pulse"
+                                    className="h-3 rounded bg-gray-200 animate-pulse"
                                     style={{ width: `${w}%` }}
                                 />
                                 <SkeletonLine className="w-8" />

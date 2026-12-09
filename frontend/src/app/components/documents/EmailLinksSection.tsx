@@ -87,7 +87,7 @@ export function EmailLinksSection({ doc, onOpenDocument }: Props) {
                 </p>
             ) : links === null ? (
                 <div aria-hidden="true" className="space-y-1">
-                    <div className="h-7 animate-pulse rounded-md bg-gray-100" />
+                    <div className="h-7 animate-pulse rounded-md bg-gray-200" />
                 </div>
             ) : (
                 <ul className="space-y-0.5">

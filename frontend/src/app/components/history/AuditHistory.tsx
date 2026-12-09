@@ -1118,7 +1118,7 @@ function HistoryLoadingRows({
           {organization && (
             <TableCell className="w-64 pr-4">
               <span className="flex items-center gap-2">
-                <span className="h-4 w-4 shrink-0 animate-pulse rounded-full bg-gray-100" />
+                <span className="h-4 w-4 shrink-0 animate-pulse rounded-full bg-gray-200" />
                 <SkeletonLine className="w-28" />
               </span>
             </TableCell>

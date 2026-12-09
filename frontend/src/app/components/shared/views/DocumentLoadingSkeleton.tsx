@@ -54,7 +54,7 @@ export function DocumentLoadingSkeleton({
                     <div
                         key={index}
                         className={cn(
-                            "h-3 shrink-0 animate-pulse rounded bg-gray-100 motion-reduce:animate-none",
+                            "h-3 shrink-0 animate-pulse rounded bg-gray-200 motion-reduce:animate-none",
                             line,
                         )}
                     />
@@ -92,7 +92,7 @@ export function SpreadsheetLoadingSkeleton() {
                                 {row > 0 && (
                                     <div
                                         className={cn(
-                                            "h-2.5 animate-pulse rounded bg-gray-100 motion-reduce:animate-none",
+                                            "h-2.5 animate-pulse rounded bg-gray-200 motion-reduce:animate-none",
                                             CELL_WIDTHS[
                                                 (row * 3 + column * 2) %
                                                     CELL_WIDTHS.length

@@ -14,7 +14,7 @@ import {
 function PillSkeleton({ className }: { className: string }) {
   return (
     <span
-      className={`h-7 shrink-0 rounded-full bg-gray-100 animate-pulse ${className}`}
+      className={`h-7 shrink-0 rounded-full bg-gray-200 animate-pulse ${className}`}
     />
   );
 }
@@ -72,7 +72,7 @@ export function PlaybookPageSkeleton() {
               <div className="flex h-5 items-center">
                 <SkeletonLine className="w-10" />
               </div>
-              <div className="mt-1 h-8 w-2/5 rounded-md bg-gray-100 animate-pulse" />
+              <div className="mt-1 h-8 w-2/5 rounded-md bg-gray-200 animate-pulse" />
             </div>
             <div className={`flex flex-wrap gap-1.5 pb-2 ${PLAYBOOK_PANE_INSET_CLASS}`}>
               <PillSkeleton className="w-20" />
@@ -83,7 +83,7 @@ export function PlaybookPageSkeleton() {
               {[0, 1].map((index) => (
                 <div key={index} className="space-y-2">
                   <SkeletonLine className="w-24" />
-                  <div className="h-20 rounded-lg bg-gray-100 animate-pulse" />
+                  <div className="h-20 rounded-lg bg-gray-200 animate-pulse" />
                 </div>
               ))}
             </div>
