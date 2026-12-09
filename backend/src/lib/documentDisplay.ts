@@ -66,7 +66,11 @@ export async function prepareDocumentDisplay(source: {
   if (isPlainTextDocumentType(fileType)) {
     // A text file is previewed as its text, printed to PDF.
     return {
-      bytes: await plainTextToPdf(toBuffer(source.sourceBytes)),
+      bytes: await plainTextToPdf(
+        toBuffer(source.sourceBytes),
+        undefined,
+        fileType,
+      ),
       contentType: "application/pdf",
       filename: pdfFilename(source.filename),
     };

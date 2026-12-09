@@ -7,7 +7,7 @@ const DOCUMENT_EXTENSIONS = new Set([
     "pdf",
     "xls", "xlsx", "xlsm", "csv", "ods",
     "ppt", "pptx", "odp",
-    "txt", "md",
+    "txt", "md", "html", "htm",
     "eml", "msg",
 ]);
 

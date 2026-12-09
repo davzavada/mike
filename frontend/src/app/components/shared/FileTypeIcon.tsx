@@ -1,4 +1,4 @@
-import { File, FileText, Mail } from "lucide-react";
+import { File, FileCode, FileText, Mail } from "lucide-react";
 import { SvgAssetIcon } from "@/app/components/ui/svg-asset-icon";
 import pdf from "../../../../public/icons/file-types/pdf.svg";
 import word from "../../../../public/icons/file-types/word.svg";
@@ -39,6 +39,13 @@ function isPlainTextFileType(value: string | null | undefined): boolean {
     return ext === "txt" || ext === "md";
 }
 
+/** A web page (.html, .htm), by file_type or filename. */
+function isHtmlFileType(value: string | null | undefined): boolean {
+    const raw = (value ?? "").toLowerCase().trim();
+    const ext = raw.includes(".") ? (raw.split(".").pop() ?? "") : raw;
+    return ext === "html" || ext === "htm";
+}
+
 /**
  * Canonical document file-type icon. Size and any extra classes come from
  * `className`; `shrink-0` is always applied. `muted` renders a neutral grey
@@ -57,6 +64,8 @@ export function FileTypeIcon({
     const kind = fileTypeKind(fileType);
     if (isEmailFileType(fileType))
         return <Mail className={`${cls} ${muted ? "text-gray-300" : "text-sky-500"}`} />;
+    if (isHtmlFileType(fileType))
+        return <FileCode className={`${cls} ${muted ? "text-gray-300" : "text-orange-500"}`} />;
     if (isPlainTextFileType(fileType))
         return <FileText className={`${cls} ${muted ? "text-gray-300" : "text-slate-500"}`} />;
     if (kind === "other")

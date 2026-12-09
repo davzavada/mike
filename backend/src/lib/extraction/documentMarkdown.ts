@@ -13,7 +13,7 @@ import { extractPresentationText } from "../officeText";
 import { loadPdfjs } from "../pdfjs";
 import { spreadsheetToLLMText } from "../spreadsheet";
 import { extractDocumentText } from "./documentText";
-import { decodePlainText } from "../plainTextDocument";
+import { plainTextDocumentText } from "../plainTextDocument";
 
 /**
  * Route a document buffer to the right text extractor for its file type:
@@ -29,8 +29,9 @@ export async function extractDocumentMarkdown(
     if (normalizedType === "pdf") return extractPdfMarkdown(buf);
     if (normalizedType === "docx") return extractDocxMarkdown(buf);
     if (isPlainTextDocumentType(normalizedType)) {
-        // The file is its own text (Markdown stays Markdown).
-        return decodePlainText(buf);
+        // The file is its own text (Markdown stays Markdown; a web page is
+        // read without its markup).
+        return plainTextDocumentText(buf, normalizedType);
     }
     if (isEmailDocumentType(normalizedType)) {
         // Message and attachments as one text (documentText.ts).
