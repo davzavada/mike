@@ -10,6 +10,7 @@ import {
   PROJECT_RECENT_ITEM_PAGE_SIZE,
   SidebarProjectItem,
   mergeProjectRecentItems,
+  projectMenuEntries,
 } from "./SidebarProjectItem";
 import { listenForProjectFilesPanel } from "@/app/lib/projectFilesPanel";
 
@@ -480,5 +481,118 @@ describe("SidebarProjectItem", () => {
         screen.getByRole("link", { name: "Chat: Due diligence" }),
       ).toBeInTheDocument(),
     );
+  });
+});
+
+describe("project actions menu", () => {
+  const labels = (role: Project["access_role"], pinned = false) =>
+    projectMenuEntries({ access_role: role }, { pinned, canPin: true }).map(
+      (entry) =>
+        entry.kind === "separator"
+          ? "|"
+          : `${entry.label}${entry.disabled ? " (disabled)" : ""}`,
+    );
+
+  it("offers managing actions only to owners, in Legora's order", () => {
+    expect(labels("owner", true)).toEqual([
+      "Unpin project",
+      "|",
+      "View details",
+      "Invite members",
+      "Edit project",
+      "|",
+      "Leave project (disabled)",
+      "Delete project",
+    ]);
+    for (const role of ["editor", "viewer", undefined] as const) {
+      expect(labels(role)).toEqual([
+        "Pin project",
+        "|",
+        "View details",
+        "|",
+        "Leave project (disabled)",
+      ]);
+    }
+  });
+
+  it("disables Pin when no more projects can be pinned", () => {
+    const [pin] = projectMenuEntries(
+      { access_role: "owner" },
+      { pinned: false, canPin: false },
+    );
+    expect(pin).toMatchObject({ id: "pin", disabled: true });
+  });
+
+  function openMenu(name: string) {
+    // Radix opens on pointerdown, not click.
+    const trigger = screen.getByRole("button", { name: `Actions for ${name}` });
+    fireEvent.pointerDown(
+      trigger,
+      new MouseEvent("pointerdown", { bubbles: true, cancelable: true }),
+    );
+    fireEvent.click(trigger);
+  }
+
+  function renderWithMenu(current: Project, pinned = false) {
+    const onTogglePinned = vi.fn();
+    const onProjectAction = vi.fn();
+    render(
+      <SidebarProjectItem
+        project={current}
+        pathname="/assistant"
+        expanded={false}
+        onExpandedChange={vi.fn()}
+        onOpenProject={vi.fn()}
+        showRecentItems={false}
+        pinned={pinned}
+        onTogglePinned={onTogglePinned}
+        onProjectAction={onProjectAction}
+      />,
+    );
+    return { onTogglePinned, onProjectAction };
+  }
+
+  it("has no menu without its handlers", () => {
+    renderItem(project(), { expanded: false });
+    expect(
+      screen.queryByRole("button", { name: "Actions for Atlas" }),
+    ).toBeNull();
+  });
+
+  it("pins the project and asks for the chosen dialog", async () => {
+    const current = { ...project(), access_role: "owner" } as Project;
+    const { onTogglePinned, onProjectAction } = renderWithMenu(current);
+
+    openMenu("Atlas");
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Pin project" }));
+    expect(onTogglePinned).toHaveBeenCalledTimes(1);
+
+    for (const [label, action] of [
+      ["View details", "details"],
+      ["Invite members", "access"],
+      ["Edit project", "edit"],
+      ["Delete project", "delete"],
+    ] as const) {
+      openMenu("Atlas");
+      fireEvent.click(await screen.findByRole("menuitem", { name: label }));
+      expect(onProjectAction).toHaveBeenLastCalledWith(action);
+    }
+    expect(onProjectAction).toHaveBeenCalledTimes(4);
+  });
+
+  it("shows Leave disabled and offers a viewer only the details", async () => {
+    const current = { ...project(), access_role: "viewer" } as Project;
+    const { onProjectAction } = renderWithMenu(current, true);
+
+    openMenu("Atlas");
+    const leave = await screen.findByRole("menuitem", { name: "Leave project" });
+    expect(leave).toHaveAttribute("aria-disabled", "true");
+    expect(
+      screen.getByRole("menuitem", { name: "Unpin project" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Edit project" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Delete project" })).toBeNull();
+    fireEvent.click(leave);
+    expect(onProjectAction).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
     DEFAULT_SIDEBAR_PREFERENCE,
+    MAX_PINNED_PROJECTS,
     getSidebarPreference,
     loadSidebarPreference,
     normaliseSidebarPreference,
@@ -9,6 +10,7 @@ import {
     subscribeSidebarPreference,
     withSidebarItemMoved,
     withSidebarItemVisible,
+    withProjectPinned,
     withSidebarSectionFirst,
 } from "./sidebarPreference";
 
@@ -100,7 +102,58 @@ describe("sidebar preference", () => {
             // A count Settings does not offer reads as the default.
             recentProjects: 5,
             recentChats: 3,
+            pinnedProjects: [],
         });
+    });
+
+    it("keeps pinned project ids once each, and only id-shaped ones", () => {
+        expect(
+            normaliseSidebarPreference({
+                pinnedProjects: ["p-1", "p-1", 7, "../x", "", "P-2"],
+            }).pinnedProjects,
+        ).toEqual(["p-1", "P-2"]);
+        expect(
+            normaliseSidebarPreference({ pinnedProjects: "p-1" })
+                .pinnedProjects,
+        ).toEqual([]);
+        expect(
+            normaliseSidebarPreference({
+                pinnedProjects: Array.from(
+                    { length: MAX_PINNED_PROJECTS + 5 },
+                    (_, index) => `p${index}`,
+                ),
+            }).pinnedProjects,
+        ).toHaveLength(MAX_PINNED_PROJECTS);
+    });
+
+    it("pins a project last and unpins it", () => {
+        const one = withProjectPinned(DEFAULT_SIDEBAR_PREFERENCE, "a", true);
+        const two = withProjectPinned(one, "b", true);
+        expect(two.pinnedProjects).toEqual(["a", "b"]);
+        // Pinning again keeps its place.
+        expect(withProjectPinned(two, "a", true)).toBe(two);
+        expect(withProjectPinned(two, "a", false).pinnedProjects).toEqual([
+            "b",
+        ]);
+        expect(withProjectPinned(two, "zzz", false)).toBe(two);
+    });
+
+    it("refuses a pin beyond the limit the account keeps", () => {
+        const full = normaliseSidebarPreference({
+            pinnedProjects: Array.from(
+                { length: MAX_PINNED_PROJECTS },
+                (_, index) => `p${index}`,
+            ),
+        });
+        expect(withProjectPinned(full, "extra", true)).toBe(full);
+    });
+
+    it("remembers pinned projects across reloads", () => {
+        saveSidebarPreference(
+            withProjectPinned(DEFAULT_SIDEBAR_PREFERENCE, "p-9", true),
+        );
+        resetSidebarPreferenceCache();
+        expect(getSidebarPreference().pinnedProjects).toEqual(["p-9"]);
     });
 
     it("puts Projects or Chats first", () => {

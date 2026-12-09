@@ -43,6 +43,12 @@ import {
 import { AccessModal } from "@/app/components/modals/AccessModal";
 import { notifyError } from "@/app/lib/userFacingError";
 import { useAssignLatest } from "@/app/hooks/useLatestRef";
+import {
+    listenForProjectActions,
+    notifyProjectRemoved,
+    takeQueuedProjectAction,
+    type ProjectAction,
+} from "@/app/lib/projectActions";
 import { useAuth } from "@/app/contexts/AuthContext";
 import { DocumentWorkspaceScope } from "@/app/contexts/WorkspaceContext";
 import { useItemWorkspace } from "@/app/hooks/useItemWorkspace";
@@ -210,6 +216,20 @@ export function ProjectWorkspaceProvider({
     const [grantsUnavailable, setGrantsUnavailable] = useState(false);
     const [projectReloadToken, setProjectReloadToken] = useState(0);
     const [projectDetailsOpen, setProjectDetailsOpen] = useState(false);
+    // The sidebar's "View details" opens the dialog read-only even for a
+    // manager; its "Edit project" and the header's item open it editable.
+    const [projectDetailsReadOnly, setProjectDetailsReadOnly] =
+        useState(false);
+    // A request from the sidebar's project menu, waiting for the project
+    // row (and with it the caller's role) when that is not loaded yet.
+    // Kept with the project it is for: the layout outlives a navigation to
+    // another project, whose dialogs it must not open.
+    const [sidebarRequest, setSidebarRequest] = useState<{
+        projectId: string;
+        action: ProjectAction;
+    } | null>(null);
+    const sidebarAction =
+        sidebarRequest?.projectId === projectId ? sidebarRequest.action : null;
     const [projectMemoryOpen, setProjectMemoryOpen] = useState(false);
     const [ownerOnlyAction, setOwnerOnlyAction] = useState<OwnerGate | null>(
         null,
@@ -265,6 +285,17 @@ export function ProjectWorkspaceProvider({
         projectChatsPromiseRef.current = null;
     }, [projectId]);
 
+    useEffect(() => {
+        // Only a request found is set: a second run of this effect (React's
+        // development double-invoke) finds the queue empty and must not
+        // clear what the first run took.
+        const queued = takeQueuedProjectAction(projectId);
+        if (queued) setSidebarRequest({ projectId, action: queued });
+        return listenForProjectActions(projectId, (action) =>
+            setSidebarRequest({ projectId, action }),
+        );
+    }, [projectId]);
+
     const setDocumentUploadHeaderAction = useCallback(
         (
             kind: DocumentUploadActionKind,
@@ -282,8 +313,13 @@ export function ProjectWorkspaceProvider({
         router.push(`/projects/${projectId}`);
     }, [projectId, router]);
 
+    // The agent and file pages load their own copy of the project, so the
+    // workspace fetches it there only when one of its dialogs needs it.
+    const needProject =
+        showShell ||
+        ((sidebarAction !== null || accessModalOpen) && project === null);
     useEffect(() => {
-        if (!showShell) {
+        if (!needProject) {
             setProjectLoading(false);
             return;
         }
@@ -301,6 +337,8 @@ export function ProjectWorkspaceProvider({
                 // project: no documents, no chats, no explanation.
                 setProject(null);
                 setFolders([]);
+                setSidebarRequest(null);
+                setAccessModalOpen(false);
                 notifyError(error, {
                     action: "load this project",
                     dedupeKey: `project-load:${projectId}`,
@@ -314,7 +352,7 @@ export function ProjectWorkspaceProvider({
         return () => {
             cancelled = true;
         };
-    }, [projectId, showShell, projectReloadToken]);
+    }, [projectId, needProject, projectReloadToken]);
 
     const search = searchBySection[activeSection];
     const setSearch = useCallback(
@@ -544,12 +582,34 @@ export function ProjectWorkspaceProvider({
         setDeleteProjectConfirmOpen(true);
     }
 
+    // Opens what the sidebar asked for once the role is known. Reads the
+    // latest closures, so the gate checks the role of the loaded project.
+    const runSidebarActionRef = useRef<(action: ProjectAction) => void>(
+        () => {},
+    );
+    useAssignLatest(runSidebarActionRef, (action: ProjectAction) => {
+        if (action === "details" || action === "edit") {
+            setProjectDetailsReadOnly(action === "details");
+            setProjectDetailsOpen(true);
+        } else if (action === "access") {
+            setAccessModalOpen(true);
+        } else {
+            requestProjectDelete();
+        }
+    });
+    useEffect(() => {
+        if (!sidebarAction || project?.id !== projectId) return;
+        setSidebarRequest(null);
+        runSidebarActionRef.current(sidebarAction);
+    }, [project, projectId, sidebarAction]);
+
     async function confirmProjectDelete() {
         if (deleteProjectStatus === "deleting") return;
         setDeleteProjectStatus("deleting");
         try {
             await deleteProject(projectId);
             setDeleteProjectStatus("deleted");
+            notifyProjectRemoved(projectId);
             window.setTimeout(() => router.push("/projects"), 500);
         } catch (error) {
             // The dialog otherwise drops back to its resting state with the
@@ -684,6 +744,54 @@ export function ProjectWorkspaceProvider({
         />
     );
 
+    // The project's own dialogs, also opened without the shell (from the
+    // sidebar's project menu on the agent and file pages).
+    const projectDialogs = (
+        <>
+            <PermissionDeniedPopup
+                {...permissionDeniedProps(
+                    ownerOnlyAction,
+                    project?.admin_contacts,
+                )}
+                onClose={() => setOwnerOnlyAction(null)}
+            />
+
+            <ProjectDetailsModal
+                open={projectDetailsOpen}
+                project={project}
+                canEdit={canDo("access.manage") && !projectDetailsReadOnly}
+                onClose={() => setProjectDetailsOpen(false)}
+                onSave={handleProjectDetailsSave}
+                onShareProject={() => {
+                    setProjectDetailsOpen(false);
+                    setAccessModalOpen(true);
+                }}
+            />
+
+            <ConfirmPopup
+                open={deleteProjectConfirmOpen}
+                title="Delete project?"
+                message="This will permanently delete the project and its related documents, chats, and tabular reviews."
+                confirmLabel="Delete"
+                confirmVariant="danger"
+                confirmStatus={
+                    deleteProjectStatus === "deleting"
+                        ? "loading"
+                        : deleteProjectStatus === "deleted"
+                          ? "complete"
+                          : "idle"
+                }
+                cancelLabel="Cancel"
+                onCancel={() => {
+                    if (deleteProjectStatus === "deleting") return;
+                    setDeleteProjectConfirmOpen(false);
+                    setDeleteProjectStatus("idle");
+                }}
+                onConfirm={() => void confirmProjectDelete()}
+            />
+        </>
+    );
+
     if (!showShell) {
         return (
             <ProjectWorkspaceContext.Provider value={value}>
@@ -691,6 +799,7 @@ export function ProjectWorkspaceProvider({
                     {children}
                     {newReviewModal}
                     {accessModal}
+                    {projectDialogs}
                 </DocumentWorkspaceScope>
             </ProjectWorkspaceContext.Provider>
         );
@@ -709,7 +818,10 @@ export function ProjectWorkspaceProvider({
                         roleKnown={roleKnown}
                         onBackToProjects={() => router.push("/projects")}
                         onProjectRoot={openProjectRoot}
-                        onOpenDetails={() => setProjectDetailsOpen(true)}
+                        onOpenDetails={() => {
+                            setProjectDetailsReadOnly(false);
+                            setProjectDetailsOpen(true);
+                        }}
                         onOpenMemory={() => setProjectMemoryOpen(true)}
                         onDeleteProject={requestProjectDelete}
                         onSearchChange={setSearch}
@@ -729,13 +841,7 @@ export function ProjectWorkspaceProvider({
                     {newReviewModal}
                     {accessModal}
 
-                    <PermissionDeniedPopup
-                        {...permissionDeniedProps(
-                            ownerOnlyAction,
-                            project?.admin_contacts,
-                        )}
-                        onClose={() => setOwnerOnlyAction(null)}
-                    />
+                    {projectDialogs}
 
                     <ProjectMemoryModal
                         key={projectId}
@@ -748,41 +854,6 @@ export function ProjectWorkspaceProvider({
                         canManage={canDo("access.manage")}
                         onMemoryEnabledChange={syncProjectMemoryEnabled}
                     />
-
-                    <ProjectDetailsModal
-                        open={projectDetailsOpen}
-                        project={project}
-                        canEdit={canDo("access.manage")}
-                        onClose={() => setProjectDetailsOpen(false)}
-                        onSave={handleProjectDetailsSave}
-                        onShareProject={() => {
-                            setProjectDetailsOpen(false);
-                            setAccessModalOpen(true);
-                        }}
-                    />
-
-                    <ConfirmPopup
-                        open={deleteProjectConfirmOpen}
-                        title="Delete project?"
-                        message="This will permanently delete the project and its related documents, chats, and tabular reviews."
-                        confirmLabel="Delete"
-                        confirmVariant="danger"
-                        confirmStatus={
-                            deleteProjectStatus === "deleting"
-                                ? "loading"
-                                : deleteProjectStatus === "deleted"
-                                  ? "complete"
-                                  : "idle"
-                        }
-                        cancelLabel="Cancel"
-                        onCancel={() => {
-                            if (deleteProjectStatus === "deleting") return;
-                            setDeleteProjectConfirmOpen(false);
-                            setDeleteProjectStatus("idle");
-                        }}
-                        onConfirm={() => void confirmProjectDelete()}
-                    />
-
                 </div>
             </DocumentWorkspaceScope>
         </ProjectWorkspaceContext.Provider>

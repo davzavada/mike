@@ -78,6 +78,34 @@ describe("validateUiPreferencesPayload", () => {
             ).toBe(false);
         }
     });
+    it("keeps pinned project ids as a bounded list of ids", () => {
+        const pinnedProjects = [
+            "0b9f8e52-3c1d-4a8e-9f00-6d2c1b7a5e41",
+            "5d7c2a10-8e4b-4f1a-b2c3-9a8b7c6d5e4f",
+        ];
+        expect(
+            validateUiPreferencesPayload({ sidebar: { pinnedProjects } }),
+        ).toEqual({ ok: true, patch: { sidebar: { pinnedProjects } } });
+        expect(
+            validateUiPreferencesPayload({
+                sidebar: { pinnedProjects: [] },
+            }),
+        ).toEqual({ ok: true, patch: { sidebar: { pinnedProjects: [] } } });
+        for (const bad of [
+            "0b9f8e52-3c1d-4a8e-9f00-6d2c1b7a5e41",
+            ["../projects"],
+            ["a".repeat(41)],
+            [""],
+            [42],
+            Array.from({ length: 31 }, (_, index) => `p${index}`),
+        ]) {
+            expect(
+                validateUiPreferencesPayload({
+                    sidebar: { pinnedProjects: bad },
+                }).ok,
+            ).toBe(false);
+        }
+    });
 });
 
 describe("getUiPreferences", () => {
