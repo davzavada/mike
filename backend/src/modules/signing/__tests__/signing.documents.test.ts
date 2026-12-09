@@ -34,7 +34,11 @@ import {
     type SignDocumentInput,
 } from "../signing.documents";
 import { addCertificate, saveSigningSettings } from "../signing.settings";
-import { timestampAuthorityRoots } from "../signing.tsa";
+import {
+    DEFAULT_TIMESTAMP_AUTHORITY_URL,
+    resetTimestampPacing,
+    timestampAuthorityRoots,
+} from "../signing.tsa";
 import {
     embeddedSignatures,
     fakeAuthority,
@@ -98,6 +102,7 @@ function useAuthority(options: Parameters<typeof fakeAuthority>[0] = {}) {
 }
 
 beforeEach(async () => {
+    resetTimestampPacing();
     vi.stubEnv("USER_API_KEYS_ENCRYPTION_SECRET", "test-secret");
     for (const mock of Object.values(mocks)) mock.mockReset();
     mocks.loadPdfForSigning.mockResolvedValue({ ok: true, data: source(await makePdf()) });
@@ -238,14 +243,24 @@ describe("signDocument", () => {
         expect(mocks.saveSignedPdfVersion).not.toHaveBeenCalled();
     });
 
-    it("adds a timestamp from the configured authority", async () => {
+    it("asks the default authority while the person has set none", async () => {
         const { db, input } = await setup();
-        expect(await signDocument(db, caller, { ...input, timestamp: true })).toMatchObject({
-            ok: false,
-            kind: "validation",
-            detail: expect.stringContaining("Set up a timestamp authority"),
-        });
+        const authority = useAuthority();
 
+        const result = await signDocument(db, caller, { ...input, timestamp: true });
+
+        expect(result.ok).toBe(true);
+        expect(authority.requests.map((request) => request.url)).toEqual([
+            DEFAULT_TIMESTAMP_AUTHORITY_URL,
+        ]);
+        expect(authority.requests[0].headers.Authorization).toBeUndefined();
+        expect(
+            embeddedSignatures(mocks.saveSignedPdfVersion.mock.calls[0][1].pdf),
+        ).toMatchObject([{ signatureValid: true, hasSignatureTimestamp: true }]);
+    });
+
+    it("adds a timestamp from the person's own authority", async () => {
+        const { db, input } = await setup();
         await saveSigningSettings(db, USER, {
             timestamp: { url: "http://tsa.example/tsr", username: "u", password: "p" },
         });
@@ -336,11 +351,34 @@ describe("timestampDocument", () => {
         );
     });
 
-    it("needs an authority", async () => {
+    it("uses the default authority when none is set", async () => {
         const { db } = await setup();
+        const authority = useAuthority();
+
         expect(
             await timestampDocument(db, caller, { documentId: DOCUMENT, output: "version" }),
-        ).toMatchObject({ ok: false, kind: "validation" });
+        ).toMatchObject({ ok: true });
+        expect(authority.requests[0].url).toBe(DEFAULT_TIMESTAMP_AUTHORITY_URL);
+    });
+
+    it("says so when too many requests wait for an authority that paces them", async () => {
+        const { db } = await setup();
+        useAuthority();
+        vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
+        try {
+            // One request every 15 seconds: the sixth would wait over a minute.
+            const waiting = Array.from({ length: 5 }, () => testTimestampAuthority(db, USER));
+            const refused = await testTimestampAuthority(db, USER);
+            expect(refused).toMatchObject({
+                ok: false,
+                kind: "validation",
+                detail: expect.stringContaining("several requests are waiting"),
+            });
+            await vi.advanceTimersByTimeAsync(60_000);
+            expect((await Promise.all(waiting)).every((result) => result.ok)).toBe(true);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });
 

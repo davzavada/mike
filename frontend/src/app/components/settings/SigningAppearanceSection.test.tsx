@@ -30,6 +30,7 @@ const image = (type = "image/png", size = 3) =>
 function setup(style: SignatureStyle = STYLE, saved: string | null = null) {
     const onSaved = vi.fn();
     render(<SigningAppearanceSection style={style} image={saved} onSaved={onSaved} />);
+    fireEvent.click(screen.getByRole("button", { name: "More options" }));
     return onSaved;
 }
 
@@ -51,6 +52,19 @@ describe("SigningAppearanceSection", () => {
             screen.getByRole("heading", { name: "Signature appearance" }),
         ).toHaveAttribute("id", "signature-appearance");
         expect(lastPreview()).toMatchObject({ style: STYLE, image: null });
+    });
+
+    it("keeps the layout and the image in view and the finer choices under More options", () => {
+        render(<SigningAppearanceSection style={STYLE} image={null} onSaved={vi.fn()} />);
+
+        expect(screen.getByRole("button", { name: "More options" })).toHaveAttribute(
+            "aria-expanded",
+            "false",
+        );
+        expect(screen.queryByRole("switch", { name: "Border" })).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: "More options" }));
+        expect(screen.getByRole("switch", { name: "Border" })).toBeInTheDocument();
     });
 
     it("saves a switched line at once and previews it", async () => {

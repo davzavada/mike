@@ -15,6 +15,7 @@ import {
     certificateIsExpired,
     formatCertificateDate,
 } from "@/app/components/settings/SigningCertificatesSection";
+import { Disclosure } from "@/app/components/ui/disclosure";
 import { FieldLabel } from "@/app/components/ui/form-field";
 import { showToast } from "@/app/components/ui/toast";
 import { useMfaRetry } from "@/app/hooks/useMfaRetry";
@@ -38,6 +39,11 @@ import {
     SignaturePlacementEditor,
     cornerPlacement,
 } from "./SignaturePlacementEditor";
+
+// The dialog's height, and what is left of it for the page once the header,
+// the toggle, the page controls, the hint and the footer have their room.
+const MODAL_HEIGHT_CLASS = "h-[min(900px,calc(100dvh-2rem))]";
+const PAGE_MAX_HEIGHT = "(min(900px, 100dvh - 2rem) - 16rem)";
 
 const OUTPUT_OPTIONS: { value: SigningOutput; label: string }[] = [
     { value: "version", label: "New version" },
@@ -118,7 +124,8 @@ export function SignDocumentModal({
                     settings.certificates.find((item) => !certificateIsExpired(item)) ??
                     settings.certificates[0];
                 setCertificateId(usable?.id ?? "");
-                setWithTimestamp(Boolean(settings.timestamp.url));
+                // There is always an authority: the person's own or the default.
+                setWithTimestamp(true);
                 setOutput(state.can_add_version ? "version" : "copy");
             })
             .catch((cause) => {
@@ -161,7 +168,6 @@ export function SignDocumentModal({
     const certificates = loaded?.settings.certificates ?? [];
     const certificate = certificates.find((item) => item.id === certificateId) ?? null;
     const expired = certificate ? certificateIsExpired(certificate) : false;
-    const timestampReady = Boolean(loaded?.settings.timestamp.url);
     const state = loaded?.state ?? null;
     const canStore = Boolean(state && (state.can_add_version || state.can_save_copy));
     const needsPassword = Boolean(certificate && !certificate.password_stored);
@@ -198,7 +204,7 @@ export function SignDocumentModal({
             const result = await signDocument(documentId, {
                 certificateId: certificate.id,
                 password: needsPassword ? password : null,
-                timestamp: withTimestamp && timestampReady,
+                timestamp: withTimestamp,
                 placement: visible && !pdfFailed ? placement : null,
                 reason,
                 location,
@@ -236,23 +242,9 @@ export function SignDocumentModal({
                 open
                 onClose={onClose}
                 breadcrumbs={[filename, "Sign"]}
-                size="lg"
-                className="h-[min(760px,calc(100dvh-2rem))]"
+                size="xl"
+                className={MODAL_HEIGHT_CLASS}
                 cancelAction={{ label: "Cancel", onClick: onClose, disabled: busy !== null }}
-                footerLeading={
-                    ready && timestampReady && canStore ? (
-                        <PillButtonUI
-                            tone="white"
-                            size="normal"
-                            disabled={busy !== null}
-                            loading={busy === "timestamp"}
-                            title="Add a document timestamp without signing"
-                            onClick={() => void timestampOnly()}
-                        >
-                            Timestamp only
-                        </PillButtonUI>
-                    ) : undefined
-                }
                 primaryAction={
                     ready
                         ? {
@@ -289,7 +281,46 @@ export function SignDocumentModal({
                         </Link>
                     </div>
                 ) : (
-                    <div className="space-y-5 pb-5">
+                    <div
+                        data-modal-scroll="vertical"
+                        className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[minmax(0,1fr)] lg:gap-6 lg:overflow-visible"
+                    >
+                        <div className="space-y-3 pb-5 lg:min-h-0 lg:overflow-y-auto lg:px-1">
+                            <div className="flex items-center justify-between gap-3">
+                                <p className="text-sm font-medium text-gray-700">
+                                    Visible signature
+                                </p>
+                                <ToggleSwitchUI
+                                    checked={visible}
+                                    disabled={busy !== null}
+                                    aria-label="Visible signature"
+                                    onCheckedChange={setVisible}
+                                />
+                            </div>
+                            {!visible ? (
+                                <p className="text-sm text-gray-500">
+                                    Nothing is drawn on the page. The document is signed just the same.
+                                </p>
+                            ) : pdfFailed ? (
+                                <p role="alert" className="text-sm text-red-600">
+                                    The pages could not be shown, so the signature will not be drawn. The document can still be signed.
+                                </p>
+                            ) : pdf && placement ? (
+                                <SignaturePlacementEditor
+                                    pdf={pdf}
+                                    placement={placement}
+                                    onChange={setPlacement}
+                                    disabled={busy !== null}
+                                    maxPageHeight={PAGE_MAX_HEIGHT}
+                                />
+                            ) : (
+                                <div
+                                    className="h-64 animate-pulse rounded-xl bg-app-surface"
+                                    aria-label="Loading the pages"
+                                />
+                            )}
+                        </div>
+                        <div className="space-y-5 pb-5 lg:min-h-0 lg:overflow-y-auto lg:px-1">
                         {state.signatures.length > 0 ? (
                             <div className="space-y-1">
                                 <p className="text-sm font-medium text-gray-700">
@@ -370,116 +401,102 @@ export function SignDocumentModal({
                             </div>
                         ) : null}
 
-                        <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0 space-y-1">
-                                <p className="text-sm font-medium text-gray-700">
-                                    Add a timestamp
-                                </p>
-                                <p className="text-sm text-gray-500">
-                                    {timestampReady
-                                        ? "Proves when you signed and keeps the signature verifiable after the certificate expires."
-                                        : "Set up a timestamp authority in Settings to add timestamps."}
-                                </p>
-                            </div>
-                            <ToggleSwitchUI
-                                checked={withTimestamp && timestampReady}
-                                disabled={!timestampReady || busy !== null}
-                                aria-label="Add a timestamp"
-                                onCheckedChange={setWithTimestamp}
-                            />
-                        </div>
-
-                        {state.can_add_version && state.can_save_copy ? (
-                            <div>
-                                <FieldLabel as="p">Save the signed document as</FieldLabel>
-                                <ModalSegmentedToggle
-                                    value={output}
-                                    onChange={setOutput}
-                                    options={OUTPUT_OPTIONS}
+                        <Disclosure label="Advanced" contentClassName="space-y-5">
+                            <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0 space-y-1">
+                                    <p className="text-sm font-medium text-gray-700">
+                                        Add a timestamp
+                                    </p>
+                                    <p className="text-sm text-gray-500">
+                                        Proves when you signed and keeps the signature verifiable after the certificate expires.
+                                    </p>
+                                </div>
+                                <ToggleSwitchUI
+                                    checked={withTimestamp}
                                     disabled={busy !== null}
-                                    className="w-full"
+                                    aria-label="Add a timestamp"
+                                    onCheckedChange={setWithTimestamp}
                                 />
-                                <p className="mt-2 text-sm text-gray-500">
-                                    {output === "version"
-                                        ? "The signed PDF becomes the document's newest version. Earlier versions stay in its history."
-                                        : "The document stays as it is, and the signed PDF is saved next to it."}
-                                </p>
                             </div>
-                        ) : null}
 
-                        <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0 space-y-1">
-                                <p className="text-sm font-medium text-gray-700">
-                                    Visible signature
-                                </p>
-                                <p className="text-sm text-gray-500">
-                                    Draws the signature on a page. Without it the document is signed just the same, only nothing is drawn.
-                                </p>
-                            </div>
-                            <ToggleSwitchUI
-                                checked={visible}
-                                disabled={busy !== null}
-                                aria-label="Visible signature"
-                                onCheckedChange={setVisible}
-                            />
-                        </div>
+                            {state.can_add_version && state.can_save_copy ? (
+                                <div>
+                                    <FieldLabel as="p">Save the signed document as</FieldLabel>
+                                    <ModalSegmentedToggle
+                                        value={output}
+                                        onChange={setOutput}
+                                        options={OUTPUT_OPTIONS}
+                                        disabled={busy !== null}
+                                        className="w-full"
+                                    />
+                                    <p className="mt-2 text-sm text-gray-500">
+                                        {output === "version"
+                                            ? "The signed PDF becomes the document's newest version. Earlier versions stay in its history."
+                                            : "The document stays as it is, and the signed PDF is saved next to it."}
+                                    </p>
+                                </div>
+                            ) : null}
 
-                        {visible ? (
-                            pdfFailed ? (
-                                <p role="alert" className="text-sm text-red-600">
-                                    The pages could not be shown, so the signature will not be drawn. The document can still be signed.
-                                </p>
-                            ) : pdf && placement ? (
-                                <SignaturePlacementEditor
-                                    pdf={pdf}
-                                    placement={placement}
-                                    onChange={setPlacement}
-                                    disabled={busy !== null}
-                                />
-                            ) : (
-                                <div
-                                    className="h-64 animate-pulse rounded-xl bg-app-surface"
-                                    aria-label="Loading the pages"
-                                />
-                            )
-                        ) : null}
-
-                        <div className="grid gap-4 sm:grid-cols-2">
-                            <div className="min-w-0">
-                                <FieldLabel htmlFor="sign-reason">
-                                    Reason (optional)
-                                </FieldLabel>
-                                <InputUI
-                                    id="sign-reason"
-                                    type="text"
-                                    maxLength={200}
-                                    value={reason}
-                                    disabled={busy !== null}
-                                    onChange={(event) => setReason(event.target.value)}
-                                    className={`w-full ${authInputUIClassName}`}
-                                />
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div className="min-w-0">
+                                    <FieldLabel htmlFor="sign-reason">
+                                        Reason (optional)
+                                    </FieldLabel>
+                                    <InputUI
+                                        id="sign-reason"
+                                        type="text"
+                                        maxLength={200}
+                                        value={reason}
+                                        disabled={busy !== null}
+                                        onChange={(event) => setReason(event.target.value)}
+                                        className={`w-full ${authInputUIClassName}`}
+                                    />
+                                </div>
+                                <div className="min-w-0">
+                                    <FieldLabel htmlFor="sign-location">
+                                        Place (optional)
+                                    </FieldLabel>
+                                    <InputUI
+                                        id="sign-location"
+                                        type="text"
+                                        maxLength={200}
+                                        value={location}
+                                        disabled={busy !== null}
+                                        onChange={(event) => setLocation(event.target.value)}
+                                        className={`w-full ${authInputUIClassName}`}
+                                    />
+                                </div>
                             </div>
-                            <div className="min-w-0">
-                                <FieldLabel htmlFor="sign-location">
-                                    Place (optional)
-                                </FieldLabel>
-                                <InputUI
-                                    id="sign-location"
-                                    type="text"
-                                    maxLength={200}
-                                    value={location}
-                                    disabled={busy !== null}
-                                    onChange={(event) => setLocation(event.target.value)}
-                                    className={`w-full ${authInputUIClassName}`}
-                                />
-                            </div>
-                        </div>
+                            {canStore ? (
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0 space-y-1">
+                                        <p className="text-sm font-medium text-gray-700">
+                                            Timestamp without a signature
+                                        </p>
+                                        <p className="text-sm text-gray-500">
+                                            Adds a document timestamp and saves the file, with no signature of yours.
+                                        </p>
+                                    </div>
+                                    <PillButtonUI
+                                        tone="white"
+                                        size="sm"
+                                        className="shrink-0"
+                                        disabled={busy !== null}
+                                        loading={busy === "timestamp"}
+                                        onClick={() => void timestampOnly()}
+                                    >
+                                        Timestamp only
+                                    </PillButtonUI>
+                                </div>
+                            ) : null}
+                        </Disclosure>
 
                         {error ? (
                             <p role="alert" className="text-sm text-red-600">
                                 {error}
                             </p>
                         ) : null}
+                    </div>
                     </div>
                 )}
             </Modal>

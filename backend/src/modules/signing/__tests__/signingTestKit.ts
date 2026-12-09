@@ -137,10 +137,14 @@ export function makeIdentity(
     return { privateKey: keys.privateKey, certificate, chain: [ca], ca };
 }
 
-/** A PKCS#12 file holding an RSA identity, as a browser or Windows exports it. */
+/**
+ * A PKCS#12 file holding an RSA identity, as a browser or Windows exports it.
+ * `undefined` protects it with no password bytes at all, as some programs do
+ * for a file exported without a password; `""` with the empty string.
+ */
 export function makePkcs12(
     identity: TestIdentity,
-    password: string,
+    password: string | undefined,
     algorithm: "3des" | "aes256" = "aes256",
 ): Buffer {
     const key = forge.pki.privateKeyFromPem(
@@ -153,7 +157,7 @@ export function makePkcs12(
             ),
         ),
     );
-    const asn1 = forge.pkcs12.toPkcs12Asn1(key, certs, password, { algorithm });
+    const asn1 = forge.pkcs12.toPkcs12Asn1(key, certs, password as string, { algorithm });
     return Buffer.from(forge.asn1.toDer(asn1).getBytes(), "binary");
 }
 

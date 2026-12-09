@@ -14,6 +14,7 @@ import {
 } from "@/app/lib/mikeApi";
 import { userFacingApiError } from "@/app/lib/userFacingError";
 import { SettingsHeading } from "./SettingsHeading";
+import { Disclosure } from "@/app/components/ui/disclosure";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSelectRow } from "./SettingsSelectRow";
 import { SettingsDescription, SettingsLabel } from "./SettingsText";
@@ -266,114 +267,116 @@ export function SigningAppearanceSection({
                 </SettingsRow>
             </GlassCardUI>
 
-            {showsText ? (
-                <GlassCardUI>
-                    <SettingsSelectRow
-                        id="signature-language"
-                        label="Language of the text"
-                        options={LANGUAGE_OPTIONS}
-                        value={style.language}
-                        onChange={(value) => change({ language: value as "cs" | "en" })}
-                    />
-                    {LINE_TOGGLES.map((line) => (
-                        <SettingsRow key={line.key}>
+            <Disclosure label="More options" contentClassName="space-y-3">
+                {showsText ? (
+                    <GlassCardUI>
+                        <SettingsSelectRow
+                            id="signature-language"
+                            label="Language of the text"
+                            options={LANGUAGE_OPTIONS}
+                            value={style.language}
+                            onChange={(value) => change({ language: value as "cs" | "en" })}
+                        />
+                        {LINE_TOGGLES.map((line) => (
+                            <SettingsRow key={line.key}>
+                                <div className="min-w-0 space-y-1">
+                                    <SettingsLabel>{line.label}</SettingsLabel>
+                                    <SettingsDescription>{line.description}</SettingsDescription>
+                                </div>
+                                <ToggleSwitchUI
+                                    checked={style[line.key]}
+                                    aria-label={line.label}
+                                    onCheckedChange={(checked) =>
+                                        change({ [line.key]: checked })
+                                    }
+                                />
+                            </SettingsRow>
+                        ))}
+                        <SettingsRow layout="stacked">
                             <div className="min-w-0 space-y-1">
-                                <SettingsLabel>{line.label}</SettingsLabel>
-                                <SettingsDescription>{line.description}</SettingsDescription>
+                                <label
+                                    htmlFor="signature-custom-text"
+                                    className="text-sm font-medium text-gray-700"
+                                >
+                                    Your own text
+                                </label>
+                                <SettingsDescription>
+                                    Up to three lines added under the others, such as your position or registration number.
+                                </SettingsDescription>
                             </div>
-                            <ToggleSwitchUI
-                                checked={style[line.key]}
-                                aria-label={line.label}
-                                onCheckedChange={(checked) =>
-                                    change({ [line.key]: checked })
+                            <textarea
+                                id="signature-custom-text"
+                                rows={3}
+                                value={customText}
+                                onChange={(event) =>
+                                    setCustomText(
+                                        event.target.value.split("\n").slice(0, 3).join("\n"),
+                                    )
                                 }
+                                onBlur={() => {
+                                    if (customText !== style.custom_text)
+                                        change({ custom_text: customText });
+                                }}
+                                className={`resize-none py-2 ${SETTINGS_CONTROL_CLASS}`}
                             />
                         </SettingsRow>
-                    ))}
-                    <SettingsRow layout="stacked">
+                        <SettingsSelectRow
+                            id="signature-font-size"
+                            label="Text size"
+                            options={SIZE_OPTIONS}
+                            value={nearestSize(style.font_size)}
+                            onChange={(value) => change({ font_size: Number(value) })}
+                        />
+                        <SettingsSelectRow
+                            id="signature-color"
+                            label="Text color"
+                            options={
+                                COLOR_OPTIONS.some((option) => option.value === style.color)
+                                    ? COLOR_OPTIONS
+                                    : [
+                                          ...COLOR_OPTIONS,
+                                          {
+                                              value: style.color,
+                                              label: "Custom",
+                                              description: "A color set elsewhere.",
+                                          },
+                                      ]
+                            }
+                            value={style.color}
+                            onChange={(value) => change({ color: value })}
+                        />
+                    </GlassCardUI>
+                ) : null}
+
+                <GlassCardUI>
+                    <SettingsRow>
                         <div className="min-w-0 space-y-1">
-                            <label
-                                htmlFor="signature-custom-text"
-                                className="text-sm font-medium text-gray-700"
-                            >
-                                Your own text
-                            </label>
+                            <SettingsLabel>Border</SettingsLabel>
                             <SettingsDescription>
-                                Up to three lines added under the others, such as your position or registration number.
+                                A thin line around the signature.
                             </SettingsDescription>
                         </div>
-                        <textarea
-                            id="signature-custom-text"
-                            rows={3}
-                            value={customText}
-                            onChange={(event) =>
-                                setCustomText(
-                                    event.target.value.split("\n").slice(0, 3).join("\n"),
-                                )
-                            }
-                            onBlur={() => {
-                                if (customText !== style.custom_text)
-                                    change({ custom_text: customText });
-                            }}
-                            className={`resize-none py-2 ${SETTINGS_CONTROL_CLASS}`}
+                        <ToggleSwitchUI
+                            checked={style.border}
+                            aria-label="Border"
+                            onCheckedChange={(checked) => change({ border: checked })}
                         />
                     </SettingsRow>
-                    <SettingsSelectRow
-                        id="signature-font-size"
-                        label="Text size"
-                        options={SIZE_OPTIONS}
-                        value={nearestSize(style.font_size)}
-                        onChange={(value) => change({ font_size: Number(value) })}
-                    />
-                    <SettingsSelectRow
-                        id="signature-color"
-                        label="Text color"
-                        options={
-                            COLOR_OPTIONS.some((option) => option.value === style.color)
-                                ? COLOR_OPTIONS
-                                : [
-                                      ...COLOR_OPTIONS,
-                                      {
-                                          value: style.color,
-                                          label: "Custom",
-                                          description: "A color set elsewhere.",
-                                      },
-                                  ]
-                        }
-                        value={style.color}
-                        onChange={(value) => change({ color: value })}
-                    />
+                    <SettingsRow>
+                        <div className="min-w-0 space-y-1">
+                            <SettingsLabel>Background</SettingsLabel>
+                            <SettingsDescription>
+                                A light fill behind the signature, so it stands out from the text around it.
+                            </SettingsDescription>
+                        </div>
+                        <ToggleSwitchUI
+                            checked={style.background}
+                            aria-label="Background"
+                            onCheckedChange={(checked) => change({ background: checked })}
+                        />
+                    </SettingsRow>
                 </GlassCardUI>
-            ) : null}
-
-            <GlassCardUI>
-                <SettingsRow>
-                    <div className="min-w-0 space-y-1">
-                        <SettingsLabel>Border</SettingsLabel>
-                        <SettingsDescription>
-                            A thin line around the signature.
-                        </SettingsDescription>
-                    </div>
-                    <ToggleSwitchUI
-                        checked={style.border}
-                        aria-label="Border"
-                        onCheckedChange={(checked) => change({ border: checked })}
-                    />
-                </SettingsRow>
-                <SettingsRow>
-                    <div className="min-w-0 space-y-1">
-                        <SettingsLabel>Background</SettingsLabel>
-                        <SettingsDescription>
-                            A light fill behind the signature, so it stands out from the text around it.
-                        </SettingsDescription>
-                    </div>
-                    <ToggleSwitchUI
-                        checked={style.background}
-                        aria-label="Background"
-                        onCheckedChange={(checked) => change({ background: checked })}
-                    />
-                </SettingsRow>
-            </GlassCardUI>
+            </Disclosure>
             {mfa.popup}
         </section>
     );

@@ -27,9 +27,9 @@ let authorityRoots: readonly string[] | null = null;
 
 /**
  * Root certificates of authorities whose servers present a TLS certificate
- * Node does not trust out of the box. PostSignum and I.CA, the Czech
- * qualified providers, both serve RFC 3161 from hosts certified under their
- * own roots; without these a request to them fails in the TLS handshake.
+ * Node does not trust out of the box. PostSignum serves RFC 3161 from hosts
+ * certified under its own root; without it a request to them fails in the
+ * TLS handshake.
  */
 export function timestampAuthorityRoots(): readonly string[] {
     authorityRoots ??= readdirSync(ROOTS_DIR)
@@ -37,6 +37,55 @@ export function timestampAuthorityRoots(): readonly string[] {
         .sort()
         .map((name) => readFileSync(path.join(ROOTS_DIR, name), "utf8"));
     return authorityRoots;
+}
+
+/**
+ * The authority used until a person sets their own: Sectigo's qualified
+ * timestamping service, which needs no account.
+ */
+export const DEFAULT_TIMESTAMP_AUTHORITY_URL =
+    "https://timestamp.sectigo.com/qualified";
+
+/**
+ * Authorities that publish a minimum time between two requests. Sectigo's
+ * fair-use policy asks for at least 15 seconds.
+ */
+const MIN_REQUEST_INTERVAL_MS: Record<string, number> = {
+    "timestamp.sectigo.com": 15_000,
+};
+/** A request that would wait longer than this is refused instead. */
+const MAX_QUEUE_WAIT_MS = 60_000;
+const nextRequestAt = new Map<string, number>();
+
+/**
+ * Holds a request to an authority with a published minimum interval until
+ * its turn. Requests queue in order; one that would wait over a minute is
+ * refused so the person is told instead of watching a spinner.
+ */
+async function waitForTurn(authorityUrl: string): Promise<void> {
+    let host: string;
+    try {
+        host = new URL(authorityUrl).hostname;
+    } catch {
+        return;
+    }
+    const interval = MIN_REQUEST_INTERVAL_MS[host];
+    if (!interval) return;
+    const now = Date.now();
+    const turn = Math.max(now, nextRequestAt.get(host) ?? 0);
+    if (turn - now > MAX_QUEUE_WAIT_MS) {
+        throw new TimestampError(
+            "busy",
+            "Too many timestamp requests are waiting for this authority.",
+        );
+    }
+    nextRequestAt.set(host, turn + interval);
+    if (turn > now) await new Promise((resolve) => setTimeout(resolve, turn - now));
+}
+
+/** Forgets earlier requests, so tests do not wait on one another. */
+export function resetTimestampPacing(): void {
+    nextRequestAt.clear();
 }
 
 export type TimestampAuthority = {
@@ -54,6 +103,8 @@ export type TimestampFailure =
     | "unauthorized"
     /** The authority answered, but not with a granted timestamp. */
     | "rejected"
+    /** The authority limits how often it may be asked, and a queue has formed. */
+    | "busy"
     /** The answer is not a timestamp for the digest that was sent. */
     | "invalid_response";
 
@@ -225,6 +276,8 @@ export async function requestTimestampForDigest(
             "utf8",
         ).toString("base64")}`;
     }
+
+    await waitForTurn(authority.url);
 
     let status: number;
     let body: Buffer;

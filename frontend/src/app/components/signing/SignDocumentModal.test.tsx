@@ -68,7 +68,12 @@ const COPY: SignedDocumentResult = {
     output: "copy",
     file: { filename: "Smlouva (podepsáno).pdf", document_id: "d2", version_id: "v1" },
 };
-const TSA = { url: "https://tsa.example/tsr", username: null, password_stored: false };
+const TSA = {
+    url: "https://tsa.example/tsr",
+    default_url: "https://timestamp.sectigo.com/qualified",
+    username: null,
+    password_stored: false,
+};
 
 function setup(
     options: { settings?: SigningSettings; state?: DocumentSigningState } = {},
@@ -90,6 +95,8 @@ function setup(
 
 const signButton = () => screen.getByRole("button", { name: "Sign" });
 const ready = () => screen.findByRole("button", { name: /^Placement on page/ });
+/** The timestamp, the saving choice, the reason and the place sit under Advanced. */
+const openAdvanced = () => fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
 
 describe("describeSignature", () => {
     const base = {
@@ -191,6 +198,7 @@ describe("SignDocumentModal", () => {
         fireEvent.change(screen.getByLabelText("Certificate password"), {
             target: { value: "heslo" },
         });
+        openAdvanced();
         fireEvent.change(screen.getByLabelText("Reason (optional)"), {
             target: { value: "Souhlasím" },
         });
@@ -202,7 +210,7 @@ describe("SignDocumentModal", () => {
         expect(input).toMatchObject({
             certificateId: certificate().id,
             password: "heslo",
-            timestamp: false,
+            timestamp: true,
             reason: "Souhlasím",
             location: "",
             output: "version",
@@ -249,7 +257,7 @@ describe("SignDocumentModal", () => {
         });
     });
 
-    it("adds a timestamp by default once an authority is set up, and can leave it out", async () => {
+    it("adds a timestamp by default, from the person's own authority too, and can leave it out", async () => {
         vi.mocked(signDocument).mockResolvedValue(VERSION);
         setup({
             settings: settings({
@@ -258,31 +266,63 @@ describe("SignDocumentModal", () => {
             }),
         });
         await ready();
+        openAdvanced();
         const toggle = screen.getByRole("switch", { name: "Add a timestamp" });
         expect(toggle).toBeChecked();
 
         fireEvent.click(signButton());
         await waitFor(() => expect(signDocument).toHaveBeenCalledTimes(1));
         expect(vi.mocked(signDocument).mock.calls[0][1].timestamp).toBe(true);
+
+        fireEvent.click(toggle);
+        fireEvent.click(signButton());
+        await waitFor(() => expect(signDocument).toHaveBeenCalledTimes(2));
+        expect(vi.mocked(signDocument).mock.calls[1][1].timestamp).toBe(false);
     });
 
-    it("offers no timestamp without an authority", async () => {
+    it("shows only the placement, the certificate and the password until Advanced is opened", async () => {
         setup();
         await ready();
 
-        expect(screen.getByRole("switch", { name: "Add a timestamp" })).toBeDisabled();
-        expect(
-            screen.getByText("Set up a timestamp authority in Settings to add timestamps."),
-        ).toBeInTheDocument();
-        expect(
-            screen.queryByRole("button", { name: "Timestamp only" }),
-        ).not.toBeInTheDocument();
+        expect(screen.getByLabelText("Certificate password")).toBeInTheDocument();
+        expect(screen.queryByRole("switch", { name: "Add a timestamp" })).not.toBeInTheDocument();
+        expect(screen.queryByLabelText("Reason (optional)")).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Timestamp only" })).not.toBeInTheDocument();
+
+        openAdvanced();
+        expect(screen.getByRole("switch", { name: "Add a timestamp" })).toBeInTheDocument();
+        expect(screen.getByLabelText("Place (optional)")).toBeInTheDocument();
+    });
+
+    it("signs with a certificate that has no password without asking for one", async () => {
+        vi.mocked(signDocument).mockResolvedValue(VERSION);
+        setup({
+            settings: settings({
+                certificates: [certificate({ password_stored: true, has_password: false })],
+            }),
+        });
+        await ready();
+
+        expect(screen.queryByLabelText("Certificate password")).not.toBeInTheDocument();
+        fireEvent.click(signButton());
+        await waitFor(() => expect(signDocument).toHaveBeenCalledTimes(1));
+        expect(vi.mocked(signDocument).mock.calls[0][1].password).toBeNull();
+    });
+
+    it("offers timestamps from the default authority when the person has set none", async () => {
+        setup();
+        await ready();
+        openAdvanced();
+
+        expect(screen.getByRole("switch", { name: "Add a timestamp" })).toBeChecked();
+        expect(screen.getByRole("button", { name: "Timestamp only" })).toBeEnabled();
     });
 
     it("adds a document timestamp without signing, as a copy when chosen", async () => {
         vi.mocked(timestampDocument).mockResolvedValue(COPY);
         const { onSigned } = setup({ settings: settings({ timestamp: TSA }) });
         await ready();
+        openAdvanced();
 
         fireEvent.click(screen.getByRole("button", { name: "Separate copy" }));
         fireEvent.click(screen.getByRole("button", { name: "Timestamp only" }));
@@ -445,6 +485,7 @@ describe("SignDocumentModal", () => {
         );
         setup({ settings: settings({ timestamp: TSA }) });
         await ready();
+        openAdvanced();
 
         fireEvent.click(screen.getByRole("button", { name: "Timestamp only" }));
 

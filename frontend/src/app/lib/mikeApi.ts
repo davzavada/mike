@@ -4982,8 +4982,10 @@ export interface SigningCertificate {
     id: string;
     label: string;
     created_at: string;
-    /** The password is stored, so signing does not ask for it. */
+    /** Signing does not ask for the password: it is stored, or the file has none. */
     password_stored: boolean;
+    /** False for a file exported without a password. */
+    has_password: boolean;
     subject_name: string;
     subject_organization: string | null;
     issuer_name: string;
@@ -5019,7 +5021,10 @@ export interface SignatureStyle {
 export interface SigningSettings {
     certificates: SigningCertificate[];
     timestamp: {
+        /** The person's own authority; null while the default one is used. */
         url: string | null;
+        /** The authority used while `url` is null. */
+        default_url: string;
         username: string | null;
         password_stored: boolean;
     };

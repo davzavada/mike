@@ -83,6 +83,7 @@ const TIMESTAMP_DETAILS: Record<TimestampError["reason"], string> = {
     unauthorized:
         "The timestamp authority refused the user name or password. Check them in Settings.",
     rejected: "The timestamp authority refused to issue a timestamp.",
+    busy: "The timestamp authority limits how often it can be asked, and several requests are waiting. Try again in a minute.",
     invalid_response:
         "The timestamp authority's answer is not a valid timestamp. Check its address in Settings.",
 };
@@ -277,11 +278,6 @@ export async function signDocument(
     const preferences = await loadSigningPreferences(db, caller.userId);
     if (!preferences.ok) return preferences;
     const { style, image, timestampAuthority } = preferences.data;
-    if (input.timestamp && !timestampAuthority)
-        return failure(
-            "validation",
-            "Set up a timestamp authority in Settings before adding a timestamp.",
-        );
 
     const opened = await openStoredCertificate(
         db,
@@ -331,10 +327,9 @@ export async function signDocument(
                           ),
                   }
                 : null,
-            timestamper:
-                input.timestamp && timestampAuthority
-                    ? timestamperFor(timestampAuthority)
-                    : null,
+            timestamper: input.timestamp
+                ? timestamperFor(timestampAuthority)
+                : null,
         });
     } catch (error) {
         return signingFailure(error);
@@ -382,11 +377,6 @@ export async function timestampDocument(
     const preferences = await loadSigningPreferences(db, caller.userId);
     if (!preferences.ok) return preferences;
     const authority = preferences.data.timestampAuthority;
-    if (!authority)
-        return failure(
-            "validation",
-            "Set up a timestamp authority in Settings before adding a timestamp.",
-        );
 
     let stamped: Buffer;
     try {
@@ -473,8 +463,6 @@ export async function testTimestampAuthority(
     const preferences = await loadSigningPreferences(db, userId);
     if (!preferences.ok) return preferences;
     const authority = preferences.data.timestampAuthority;
-    if (!authority)
-        return failure("validation", "Enter the timestamp authority's address first.");
     try {
         const { createHash, randomBytes } = await import("node:crypto");
         const result = await requestTimestampForDigest(

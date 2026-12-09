@@ -9,7 +9,7 @@ import {
     type PointerEvent as ReactPointerEvent,
 } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { GlassIconButtonUI, PillButtonUI } from "@mike/ui";
+import { GlassIconButtonUI } from "@mike/ui";
 import type { SignaturePlacement } from "@/app/lib/mikeApi";
 import type { LoadedPdf } from "./pdfPages";
 import { SignaturePreview } from "./SignaturePreview";
@@ -21,6 +21,8 @@ const MIN_WIDTH = 0.12;
 const MIN_HEIGHT = 0.025;
 /** One arrow-key step, as a fraction of the page. */
 const KEY_STEP = 0.01;
+/** A press that travels less than this many pixels is a click, not a drag. */
+const CLICK_SLOP_PX = 6;
 
 type PageSize = { width: number; height: number };
 type Box = Omit<SignaturePlacement, "page">;
@@ -29,13 +31,6 @@ export type SignatureCorner =
     | "top-right"
     | "bottom-left"
     | "bottom-right";
-
-const CORNERS: { corner: SignatureCorner; label: string }[] = [
-    { corner: "top-left", label: "Top left" },
-    { corner: "top-right", label: "Top right" },
-    { corner: "bottom-left", label: "Bottom left" },
-    { corner: "bottom-right", label: "Bottom right" },
-];
 
 const clamp = (value: number, low: number, high: number) =>
     Math.min(high, Math.max(low, value));
@@ -72,21 +67,44 @@ export function cornerPlacement(
 /** A4 portrait, until the page itself has been measured. */
 export const DEFAULT_PAGE_SIZE: PageSize = { width: 595, height: 842 };
 
+/** The rectangle between two points of the page, whichever way it was drawn. */
+export function boxBetween(
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+): Box {
+    const left = clamp(Math.min(from.x, to.x), 0, 1);
+    const top = clamp(Math.min(from.y, to.y), 0, 1);
+    return {
+        x: left,
+        y: top,
+        width: clamp(Math.max(from.x, to.x), 0, 1) - left,
+        height: clamp(Math.max(from.y, to.y), 0, 1) - top,
+    };
+}
+
 /**
- * A page of the document with the signature's box on it. The box is moved by
- * dragging (mouse or finger) or with the arrow keys, and resized by its
- * corner handle or with Shift and the arrow keys.
+ * A page of the document with the signature's box on it. Dragging across the
+ * page with a mouse or a pen marks a new box, and a click or a tap moves the
+ * box there. The box itself is moved by dragging (mouse or finger) or with
+ * the arrow keys, and resized by its corner handle or with Shift and the
+ * arrow keys.
  */
 export function SignaturePlacementEditor({
     pdf,
     placement,
     onChange,
     disabled = false,
+    maxPageHeight,
 }: {
     pdf: LoadedPdf;
     placement: SignaturePlacement;
     onChange: (placement: SignaturePlacement) => void;
     disabled?: boolean;
+    /**
+     * A CSS length the page must fit under, so the whole page stays in view
+     * while the box is placed. Without it the page takes the full width.
+     */
+    maxPageHeight?: string;
 }) {
     const frame = useRef<HTMLDivElement>(null);
     const canvas = useRef<HTMLCanvasElement>(null);
@@ -100,6 +118,15 @@ export function SignaturePlacementEditor({
         startY: number;
         box: Box;
     } | null>(null);
+    // A press on the page itself: where it began, and the box being drawn.
+    const press = useRef<{
+        pointerId: number;
+        clientX: number;
+        clientY: number;
+        origin: { x: number; y: number };
+        drawing: boolean;
+    } | null>(null);
+    const [draft, setDraft] = useState<Box | null>(null);
 
     useLayoutEffect(() => {
         const element = frame.current;
@@ -179,6 +206,75 @@ export function SignaturePlacementEditor({
         if (drag.current?.pointerId === event.pointerId) drag.current = null;
     }
 
+    function pagePoint(event: ReactPointerEvent<HTMLElement>) {
+        const bounds = frame.current?.getBoundingClientRect();
+        if (!bounds?.width || !bounds.height) return null;
+        return {
+            x: (event.clientX - bounds.left) / bounds.width,
+            y: (event.clientY - bounds.top) / bounds.height,
+        };
+    }
+
+    function startPress(event: ReactPointerEvent<HTMLDivElement>) {
+        if (disabled || event.button > 0) return;
+        const origin = pagePoint(event);
+        if (!origin) return;
+        // A finger on the page scrolls the dialog; only its tap is used.
+        const drawing = event.pointerType !== "touch";
+        if (drawing) {
+            event.preventDefault();
+            event.currentTarget.setPointerCapture?.(event.pointerId);
+        }
+        press.current = {
+            pointerId: event.pointerId,
+            clientX: event.clientX,
+            clientY: event.clientY,
+            origin,
+            drawing,
+        };
+    }
+
+    function movePress(event: ReactPointerEvent<HTMLDivElement>) {
+        const current = press.current;
+        if (!current?.drawing || current.pointerId !== event.pointerId) return;
+        const point = pagePoint(event);
+        if (!point) return;
+        const travelled = Math.hypot(
+            event.clientX - current.clientX,
+            event.clientY - current.clientY,
+        );
+        if (draft || travelled >= CLICK_SLOP_PX) setDraft(boxBetween(current.origin, point));
+    }
+
+    function endPress(event: ReactPointerEvent<HTMLDivElement>) {
+        const current = press.current;
+        if (!current || current.pointerId !== event.pointerId) return;
+        press.current = null;
+        const travelled = Math.hypot(
+            event.clientX - current.clientX,
+            event.clientY - current.clientY,
+        );
+        if (draft) {
+            // A marked field: the signature fills it.
+            setDraft(null);
+            update(draft);
+        } else if (travelled < CLICK_SLOP_PX) {
+            // A click or a tap: the box moves there, keeping its size.
+            update({
+                width: placement.width,
+                height: placement.height,
+                x: current.origin.x - placement.width / 2,
+                y: current.origin.y - placement.height / 2,
+            });
+        }
+    }
+
+    function cancelPress(event: ReactPointerEvent<HTMLDivElement>) {
+        if (press.current?.pointerId !== event.pointerId) return;
+        press.current = null;
+        setDraft(null);
+    }
+
     function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
         if (disabled) return;
         const direction: Record<string, [number, number]> = {
@@ -217,46 +313,39 @@ export function SignaturePlacementEditor({
 
     return (
         <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                    <GlassIconButtonUI
-                        aria-label="Previous page"
-                        disabled={disabled || placement.page <= 1}
-                        onClick={() => turnTo(placement.page - 1)}
-                    >
-                        <ChevronLeft className="h-4 w-4" />
-                    </GlassIconButtonUI>
-                    <p className="text-sm tabular-nums text-gray-700" aria-live="polite">
-                        {`Page ${placement.page} of ${pdf.pageCount}`}
-                    </p>
-                    <GlassIconButtonUI
-                        aria-label="Next page"
-                        disabled={disabled || placement.page >= pdf.pageCount}
-                        onClick={() => turnTo(placement.page + 1)}
-                    >
-                        <ChevronRight className="h-4 w-4" />
-                    </GlassIconButtonUI>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                    {CORNERS.map(({ corner, label }) => (
-                        <PillButtonUI
-                            key={corner}
-                            tone="white"
-                            size="xs"
-                            disabled={disabled}
-                            onClick={() =>
-                                update(cornerPlacement(corner, pageSize))
-                            }
-                        >
-                            {label}
-                        </PillButtonUI>
-                    ))}
-                </div>
+            <div className="flex items-center justify-center gap-2">
+                <GlassIconButtonUI
+                    aria-label="Previous page"
+                    disabled={disabled || placement.page <= 1}
+                    onClick={() => turnTo(placement.page - 1)}
+                >
+                    <ChevronLeft className="h-4 w-4" />
+                </GlassIconButtonUI>
+                <p className="text-sm tabular-nums text-gray-700" aria-live="polite">
+                    {`Page ${placement.page} of ${pdf.pageCount}`}
+                </p>
+                <GlassIconButtonUI
+                    aria-label="Next page"
+                    disabled={disabled || placement.page >= pdf.pageCount}
+                    onClick={() => turnTo(placement.page + 1)}
+                >
+                    <ChevronRight className="h-4 w-4" />
+                </GlassIconButtonUI>
             </div>
             <div
                 ref={frame}
-                className="relative w-full select-none overflow-hidden rounded-lg bg-white ring-1 ring-gray-200"
-                style={{ aspectRatio: `${pageSize.width} / ${pageSize.height}` }}
+                data-testid="signature-page"
+                className={`relative mx-auto w-full select-none overflow-hidden rounded-lg bg-white ring-1 ring-gray-200 ${disabled ? "" : "cursor-crosshair"}`}
+                style={{
+                    aspectRatio: `${pageSize.width} / ${pageSize.height}`,
+                    maxWidth: maxPageHeight
+                        ? `calc(${maxPageHeight} * ${(pageSize.width / pageSize.height).toFixed(4)})`
+                        : undefined,
+                }}
+                onPointerDown={startPress}
+                onPointerMove={movePress}
+                onPointerUp={endPress}
+                onPointerCancel={cancelPress}
             >
                 <canvas
                     ref={canvas}
@@ -273,7 +362,7 @@ export function SignaturePlacementEditor({
                     role="group"
                     tabIndex={disabled ? -1 : 0}
                     aria-label="Signature position. Move it with the arrow keys, resize it with Shift and the arrow keys."
-                    className="absolute cursor-move touch-none rounded-sm bg-white/70 outline-none ring-2 ring-blue-500 focus-visible:ring-4 focus-visible:ring-blue-500/60"
+                    className={`absolute cursor-move touch-none rounded-sm bg-white/70 outline-none ring-2 ring-blue-500 focus-visible:ring-4 focus-visible:ring-blue-500/60 ${draft ? "opacity-40" : ""}`}
                     style={{
                         left: `${placement.x * 100}%`,
                         top: `${placement.y * 100}%`,
@@ -304,9 +393,22 @@ export function SignaturePlacementEditor({
                         <span className="h-3.5 w-3.5 rounded-full border-2 border-white bg-blue-600 shadow" />
                     </span>
                 </div>
+                {draft ? (
+                    <div
+                        aria-hidden="true"
+                        data-testid="signature-draft"
+                        className="pointer-events-none absolute rounded-sm border-2 border-dashed border-blue-600 bg-blue-500/10"
+                        style={{
+                            left: `${draft.x * 100}%`,
+                            top: `${draft.y * 100}%`,
+                            width: `${draft.width * 100}%`,
+                            height: `${draft.height * 100}%`,
+                        }}
+                    />
+                ) : null}
             </div>
             <p className="text-xs text-gray-500">
-                Drag the box to where the signature belongs, and pull its corner to resize it.
+                Drag across the page to mark where the signature goes, or tap the page to move the box there. The box can be dragged, and its corner pulled to resize it.
             </p>
         </div>
     );
