@@ -368,8 +368,8 @@ function ProjectMemorySkeleton() {
     return (
         <div className="space-y-4" aria-label="Loading project memory">
             <div className="space-y-2">
-                <div className="h-3 w-full max-w-xl animate-pulse rounded bg-gray-100" />
-                <div className="h-3 w-40 animate-pulse rounded bg-gray-100" />
+                <div className="h-3 w-full max-w-xl animate-pulse rounded bg-gray-200" />
+                <div className="h-3 w-40 animate-pulse rounded bg-gray-200" />
             </div>
             <div className="h-80 animate-pulse rounded-2xl bg-app-surface" />
         </div>

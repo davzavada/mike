@@ -229,7 +229,11 @@ function WebSearchCard({ store }: { store: WebSearchStore }) {
       {
         value: "provider",
         label: provider.label,
-        description: `${provider.runs} runs the search. Billed to ${store.owner} ${provider.key} API key.`,
+        // Whole sentences, so each can be translated.
+        description:
+          store.owner === "your"
+            ? `${provider.runs} runs the search. Billed to your ${provider.key} API key.`
+            : `${provider.runs} runs the search. Billed to the organization's ${provider.key} API key.`,
       },
       ...SEARCH_SERVICE_OPTIONS,
       OFF_OPTION,
@@ -261,7 +265,9 @@ function WebSearchCard({ store }: { store: WebSearchStore }) {
         {loadError ? (
           <SettingsRow>
             <p className="text-sm text-red-600" role="alert">
-              Could not load {store.owner} web search settings.
+              {store.owner === "your"
+                ? "Could not load your web search settings."
+                : "Could not load the organization's web search settings."}
             </p>
             <PillButtonUI
               tone="white"

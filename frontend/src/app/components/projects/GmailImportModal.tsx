@@ -208,7 +208,7 @@ export function GmailImportModal({
                                     <span className="mt-0.5 h-4 w-4 shrink-0 animate-pulse rounded bg-gray-200" />
                                     <span className="flex-1 space-y-1.5">
                                         <span className="block h-3 w-3/5 animate-pulse rounded bg-gray-200" />
-                                        <span className="block h-2.5 w-2/5 animate-pulse rounded bg-gray-100" />
+                                        <span className="block h-2.5 w-2/5 animate-pulse rounded bg-gray-200" />
                                     </span>
                                 </li>
                             ))}

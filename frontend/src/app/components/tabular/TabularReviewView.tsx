@@ -1998,7 +1998,7 @@ export function TRView({ reviewId, projectId }: Props) {
                                             }
                                         />
                                         {loading ? (
-                                            <div className="h-7 w-28 animate-pulse rounded-full bg-gray-100" />
+                                            <div className="h-7 w-28 animate-pulse rounded-full bg-gray-200" />
                                         ) : (
                                             <TabPillButtonUI
                                                 onClick={openAddColumns}

@@ -180,7 +180,7 @@ describe("CaseView", () => {
             ],
         };
 
-        it("shows a spinner, not an empty body, while the text loads", () => {
+        it("holds the place of the text, not an empty body, while it loads", () => {
             render(<CaseView document={saved} isLoading />);
             expect(
                 screen.getByRole("status", { name: "Loading document" }),

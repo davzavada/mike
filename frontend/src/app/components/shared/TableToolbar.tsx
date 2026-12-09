@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useSyncExternalStore } from "react";
+import React, { useEffect, useRef, useSyncExternalStore } from "react";
 import { Settings2 } from "lucide-react";
 import { cn } from "@/app/lib/utils";
 import {
@@ -13,6 +13,8 @@ import {
 } from "@mike/ui";
 
 const DESKTOP_QUERY = "(min-width: 768px)";
+// Room left beside the active tab, so the next one peeks in.
+const ACTIVE_TAB_MARGIN = 24;
 
 function subscribeToDesktopQuery(onStoreChange: () => void) {
     if (typeof window === "undefined") return () => {};
@@ -59,6 +61,25 @@ export function TableToolbar<T extends string>({
     className,
 }: Props<T>) {
     const hasItems = items.length > 0;
+    const stripRef = useRef<HTMLDivElement>(null);
+
+    // On a phone the strip scrolls: bring the active tab inside it, so a tab
+    // opened from a link is not left beyond the edge. Only the strip moves;
+    // scrollIntoView would also scroll the page.
+    useEffect(() => {
+        const strip = stripRef.current;
+        if (!strip || active === undefined) return;
+        const pill = [...strip.querySelectorAll<HTMLElement>("[data-toolbar-tab]")]
+            .find((element) => element.dataset.toolbarTab === active);
+        if (!pill) return;
+        const frame = strip.getBoundingClientRect();
+        const box = pill.getBoundingClientRect();
+        if (box.left < frame.left) {
+            strip.scrollLeft -= frame.left - box.left + ACTIVE_TAB_MARGIN;
+        } else if (box.right > frame.right) {
+            strip.scrollLeft += box.right - frame.right + ACTIVE_TAB_MARGIN;
+        }
+    }, [active]);
     const isDesktop = useSyncExternalStore(
         subscribeToDesktopQuery,
         getDesktopSnapshot,
@@ -78,12 +99,20 @@ export function TableToolbar<T extends string>({
                 )}
             >
                 {(leading || hasItems) && (
-                    <div className="-my-2 flex min-w-0 flex-1 items-center gap-1.5 py-2">
+                    // On a phone four tabs do not fit: they scroll sideways
+                    // there, each on one line. From md up nothing is
+                    // clipped, so a menu or a focus ring can reach outside.
+                    <div
+                        ref={stripRef}
+                        className="-my-2 flex min-w-0 flex-1 items-center gap-1.5 py-2 max-md:-mx-1 max-md:overflow-x-auto max-md:px-1 max-md:[scrollbar-width:none] max-md:[-ms-overflow-style:none] max-md:[&::-webkit-scrollbar]:hidden"
+                    >
                         {leading}
                         {items.map((item) => (
                             <TabPillButtonUI
                                 key={item.id}
                                 active={active === item.id}
+                                data-toolbar-tab={item.id}
+                                className="shrink-0 whitespace-nowrap"
                                 onClick={() => onChange?.(item.id)}
                             >
                                 {item.label}

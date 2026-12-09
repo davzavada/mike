@@ -139,6 +139,8 @@
 .dark .border-white\/30,
 .dark .border-white\/20 { border-color: rgba(255, 255, 255, 0.12); }
 .dark .ring-white\/70 { --tw-ring-color: rgba(255, 255, 255, 0.12); }
+/* A ring drawn as an outline keeps the tone its border twin has above. */
+.dark .ring-gray-200 { --tw-ring-color: #2e2e2e; }
 
 .dark .hover\:bg-white:hover,
 .dark .hover\:bg-gray-50:hover { background-color: #1f1f1f; }

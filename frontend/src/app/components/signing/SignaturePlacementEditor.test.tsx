@@ -310,6 +310,37 @@ describe("SignaturePlacementEditor", () => {
         expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
     });
 
+    it("shimmers until the page is drawn, and again while the next one is", async () => {
+        const { renderPage } = setup();
+
+        expect(screen.getByTestId("signature-page-loading")).toBeInTheDocument();
+        expect(screen.getByRole("img", { name: "Page 2" })).toHaveAttribute("aria-busy", "true");
+        await waitFor(() =>
+            expect(screen.queryByTestId("signature-page-loading")).not.toBeInTheDocument(),
+        );
+
+        let finish: (size: { width: number; height: number }) => void = () => undefined;
+        renderPage.mockReturnValueOnce(
+            new Promise((resolve) => {
+                finish = resolve;
+            }),
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+        expect(screen.getByTestId("signature-page-loading")).toBeInTheDocument();
+        finish({ width: 600, height: 800 });
+        await waitFor(() =>
+            expect(screen.queryByTestId("signature-page-loading")).not.toBeInTheDocument(),
+        );
+        expect(screen.getByRole("img", { name: "Page 3" })).toHaveAttribute("aria-busy", "false");
+    });
+
+    it("does not shimmer over the message when the page cannot be drawn", async () => {
+        setup({ fail: true });
+
+        await screen.findByText(/^This page could not be drawn\./);
+        expect(screen.queryByTestId("signature-page-loading")).not.toBeInTheDocument();
+    });
+
     it("still places the signature when the page cannot be drawn", async () => {
         const { last } = setup({ fail: true });
 

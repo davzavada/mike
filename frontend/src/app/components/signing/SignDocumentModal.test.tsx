@@ -175,6 +175,29 @@ describe("SignDocumentModal", () => {
         expect(getDocumentPdfForSigning).not.toHaveBeenCalled();
     });
 
+    it("holds the place of the page while the document, then its pages, load", async () => {
+        let deliver: (bytes: ArrayBuffer) => void = () => undefined;
+        vi.mocked(getDocumentPdfForSigning).mockReturnValue(
+            new Promise((resolve) => {
+                deliver = resolve;
+            }),
+        );
+        setup();
+
+        // Before anything is known the dialog already has its two columns.
+        expect(screen.getByRole("status", { name: "Preparing the document" })).toBeInTheDocument();
+
+        // The options are usable while the pages are still on their way.
+        const pages = await screen.findByRole("status", { name: "Loading the pages" });
+        expect(pages.style.aspectRatio).toBe("595 / 842");
+        expect(screen.getByLabelText("Certificate password")).toBeInTheDocument();
+        expect(screen.queryByRole("status", { name: "Preparing the document" })).not.toBeInTheDocument();
+
+        deliver(new ArrayBuffer(4));
+        await ready();
+        expect(screen.queryByRole("status", { name: "Loading the pages" })).not.toBeInTheDocument();
+    });
+
     it("says why when the document cannot be prepared", async () => {
         vi.mocked(getSigningSettings).mockResolvedValue(settings());
         vi.mocked(getDocumentSigningState).mockRejectedValue(

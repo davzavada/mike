@@ -172,14 +172,14 @@ function MfaSettingsSkeleton() {
     <div className="flex items-center justify-between gap-3 p-4">
       <div className="min-w-0 flex-1 space-y-1">
         <div>
-          <div className="h-4 w-36 animate-pulse rounded bg-gray-100" />
+          <div className="h-4 w-36 animate-pulse rounded bg-gray-200" />
         </div>
         <div className="space-y-1.5 pt-1">
-          <div className="h-3 w-full max-w-md animate-pulse rounded bg-gray-100" />
-          <div className="h-3 w-3/4 max-w-sm animate-pulse rounded bg-gray-100" />
+          <div className="h-3 w-full max-w-md animate-pulse rounded bg-gray-200" />
+          <div className="h-3 w-3/4 max-w-sm animate-pulse rounded bg-gray-200" />
         </div>
       </div>
-      <div className="h-9 w-20 shrink-0 animate-pulse rounded-lg bg-gray-100" />
+      <div className="h-9 w-20 shrink-0 animate-pulse rounded-lg bg-gray-200" />
     </div>
   );
 }

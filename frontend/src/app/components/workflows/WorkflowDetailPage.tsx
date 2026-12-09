@@ -1142,21 +1142,21 @@ function AssistantWorkflowEditorSkeleton() {
       <div className="mx-4 mb-2 min-h-0 min-w-0 flex-1 md:mx-8 md:mb-3">
         <div className={`h-full px-5 py-4 ${EDITOR_SURFACE_CLASS}`}>
           <div className="space-y-3">
-            <div className="h-3 w-24 animate-pulse rounded bg-gray-100" />
-            <div className="h-3 w-5/6 animate-pulse rounded bg-gray-100" />
-            <div className="h-3 w-3/4 animate-pulse rounded bg-gray-100" />
-            <div className="h-3 w-4/5 animate-pulse rounded bg-gray-100" />
+            <div className="h-3 w-24 animate-pulse rounded bg-gray-200" />
+            <div className="h-3 w-5/6 animate-pulse rounded bg-gray-200" />
+            <div className="h-3 w-3/4 animate-pulse rounded bg-gray-200" />
+            <div className="h-3 w-4/5 animate-pulse rounded bg-gray-200" />
           </div>
           <div className="mt-8 space-y-3">
-            <div className="h-3 w-28 animate-pulse rounded bg-gray-100" />
-            <div className="h-3 w-11/12 animate-pulse rounded bg-gray-100" />
-            <div className="h-3 w-2/3 animate-pulse rounded bg-gray-100" />
-            <div className="h-3 w-10/12 animate-pulse rounded bg-gray-100" />
+            <div className="h-3 w-28 animate-pulse rounded bg-gray-200" />
+            <div className="h-3 w-11/12 animate-pulse rounded bg-gray-200" />
+            <div className="h-3 w-2/3 animate-pulse rounded bg-gray-200" />
+            <div className="h-3 w-10/12 animate-pulse rounded bg-gray-200" />
           </div>
           <div className="mt-8 space-y-3">
-            <div className="h-3 w-20 animate-pulse rounded bg-gray-100" />
-            <div className="h-3 w-4/6 animate-pulse rounded bg-gray-100" />
-            <div className="h-3 w-5/6 animate-pulse rounded bg-gray-100" />
+            <div className="h-3 w-20 animate-pulse rounded bg-gray-200" />
+            <div className="h-3 w-4/6 animate-pulse rounded bg-gray-200" />
+            <div className="h-3 w-5/6 animate-pulse rounded bg-gray-200" />
           </div>
         </div>
       </div>

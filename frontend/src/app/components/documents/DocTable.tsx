@@ -373,7 +373,7 @@ function ProjectTableLoadingHeader({ showCreator }: { showCreator: boolean }) {
                 header
                 widthClassName={DOC_NAME_COL_W}
             >
-                <div className="mr-3 h-2.5 w-2.5 rounded bg-gray-100 animate-pulse" />
+                <div className="mr-3 h-2.5 w-2.5 rounded bg-gray-200 animate-pulse" />
                 <span className="mr-1">Name</span>
             </TableStickyCell>
             <TableHeaderCell className="doc-col-type ml-auto flex w-20 items-center gap-1 max-sm:hidden">
@@ -405,19 +405,19 @@ function ProjectTableLoading({ showCreator }: { showCreator: boolean }) {
                 <div key={i} className="flex h-10 min-w-max items-center pr-3">
                     <div className={`${DOC_TABLE_STICKY_CELL_CLASS} sticky left-0 z-[60] ${DOC_NAME_COL_W} py-2 pl-3 pr-2`}>
                         <div className="flex min-w-0 items-center">
-                            <div className="mr-3 h-2.5 w-2.5 shrink-0 rounded bg-gray-100 animate-pulse" />
-                            <div className="mr-2 h-4 w-4 shrink-0 rounded bg-gray-100 animate-pulse" />
+                            <div className="mr-3 h-2.5 w-2.5 shrink-0 rounded bg-gray-200 animate-pulse" />
+                            <div className="mr-2 h-4 w-4 shrink-0 rounded bg-gray-200 animate-pulse" />
                             <div
-                                className="h-3.5 min-w-0 flex-1 rounded bg-gray-100 animate-pulse"
+                                className="h-3.5 min-w-0 flex-1 rounded bg-gray-200 animate-pulse"
                                 style={{ maxWidth: `${160 + i * 20}px` }}
                             />
                         </div>
                     </div>
                     <div className="doc-col-type ml-auto w-20 shrink-0 max-sm:hidden">
-                        <div className="h-3 w-8 rounded bg-gray-100 animate-pulse" />
+                        <div className="h-3 w-8 rounded bg-gray-200 animate-pulse" />
                     </div>
                     <div className="doc-col-size w-24 shrink-0">
-                        <div className="h-3 w-12 rounded bg-gray-100 animate-pulse" />
+                        <div className="h-3 w-12 rounded bg-gray-200 animate-pulse" />
                     </div>
                     {showCreator && (
                         <div className="doc-col-creator w-32 shrink-0">
@@ -425,10 +425,10 @@ function ProjectTableLoading({ showCreator }: { showCreator: boolean }) {
                         </div>
                     )}
                     <div className="doc-col-created w-32 shrink-0">
-                        <div className="h-3 w-16 rounded bg-gray-100 animate-pulse" />
+                        <div className="h-3 w-16 rounded bg-gray-200 animate-pulse" />
                     </div>
                     <div className="doc-col-updated w-32 shrink-0">
-                        <div className="h-3 w-16 rounded bg-gray-100 animate-pulse" />
+                        <div className="h-3 w-16 rounded bg-gray-200 animate-pulse" />
                     </div>
                     <div className="w-8 shrink-0" />
                 </div>

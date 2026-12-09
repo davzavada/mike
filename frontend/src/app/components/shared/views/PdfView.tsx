@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, ZoomIn, ZoomOut } from "lucide-react";
+import { ZoomIn, ZoomOut } from "lucide-react";
 import {
     useFetchSingleDoc,
     type DocResult,
@@ -17,6 +17,7 @@ import { createPdfQuoteMatcher, normalizePdfQuoteText } from "./pdfQuoteSearch";
 import { orderTextItemLines, type TextItemGeometry } from "./pdfTextOrder";
 import { LIQUID_GLASS_TRANSLUCENT_CLASS } from "@mike/ui";
 import { viewRoundingClass, type ViewRounding } from "./viewRounding";
+import { DocumentLoadingSkeleton } from "./DocumentLoadingSkeleton";
 
 interface Props {
     doc: { document_id: string; version_id?: string | null } | null;
@@ -35,6 +36,8 @@ interface Props {
 type QuoteEntry = { page?: number; quote: string };
 
 const SIDE_PADDING = 20;
+const PAGE_CLASS = "shadow-md";
+const PAGE_WAITING_CLASS = `${PAGE_CLASS} bg-white animate-pulse motion-reduce:animate-none`;
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 3.0;
 const ZOOM_STEP = 0.25;
@@ -271,6 +274,11 @@ export function PdfView({
     );
     const documentError =
         error ?? (pdfLoadError?.result === result ? pdfLoadError?.message : null);
+    // Fetching the bytes is only the first wait: PDF.js still has to open the
+    // file before the first sheet exists.
+    const preparing =
+        !documentError &&
+        (loading || (result?.type === "pdf" && numPages === 0));
 
     // Track container width via ResizeObserver so re-renders fire on resize
     useEffect(() => {
@@ -473,7 +481,8 @@ export function PdfView({
                 wrapper.style.width = `${viewport.width}px`;
                 wrapper.style.height = `${viewport.height}px`;
                 wrapper.dataset.page = String(pageNum);
-                wrapper.className = "shadow-md";
+                // The sheet shimmers in its final size until its page is painted.
+                wrapper.className = PAGE_WAITING_CLASS;
                 const canvas = document.createElement("canvas");
                 canvas.width = 0;
                 canvas.height = 0;
@@ -498,7 +507,10 @@ export function PdfView({
                                 canvas.width = viewport.width;
                                 canvas.height = viewport.height;
                                 const ctx = canvas.getContext("2d");
-                                if (!ctx) return;
+                                if (!ctx) {
+                                    wrapper.className = PAGE_CLASS;
+                                    return;
+                                }
 
                                 const task = page.render({
                                     canvas,
@@ -509,8 +521,10 @@ export function PdfView({
                                 try {
                                     await task.promise;
                                     if (isStale()) return;
+                                    wrapper.className = PAGE_CLASS;
                                 } catch (e: unknown) {
                                     if (isStale()) return;
+                                    wrapper.className = PAGE_CLASS;
                                     if (
                                         (e as { name?: string })?.name !==
                                         "RenderingCancelledException"
@@ -852,11 +866,6 @@ export function PdfView({
                 data-document-scroll-viewport
                 className="flex-1 overflow-auto px-3 pt-5 pb-3 [scrollbar-gutter:stable]"
             >
-                {loading && (
-                    <div className="flex h-full items-center justify-center">
-                        <Loader2 className="h-7 w-7 animate-spin text-gray-400" />
-                    </div>
-                )}
                 {documentError && (
                     <div className="flex h-full items-center justify-center">
                         <p className="text-sm text-red-500">{documentError}</p>
@@ -864,6 +873,12 @@ export function PdfView({
                 )}
                 <div ref={containerRef} />
             </div>
+            {/* Laid over the viewport, so the sheets below are measured and
+                scrolled to as if it were not there. Its side padding puts
+                the sheet about where a page fitted to the panel lands. */}
+            {preparing && (
+                <DocumentLoadingSkeleton className="absolute inset-0 px-6" />
+            )}
             {numPages > 0 && (
                 <>
                     {/* Page counter — bottom left */}

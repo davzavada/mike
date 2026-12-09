@@ -731,7 +731,7 @@ export function ProjectsOverview() {
                                     bgClassName="bg-transparent"
                                 >
                                     <SkeletonCheckbox />
-                                    <div className="mr-2 h-4 w-4 shrink-0 rounded bg-gray-100 animate-pulse" />
+                                    <div className="mr-2 h-4 w-4 shrink-0 rounded bg-gray-200 animate-pulse" />
                                     <SkeletonLine className="h-3.5 w-48" />
                                 </TableStickyCell>
                                 <TableCell className="ml-auto w-32">

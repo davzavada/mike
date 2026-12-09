@@ -937,7 +937,7 @@ function WorkflowTable({
                 <SkeletonLine className="w-16" />
               </TableCell>
               <div className="flex w-8 shrink-0 justify-end">
-                <div className="h-6 w-6 rounded bg-gray-100 animate-pulse" />
+                <div className="h-6 w-6 rounded bg-gray-200 animate-pulse" />
               </div>
             </TableRow>
           ))}
@@ -1375,7 +1375,7 @@ function AddonTable({
                 <SkeletonLine className="h-3.5 w-48" />
               </TableStickyCell>
               <TableCell className="ml-auto flex w-28 items-center">
-                <div className="mr-1.5 h-4 w-4 shrink-0 rounded bg-gray-100 animate-pulse" />
+                <div className="mr-1.5 h-4 w-4 shrink-0 rounded bg-gray-200 animate-pulse" />
                 <SkeletonLine className="w-14" />
               </TableCell>
               <TableCell className="w-52">

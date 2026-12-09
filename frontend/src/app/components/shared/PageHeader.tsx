@@ -660,7 +660,7 @@ function BreadcrumbItem({
             className={cn(
                 // The height of a line of the title, so the header does not
                 // shift when the name arrives.
-                "h-5 rounded bg-gray-100 animate-pulse",
+                "h-5 rounded bg-gray-200 animate-pulse",
                 item.skeletonClassName ?? "w-32",
             )}
         />

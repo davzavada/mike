@@ -898,11 +898,11 @@ export function AccessEditor({
                                 className="grid grid-cols-[minmax(0,1fr)_5rem_1.5rem] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_5rem_1.5rem] items-center gap-x-3 gap-y-0 sm:gap-y-3 rounded-lg px-2 py-2"
                             >
                                 <div className="flex min-w-0 items-center gap-2">
-                                    <div className="h-5 w-5 shrink-0 animate-pulse rounded-full bg-gray-100" />
-                                    <div className="h-3 w-20 animate-pulse rounded bg-gray-100" />
+                                    <div className="h-5 w-5 shrink-0 animate-pulse rounded-full bg-gray-200" />
+                                    <div className="h-3 w-20 animate-pulse rounded bg-gray-200" />
                                 </div>
-                                <div className="col-span-full row-start-2 ml-7 h-3 w-28 animate-pulse rounded bg-gray-100 sm:col-auto sm:row-auto sm:ml-0" />
-                                <div className="h-4 w-12 animate-pulse rounded-full bg-gray-100" />
+                                <div className="col-span-full row-start-2 ml-7 h-3 w-28 animate-pulse rounded bg-gray-200 sm:col-auto sm:row-auto sm:ml-0" />
+                                <div className="h-4 w-12 animate-pulse rounded-full bg-gray-200" />
                                 <div className="h-6 w-6" />
                             </div>
                         ))}

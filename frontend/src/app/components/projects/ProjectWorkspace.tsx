@@ -216,8 +216,8 @@ export function ProjectWorkspaceProvider({
     const [grantsUnavailable, setGrantsUnavailable] = useState(false);
     const [projectReloadToken, setProjectReloadToken] = useState(0);
     const [projectDetailsOpen, setProjectDetailsOpen] = useState(false);
-    // The sidebar's "View details" opens the dialog read-only even for a
-    // manager; its "Edit project" and the header's item open it editable.
+    // The sidebar's "View details" opens the dialog read-only even for an
+    // admin; its "Edit project" and the header's item open it editable.
     const [projectDetailsReadOnly, setProjectDetailsReadOnly] =
         useState(false);
     // A request from the sidebar's project menu, waiting for the project

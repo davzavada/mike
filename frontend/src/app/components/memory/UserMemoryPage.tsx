@@ -171,7 +171,7 @@ function WorkspaceMemory({
             >
               <div className="space-y-2">
                 <div className="h-4 w-36 animate-pulse rounded bg-gray-200" />
-                <div className="h-3 w-72 max-w-full animate-pulse rounded bg-gray-100" />
+                <div className="h-3 w-72 max-w-full animate-pulse rounded bg-gray-200" />
               </div>
               <div className="h-5 w-9 animate-pulse rounded-full bg-gray-200" />
             </div>
@@ -369,7 +369,7 @@ function MemoryEditorSkeleton() {
     <div className="space-y-3" aria-label="Loading memory editor">
       <div className="space-y-2">
         <div className="h-7 w-36 animate-pulse rounded bg-gray-200" />
-        <div className="h-3 w-full max-w-xl animate-pulse rounded bg-gray-100" />
+        <div className="h-3 w-full max-w-xl animate-pulse rounded bg-gray-200" />
       </div>
       <div className="h-96 animate-pulse rounded-2xl bg-app-surface" />
     </div>

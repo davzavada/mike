@@ -65,7 +65,7 @@ export function ProjectPickerModal({
                 {loading ? (
                     <div className="space-y-px">
                         <div className="flex items-center rounded-md px-2 py-2">
-                            <div className="h-3 w-14 rounded bg-gray-100 animate-pulse" />
+                            <div className="h-3 w-14 rounded bg-gray-200 animate-pulse" />
                         </div>
                         {[65, 45, 80, 55, 70].map((w, i) => (
                             <div
@@ -73,9 +73,9 @@ export function ProjectPickerModal({
                                 className="flex items-center gap-2 rounded-md px-2 py-2"
                             >
                                 <div className="h-2.5 w-2.5 rounded border border-gray-200 shrink-0" />
-                                <div className="h-3.5 w-3.5 rounded bg-gray-100 animate-pulse shrink-0" />
+                                <div className="h-3.5 w-3.5 rounded bg-gray-200 animate-pulse shrink-0" />
                                 <div
-                                    className="h-3 rounded bg-gray-100 animate-pulse"
+                                    className="h-3 rounded bg-gray-200 animate-pulse"
                                     style={{ width: `${w}%` }}
                                 />
                             </div>

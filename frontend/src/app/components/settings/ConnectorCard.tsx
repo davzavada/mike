@@ -102,9 +102,9 @@ export function ConnectorCardSkeleton() {
     <div aria-hidden="true" className="min-w-0">
       <GlassCardUI>
         <div className="flex items-center gap-3 px-4 py-3">
-          <div className="h-9 w-9 shrink-0 animate-pulse rounded-lg bg-gray-100" />
+          <div className="h-9 w-9 shrink-0 animate-pulse rounded-lg bg-gray-200" />
           <SkeletonLine className="w-28" />
-          <div className="ml-auto h-6 w-11 shrink-0 animate-pulse rounded-full bg-gray-100" />
+          <div className="ml-auto h-6 w-11 shrink-0 animate-pulse rounded-full bg-gray-200" />
         </div>
       </GlassCardUI>
     </div>

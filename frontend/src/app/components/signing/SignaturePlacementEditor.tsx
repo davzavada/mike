@@ -111,6 +111,9 @@ export function SignaturePlacementEditor({
     const [pageSize, setPageSize] = useState<PageSize>(DEFAULT_PAGE_SIZE);
     const [frameWidth, setFrameWidth] = useState(0);
     const [renderFailed, setRenderFailed] = useState(false);
+    // The page the canvas shows. Until it is the one asked for, the frame
+    // shimmers instead of showing a blank sheet or the page before.
+    const [paintedPage, setPaintedPage] = useState<number | null>(null);
     const drag = useRef<{
         mode: "move" | "resize";
         pointerId: number;
@@ -148,6 +151,7 @@ export function SignaturePlacementEditor({
             .then((size) => {
                 if (cancelled) return;
                 setRenderFailed(false);
+                setPaintedPage(placement.page);
                 setPageSize((current) =>
                     current.width === size.width && current.height === size.height
                         ? current
@@ -161,6 +165,8 @@ export function SignaturePlacementEditor({
             cancelled = true;
         };
     }, [pdf, placement.page, frameWidth]);
+
+    const pageLoading = !renderFailed && paintedPage !== placement.page;
 
     const update = (box: Box) => onChange({ page: placement.page, ...clampBox(box) });
 
@@ -351,10 +357,19 @@ export function SignaturePlacementEditor({
                     ref={canvas}
                     role="img"
                     aria-label={`Page ${placement.page}`}
+                    aria-busy={pageLoading}
                     className="absolute inset-0 h-full w-full"
                 />
+                {pageLoading ? (
+                    <div
+                        data-testid="signature-page-loading"
+                        aria-hidden="true"
+                        className="absolute inset-0 animate-pulse bg-app-surface"
+                    />
+                ) : null}
                 {renderFailed ? (
-                    <p className="absolute inset-0 flex items-center justify-center px-4 text-center text-sm text-gray-500">
+                    // Opaque, so a half-painted page does not show through.
+                    <p className="absolute inset-0 flex items-center justify-center bg-white px-4 text-center text-sm text-gray-500">
                         This page could not be drawn. The signature is still placed where the box is.
                     </p>
                 ) : null}

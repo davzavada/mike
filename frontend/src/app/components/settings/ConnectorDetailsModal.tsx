@@ -255,8 +255,8 @@ function ToolListSkeleton({ count }: { count: number }) {
                     <div key={index} className="px-3 py-3">
                         <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
                             <div className="h-5 w-5" />
-                            <div className="h-3.5 w-full max-w-[220px] animate-pulse rounded bg-gray-100" />
-                            <div className="h-4 w-7 animate-pulse rounded-full bg-gray-100" />
+                            <div className="h-3.5 w-full max-w-[220px] animate-pulse rounded bg-gray-200" />
+                            <div className="h-4 w-7 animate-pulse rounded-full bg-gray-200" />
                         </div>
                     </div>
                 ))}

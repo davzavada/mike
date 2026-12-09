@@ -230,7 +230,7 @@ export function MemberDepartureDialog({
               <SkeletonLine className="w-32" />
               <SkeletonLine className="w-3/4" />
               <SkeletonLine className="w-24" />
-              <span className="block h-10 w-full animate-pulse rounded-xl bg-gray-100" />
+              <span className="block h-10 w-full animate-pulse rounded-xl bg-gray-200" />
             </div>
             <div className="space-y-2">
               <SkeletonLine className="w-24" />

@@ -247,10 +247,12 @@ export function TableSortFilter({
     );
 }
 
+// gray-200, as in the sidebar: gray-100 is the page's own tone, and a table
+// sits directly on the page, so its loading rows could not be seen.
 export function SkeletonLine({ className }: { className?: string }) {
     return (
         <div
-            className={cn("h-3 rounded bg-gray-100 animate-pulse", className)}
+            className={cn("h-3 rounded bg-gray-200 animate-pulse", className)}
         />
     );
 }
@@ -260,7 +262,7 @@ export function SkeletonCheckbox({ className }: { className?: string }) {
         <div
             aria-hidden="true"
             className={cn(
-                "mr-3 h-2.5 w-2.5 shrink-0 rounded bg-gray-100 animate-pulse",
+                "mr-3 h-2.5 w-2.5 shrink-0 rounded bg-gray-200 animate-pulse",
                 className,
             )}
         />
