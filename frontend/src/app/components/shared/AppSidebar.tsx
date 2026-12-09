@@ -54,18 +54,29 @@ import {
     SettingsSkeuoIcon,
     SignOutSkeuoIcon,
 } from "@/app/components/shared/AppSidebarSkeuoIcons";
-import { listProjectsPage } from "@/app/lib/mikeApi";
+import { getProject, listProjectsPage } from "@/app/lib/mikeApi";
 import { notifyError } from "@/app/lib/userFacingError";
 import { useAssignLatest } from "@/app/hooks/useLatestRef";
 import type { Project } from "@/app/components/shared/types";
 import { cn } from "@/app/lib/utils";
 import {
+    MAX_PINNED_PROJECTS,
     SIDEBAR_ITEM_LABELS,
     getServerSidebarPreference,
     getSidebarPreference,
+    saveSidebarPreference,
     subscribeSidebarPreference,
+    withProjectPinned,
     type SidebarNavId,
 } from "@/app/lib/sidebarPreference";
+import {
+    listenForProjectRemoved,
+    openProjectAction,
+} from "@/app/lib/projectActions";
+import {
+    pinnedProjectIdsToFetch,
+    sidebarProjectRows,
+} from "@/app/lib/sidebarProjectList";
 import { organizationAreaName } from "@/app/lib/organizationAreaName";
 import { useAssistantHistoryStatuses } from "@/app/hooks/useAssistantHistoryStatuses";
 import { useSidebarHistory } from "@/app/hooks/useSidebarHistory";
@@ -109,6 +120,10 @@ const recentProjectsCache = new Map<
     string,
     { projects: Project[]; hasMore: boolean }
 >();
+// Pinned projects the recent list does not include, fetched one by one, per
+// account; null for one that could not be opened (deleted, no access).
+const pinnedProjectsCache = new Map<string, Map<string, Project | null>>();
+const NO_PINNED_PROJECTS: ReadonlyMap<string, Project | null> = new Map();
 
 interface AppSidebarProps {
     isOpen: boolean;
@@ -347,6 +362,99 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
         };
     }, [recentProjectsAttempt, userId, projectsCacheKey, workspaceParam]);
 
+    const pinnedProjectIds = sidebarPreference.pinnedProjects;
+    // Whose lookup the state holds: another account starts from its own.
+    const [pinnedLookupState, setPinnedLookupState] = useState<{
+        userId: string | null;
+        lookup: ReadonlyMap<string, Project | null>;
+    }>({ userId: null, lookup: NO_PINNED_PROJECTS });
+    const pinnedLookup =
+        pinnedLookupState.userId === userId
+            ? pinnedLookupState.lookup
+            : ((userId ? pinnedProjectsCache.get(userId) : undefined) ??
+              NO_PINNED_PROJECTS);
+    const setPinnedLookup = useCallback(
+        (lookup: ReadonlyMap<string, Project | null>) =>
+            setPinnedLookupState({ userId, lookup }),
+        [userId],
+    );
+    // Pinned projects outside the loaded recent page are fetched on their
+    // own, once, after that page (which usually has them) has arrived.
+    useEffect(() => {
+        if (!userId || !displayedRecentProjects) return;
+        const missing = pinnedProjectIdsToFetch(
+            displayedRecentProjects,
+            pinnedProjectIds,
+            pinnedLookup,
+        );
+        if (missing.length === 0) return;
+        let cancelled = false;
+        void Promise.allSettled(missing.map((id) => getProject(id))).then(
+            (results) => {
+                if (cancelled) return;
+                const cache = new Map(pinnedProjectsCache.get(userId));
+                results.forEach((result, index) => {
+                    // A pin that cannot be opened is left out quietly; it is
+                    // still listed in Settings' stored value until unpinned.
+                    cache.set(
+                        missing[index],
+                        result.status === "fulfilled" ? result.value : null,
+                    );
+                });
+                pinnedProjectsCache.set(userId, cache);
+                setPinnedLookup(cache);
+            },
+        );
+        return () => {
+            cancelled = true;
+        };
+    }, [
+        displayedRecentProjects,
+        pinnedLookup,
+        pinnedProjectIds,
+        setPinnedLookup,
+        userId,
+    ]);
+
+    const toggleProjectPinned = useCallback((projectId: string) => {
+        const current = getSidebarPreference();
+        saveSidebarPreference(
+            withProjectPinned(
+                current,
+                projectId,
+                !current.pinnedProjects.includes(projectId),
+            ),
+        );
+    }, []);
+
+    // A project deleted from its workspace leaves the list, and its pin.
+    useEffect(
+        () =>
+            listenForProjectRemoved((projectId) => {
+                const without = (projects: Project[]) =>
+                    projects.filter((project) => project.id !== projectId);
+                setRecentProjects((current) =>
+                    current ? without(current) : current,
+                );
+                for (const [key, cached] of recentProjectsCache) {
+                    recentProjectsCache.set(key, {
+                        ...cached,
+                        projects: without(cached.projects),
+                    });
+                }
+                if (userId) {
+                    const cache = new Map(pinnedProjectsCache.get(userId));
+                    cache.set(projectId, null);
+                    pinnedProjectsCache.set(userId, cache);
+                    setPinnedLookup(cache);
+                }
+                saveSidebarPreference(
+                    withProjectPinned(getSidebarPreference(), projectId, false),
+                );
+            }),
+        [setPinnedLookup, userId],
+    );
+
     const retryLoadMoreRecentProjectsRef = useRef<(() => void) | null>(null);
     const loadMoreRecentProjects = useCallback(async () => {
         if (
@@ -424,12 +532,57 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
     // rest. A longer list than was fetched asks for the next page.
     const projectLimit = sidebarPreference.recentProjects;
     const chatLimit = sidebarPreference.recentChats;
-    const loadedProjectCount = recentProjects?.length ?? 0;
+    const projectRows = useMemo(
+        () =>
+            sidebarProjectRows({
+                recent: displayedRecentProjects ?? [],
+                pinnedIds: pinnedProjectIds,
+                pinnedLookup,
+                recentLimit: projectLimit,
+                workspaceId,
+            }),
+        [
+            displayedRecentProjects,
+            pinnedLookup,
+            pinnedProjectIds,
+            projectLimit,
+            workspaceId,
+        ],
+    );
+    const renderProjectItem = (project: Project, pinned: boolean) => (
+        <SidebarProjectItem
+            key={project.id}
+            project={project}
+            pathname={pathname}
+            expanded={expandedProjectIds.has(project.id)}
+            onExpandedChange={(expanded) =>
+                setProjectExpanded(project.id, expanded)
+            }
+            onOpenProject={() =>
+                // Like opening a matter in Legora: straight to its agent.
+                router.push(`/projects/${project.id}/assistant/chat`)
+            }
+            showRecentItems={false}
+            pinned={pinned}
+            canPin={pinnedProjectIds.length < MAX_PINNED_PROJECTS}
+            onTogglePinned={() => toggleProjectPinned(project.id)}
+            onProjectAction={(action) =>
+                openProjectAction(project.id, action, (href) =>
+                    router.push(href),
+                )
+            }
+        />
+    );
+    // Pinned projects are listed apart, so they do not count towards the
+    // recent ones.
+    const loadedUnpinnedCount = (recentProjects ?? []).filter(
+        (project) => !pinnedProjectIds.includes(project.id),
+    ).length;
     useEffect(() => {
-        if (recentProjects !== null && loadedProjectCount < projectLimit) {
+        if (recentProjects !== null && loadedUnpinnedCount < projectLimit) {
             void loadMoreRecentProjects();
         }
-    }, [loadMoreRecentProjects, loadedProjectCount, projectLimit, recentProjects]);
+    }, [loadMoreRecentProjects, loadedUnpinnedCount, projectLimit, recentProjects]);
     const historyCount = history.items.length;
     const {
         loading: historyLoading,
@@ -765,7 +918,8 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                                     </div>
                                                 ))}
                                             </div>
-                                        ) : displayedRecentProjects.length === 0 ? (
+                                        ) : projectRows.pinned.length === 0 &&
+                                          projectRows.recent.length === 0 ? (
                                             <div
                                                 className={`px-1.5 py-2 text-xs text-gray-500 ${
                                                     shouldAnimate
@@ -783,34 +937,30 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                                         : ""
                                                 }`}
                                             >
-                                                {displayedRecentProjects
-                                                    .slice(0, projectLimit)
-                                                    .map((project) => (
-                                                        <SidebarProjectItem
-                                                            key={project.id}
-                                                            project={project}
-                                                            pathname={pathname}
-                                                            expanded={expandedProjectIds.has(
-                                                                project.id,
-                                                            )}
-                                                            onExpandedChange={(
-                                                                expanded,
-                                                            ) =>
-                                                                setProjectExpanded(
-                                                                    project.id,
-                                                                    expanded,
-                                                                )
-                                                            }
-                                                            onOpenProject={() =>
-                                                                // Like opening a matter in
-                                                                // Legora: straight to its agent.
-                                                                router.push(
-                                                                    `/projects/${project.id}/assistant/chat`,
-                                                                )
-                                                            }
-                                                            showRecentItems={false}
+                                                {projectRows.pinned.map(
+                                                    (project) =>
+                                                        renderProjectItem(
+                                                            project,
+                                                            true,
+                                                        ),
+                                                )}
+                                                {projectRows.pinned.length > 0 &&
+                                                    projectRows.recent.length >
+                                                        0 && (
+                                                        // Pinned above, recent
+                                                        // below, as in Legora.
+                                                        <div
+                                                            role="separator"
+                                                            className="mx-1.5 my-1 h-px bg-gray-200/70"
                                                         />
-                                                    ))}
+                                                    )}
+                                                {projectRows.recent.map(
+                                                    (project) =>
+                                                        renderProjectItem(
+                                                            project,
+                                                            false,
+                                                        ),
+                                                )}
                                                 {loadingMoreRecentProjects && (
                                                     <div className="flex h-7 items-center justify-center">
                                                         <Loader2 className="h-3.5 w-3.5 animate-spin text-gray-400" />

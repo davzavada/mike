@@ -2,7 +2,27 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Files, MessageSquare, Table2 } from "lucide-react";
+import {
+    ChevronRight,
+    EllipsisVertical,
+    Files,
+    Info,
+    LogOut,
+    MessageSquare,
+    Pencil,
+    Pin,
+    PinOff,
+    Table2,
+    Trash2,
+    UserPlus,
+} from "lucide-react";
+import {
+    Dropdown,
+    DropdownContent,
+    DropdownItem,
+    DropdownSeparator,
+    DropdownTrigger,
+} from "@mike/ui";
 import {
     ChatSkeuoIcon,
     TabularReviewSkeuoIcon,
@@ -21,6 +41,9 @@ import {
 } from "@/app/components/ui/liquid-surface";
 import { sortByNewest } from "@/app/lib/sortByNewest";
 import { requestProjectFilesPanel } from "@/app/lib/projectFilesPanel";
+import type { ProjectAction } from "@/app/lib/projectActions";
+import { can, roleFrom } from "@/app/lib/permissions";
+import { ROW_ACTION_MENU_CLASS } from "@/app/components/shared/RowActions";
 
 /** How many more of a project's chats and reviews each "See more" shows. */
 export const PROJECT_RECENT_ITEM_PAGE_SIZE = 5;
@@ -61,6 +84,72 @@ export function projectSections(projectId: string, pathname: string) {
         },
     ];
 }
+
+export type ProjectMenuEntry =
+    | { kind: "separator" }
+    | {
+          kind: "item";
+          id: "pin" | "unpin" | ProjectAction | "leave";
+          label: string;
+          disabled?: boolean;
+          destructive?: boolean;
+      };
+
+/**
+ * The project row's actions, in Legora's order. Editing, inviting and
+ * deleting are offered only to those who may manage the project (the same
+ * capabilities the workspace checks). Leave is shown but always disabled:
+ * the server lets only a manager revoke a grant, so nobody can remove their
+ * own access to a project yet.
+ */
+export function projectMenuEntries(
+    project: Pick<Project, "access_role" | "is_owner">,
+    { pinned, canPin }: { pinned: boolean; canPin: boolean },
+): ProjectMenuEntry[] {
+    const role = roleFrom(project);
+    const canManage = can(role, "access.manage");
+    const entries: ProjectMenuEntry[] = [
+        pinned
+            ? { kind: "item", id: "unpin", label: "Unpin project" }
+            : {
+                  kind: "item",
+                  id: "pin",
+                  label: "Pin project",
+                  disabled: !canPin,
+              },
+        { kind: "separator" },
+        { kind: "item", id: "details", label: "View details" },
+    ];
+    if (canManage) {
+        entries.push(
+            { kind: "item", id: "access", label: "Invite members" },
+            { kind: "item", id: "edit", label: "Edit project" },
+        );
+    }
+    entries.push(
+        { kind: "separator" },
+        { kind: "item", id: "leave", label: "Leave project", disabled: true },
+    );
+    if (can(role, "container.delete")) {
+        entries.push({
+            kind: "item",
+            id: "delete",
+            label: "Delete project",
+            destructive: true,
+        });
+    }
+    return entries;
+}
+
+const PROJECT_MENU_ICONS = {
+    pin: Pin,
+    unpin: PinOff,
+    details: Info,
+    access: UserPlus,
+    edit: Pencil,
+    leave: LogOut,
+    delete: Trash2,
+} as const;
 
 /** Tabular reviews fetched per request. */
 const REVIEW_PAGE_SIZE = 10;
@@ -170,6 +259,13 @@ interface Props {
      * sidebar leaves them out, as Legora does: they are under Chats.
      */
     showRecentItems?: boolean;
+    /** Listed among the pinned projects. */
+    pinned?: boolean;
+    /** False when no more projects can be pinned. */
+    canPin?: boolean;
+    /** With `onProjectAction`, gives the row its actions menu. */
+    onTogglePinned?: () => void;
+    onProjectAction?: (action: ProjectAction) => void;
 }
 
 export function SidebarProjectItem({
@@ -179,7 +275,16 @@ export function SidebarProjectItem({
     onExpandedChange,
     onOpenProject,
     showRecentItems = true,
+    pinned = false,
+    canPin = true,
+    onTogglePinned,
+    onProjectAction,
 }: Props) {
+    const [menuOpen, setMenuOpen] = useState(false);
+    // An action opens a dialog that takes focus itself; focus returns to the
+    // trigger only when the menu is dismissed unused.
+    const menuActionChosenRef = useRef(false);
+    const hasMenu = !!onTogglePinned && !!onProjectAction;
     const projectPath = `/projects/${project.id}`;
     const isActive =
         pathname === projectPath || pathname.startsWith(`${projectPath}/`);
@@ -339,6 +444,82 @@ export function SidebarProjectItem({
                         {project.name}
                     </span>
                 </button>
+                {hasMenu && (
+                    <Dropdown open={menuOpen} onOpenChange={setMenuOpen}>
+                        <DropdownTrigger asChild>
+                            <button
+                                type="button"
+                                aria-label={`Actions for ${project.name}`}
+                                // Zero-width until the row is hovered or
+                                // focused, like the chat rows' actions; kept
+                                // revealed while open so the menu does not
+                                // lose its anchor.
+                                className={cn(
+                                    "flex h-6 shrink-0 items-center justify-center overflow-hidden rounded-md text-gray-400 transition-opacity hover:text-gray-700 focus-visible:w-6 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40",
+                                    menuOpen
+                                        ? "w-6 opacity-100"
+                                        : "pointer-events-none w-0 opacity-0 group-focus-within:w-6 group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:w-6 group-hover:opacity-100",
+                                )}
+                            >
+                                <EllipsisVertical
+                                    aria-hidden="true"
+                                    className="h-3.5 w-3.5"
+                                />
+                            </button>
+                        </DropdownTrigger>
+                        <DropdownContent
+                            align="end"
+                            className={ROW_ACTION_MENU_CLASS}
+                            onCloseAutoFocus={(event) => {
+                                if (menuActionChosenRef.current) {
+                                    event.preventDefault();
+                                }
+                                menuActionChosenRef.current = false;
+                            }}
+                        >
+                            {projectMenuEntries(project, {
+                                pinned,
+                                canPin,
+                            }).map((entry, index) => {
+                                if (entry.kind === "separator") {
+                                    return (
+                                        <DropdownSeparator
+                                            key={`separator-${index}`}
+                                        />
+                                    );
+                                }
+                                const Icon = PROJECT_MENU_ICONS[entry.id];
+                                return (
+                                    <DropdownItem
+                                        key={entry.id}
+                                        disabled={entry.disabled}
+                                        variant={
+                                            entry.destructive
+                                                ? "destructive"
+                                                : "default"
+                                        }
+                                        onSelect={() => {
+                                            const id = entry.id;
+                                            if (id === "leave") return;
+                                            if (id === "pin" || id === "unpin") {
+                                                onTogglePinned?.();
+                                                return;
+                                            }
+                                            menuActionChosenRef.current = true;
+                                            onProjectAction?.(id);
+                                        }}
+                                    >
+                                        <Icon
+                                            aria-hidden="true"
+                                            className="h-3.5 w-3.5"
+                                        />
+                                        {entry.label}
+                                    </DropdownItem>
+                                );
+                            })}
+                        </DropdownContent>
+                    </Dropdown>
+                )}
                 <button
                     type="button"
                     onClick={() => onExpandedChange(!expanded)}

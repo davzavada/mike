@@ -9,7 +9,9 @@
 //
 // The web app owns the options and the defaults (a font, a sidebar entry, a
 // language it no longer knows reads as its default), so this module checks
-// only the shape and the size: a new option needs no backend change.
+// only the shape and the size: a new option needs no backend change. Pinned
+// project ids are kept as plain tokens too: a project the person can no
+// longer open is left out by the web app, not checked here.
 import {
     failure,
     internalFailure,
@@ -26,6 +28,8 @@ export type UiPreferences = {
         hidden?: string[];
         recentProjects?: number;
         recentChats?: number;
+        /** Ids of the projects pinned to the top of the Projects list. */
+        pinnedProjects?: string[];
     };
     language?: string;
 };
@@ -109,7 +113,7 @@ function readField(
         return font;
     }
     const sidebar: NonNullable<UiPreferences["sidebar"]> = {};
-    for (const key of ["nav", "sections", "hidden"] as const) {
+    for (const key of ["nav", "sections", "hidden", "pinnedProjects"] as const) {
         if (value[key] === undefined) continue;
         if (!isTokenList(value[key])) return undefined;
         sidebar[key] = value[key];

@@ -1,6 +1,7 @@
-// Which entries the left sidebar shows, and in what order. The choice belongs
-// to this browser (localStorage), like the font preference: nothing about it
-// is account data, and a default needs no stored value.
+// Which entries the left sidebar shows, and in what order, and which projects
+// are pinned. The choice is cached in this browser (localStorage), so the
+// sidebar paints with it at once, and kept with the account by
+// accountUiPreferences.ts; a default needs no stored value.
 
 export const SIDEBAR_NAV_IDS = [
     "assistant",
@@ -45,6 +46,12 @@ export type SidebarPreference = {
     recentProjects: number;
     /** How many recent chats (and reviews and runs) the Chats list shows. */
     recentChats: number;
+    /**
+     * Projects pinned above the recent ones in the Projects list, in the
+     * order they were pinned. An id the person can no longer open stays
+     * here; the sidebar just leaves it out.
+     */
+    pinnedProjects: string[];
 };
 
 export const DEFAULT_SIDEBAR_PREFERENCE: SidebarPreference = {
@@ -53,7 +60,30 @@ export const DEFAULT_SIDEBAR_PREFERENCE: SidebarPreference = {
     hidden: [],
     recentProjects: DEFAULT_RECENT_PROJECTS,
     recentChats: DEFAULT_RECENT_CHATS,
+    pinnedProjects: [],
 };
+
+/** The account keeps at most this many (the server's list limit). */
+export const MAX_PINNED_PROJECTS = 30;
+
+/** A project id as the account stores it (the server's token shape). */
+function isProjectId(value: unknown): value is string {
+    return (
+        typeof value === "string" &&
+        value.length > 0 &&
+        value.length <= 40 &&
+        /^[a-z0-9-]+$/i.test(value)
+    );
+}
+
+function normalisePinnedProjects(saved: unknown): string[] {
+    if (!Array.isArray(saved)) return [];
+    const ids: string[] = [];
+    for (const id of saved) {
+        if (isProjectId(id) && !ids.includes(id)) ids.push(id);
+    }
+    return ids.slice(0, MAX_PINNED_PROJECTS);
+}
 
 function normaliseCount(saved: unknown, fallback: number): number {
     return (SIDEBAR_RECENT_COUNT_OPTIONS as readonly unknown[]).includes(saved)
@@ -104,7 +134,33 @@ export function normaliseSidebarPreference(saved: unknown): SidebarPreference {
             DEFAULT_RECENT_PROJECTS,
         ),
         recentChats: normaliseCount(value.recentChats, DEFAULT_RECENT_CHATS),
+        pinnedProjects: normalisePinnedProjects(value.pinnedProjects),
     };
+}
+
+/**
+ * The preference with a project pinned (added last) or unpinned. Pinning
+ * beyond the limit changes nothing; the menu offers no Pin then.
+ */
+export function withProjectPinned(
+    preference: SidebarPreference,
+    projectId: string,
+    pinned: boolean,
+): SidebarPreference {
+    const rest = preference.pinnedProjects.filter((id) => id !== projectId);
+    if (!pinned) {
+        return rest.length === preference.pinnedProjects.length
+            ? preference
+            : { ...preference, pinnedProjects: rest };
+    }
+    if (
+        rest.length !== preference.pinnedProjects.length ||
+        rest.length >= MAX_PINNED_PROJECTS ||
+        !isProjectId(projectId)
+    ) {
+        return preference;
+    }
+    return { ...preference, pinnedProjects: [...rest, projectId] };
 }
 
 /** The saved choice, or the default when nothing usable is saved. */
