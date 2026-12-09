@@ -64,7 +64,7 @@ function MarkdownContentImpl({
         <div
             ref={divRef}
             {...(excerptSource ? EXCERPT_SOURCE_PROPS : {})}
-            className="mb-3 max-w-none font-serif text-[15px] leading-6 text-gray-900"
+            className="mb-3 max-w-none font-serif text-sm leading-[1.5] text-gray-900"
         >
             <ReactMarkdown
                 remarkPlugins={[
@@ -105,13 +105,13 @@ function MarkdownContentImpl({
                     tr: (props) => <tr {...withoutMarkdownNode(props)} />,
                     th: (props) => (
                         <th
-                            className="px-3 py-2.5 text-left text-[13px] font-semibold text-gray-900"
+                            className="px-3 py-2 text-left text-xs font-semibold text-gray-900"
                             {...withoutMarkdownNode(props)}
                         />
                     ),
                     td: (props) => (
                         <td
-                            className="whitespace-normal px-3 py-2.5 text-[13px] leading-6 text-gray-900"
+                            className="whitespace-normal px-3 py-2 text-xs leading-5 text-gray-900"
                             {...withoutMarkdownNode(props)}
                         />
                     ),
@@ -123,31 +123,31 @@ function MarkdownContentImpl({
                     ),
                     h2: (props) => (
                         <h2
-                            className="mt-5 mb-2 text-lg font-serif font-semibold leading-snug"
+                            className="mt-5 mb-2 text-[17px] font-serif font-semibold leading-snug"
                             {...withoutMarkdownNode(props)}
                         />
                     ),
                     h3: (props) => (
                         <h3
-                            className="mt-4 mb-2 text-base font-semibold leading-snug"
+                            className="mt-4 mb-2 text-sm font-semibold leading-snug"
                             {...withoutMarkdownNode(props)}
                         />
                     ),
                     h4: (props) => (
                         <h4
-                            className="mt-4 mb-2 text-[15px] font-semibold"
+                            className="mt-4 mb-2 text-sm font-semibold"
                             {...withoutMarkdownNode(props)}
                         />
                     ),
                     h5: (props) => (
                         <h5
-                            className="mt-3 mb-2 text-[15px] font-semibold"
+                            className="mt-3 mb-2 text-sm font-semibold"
                             {...withoutMarkdownNode(props)}
                         />
                     ),
                     h6: (props) => (
                         <h6
-                            className="mt-3 mb-2 text-[15px] font-semibold text-gray-700"
+                            className="mt-3 mb-2 text-sm font-semibold text-gray-700"
                             {...withoutMarkdownNode(props)}
                         />
                     ),

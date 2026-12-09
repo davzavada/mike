@@ -1156,7 +1156,7 @@ function AssistantMessageImpl({
                 ) : null}
 
                 {effectiveErrorMessage && (
-                    <p className="mt-2 text-[15px] font-serif leading-7 text-red-700">
+                    <p className="mt-2 text-sm font-serif leading-[1.5] text-red-700">
                         {effectiveErrorMessage}
                     </p>
                 )}
