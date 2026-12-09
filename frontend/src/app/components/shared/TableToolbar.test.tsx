@@ -49,6 +49,29 @@ describe("TableToolbar", () => {
         expect(tab).toHaveClass("shrink-0", "whitespace-nowrap");
     });
 
+    it("scrolls the strip, not the page, until the active tab is inside it", () => {
+        const rect = (left: number, right: number) =>
+            ({ left, right, top: 0, bottom: 28, width: right - left, height: 28, x: left, y: 0, toJSON() {} }) as DOMRect;
+        const measure = vi
+            .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+            .mockImplementation(function (this: HTMLElement) {
+                if (this.dataset.toolbarTab === "runs") return rect(380, 460);
+                if (this.dataset.toolbarTab === "all") return rect(0, 50);
+                return rect(0, 300);
+            });
+        const items = [
+            { id: "all", label: "All" },
+            { id: "runs", label: "Runs" },
+        ];
+        const { rerender } = render(<TableToolbar items={items} active="all" />);
+        const strip = screen.getByRole("button", { name: "All" }).parentElement!;
+        expect(strip.scrollLeft).toBe(0);
+
+        rerender(<TableToolbar items={items} active="runs" />);
+        expect(strip.scrollLeft).toBe(184);
+        measure.mockRestore();
+    });
+
     it("gives its pills, and those its actions render, no glass", () => {
         render(
             <TableToolbar
