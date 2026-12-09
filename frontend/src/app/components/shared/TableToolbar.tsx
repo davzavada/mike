@@ -78,12 +78,16 @@ export function TableToolbar<T extends string>({
                 )}
             >
                 {(leading || hasItems) && (
-                    <div className="-my-2 flex min-w-0 flex-1 items-center gap-1.5 py-2">
+                    // On a phone four tabs do not fit: they scroll sideways
+                    // there, each on one line. From md up nothing is
+                    // clipped, so a menu or a focus ring can reach outside.
+                    <div className="-my-2 flex min-w-0 flex-1 items-center gap-1.5 py-2 max-md:-mx-1 max-md:overflow-x-auto max-md:px-1 max-md:[scrollbar-width:none] max-md:[-ms-overflow-style:none] max-md:[&::-webkit-scrollbar]:hidden">
                         {leading}
                         {items.map((item) => (
                             <TabPillButtonUI
                                 key={item.id}
                                 active={active === item.id}
+                                className="shrink-0 whitespace-nowrap"
                                 onClick={() => onChange?.(item.id)}
                             >
                                 {item.label}

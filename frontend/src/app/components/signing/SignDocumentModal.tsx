@@ -45,6 +45,27 @@ import {
 const MODAL_HEIGHT_CLASS = "h-[min(900px,calc(100dvh-2rem))]";
 const PAGE_MAX_HEIGHT = "(min(900px, 100dvh - 2rem) - 16rem)";
 
+const BODY_LAYOUT_CLASS =
+    "min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[minmax(0,1fr)] lg:gap-6 lg:overflow-visible";
+
+/**
+ * Stands where the page will be while it loads: the same shape and the same
+ * limit on its height, so nothing moves when the page arrives.
+ */
+function PagePlaceholder({ label }: { label?: string }) {
+    return (
+        <div
+            role={label ? "status" : undefined}
+            aria-label={label}
+            className="mx-auto w-full animate-pulse rounded-lg bg-app-surface"
+            style={{
+                aspectRatio: `${DEFAULT_PAGE_SIZE.width} / ${DEFAULT_PAGE_SIZE.height}`,
+                maxWidth: `calc(${PAGE_MAX_HEIGHT} * ${(DEFAULT_PAGE_SIZE.width / DEFAULT_PAGE_SIZE.height).toFixed(4)})`,
+            }}
+        />
+    );
+}
+
 const OUTPUT_OPTIONS: { value: SigningOutput; label: string }[] = [
     { value: "version", label: "New version" },
     { value: "copy", label: "Separate copy" },
@@ -260,10 +281,22 @@ export function SignDocumentModal({
                         {loadError}
                     </p>
                 ) : !loaded || !state ? (
-                    <div className="space-y-4 pb-5" aria-label="Preparing the document">
-                        <div className="h-10 animate-pulse rounded-xl bg-app-surface" />
-                        <div className="h-10 animate-pulse rounded-xl bg-app-surface" />
-                        <div className="h-64 animate-pulse rounded-xl bg-app-surface" />
+                    <div
+                        role="status"
+                        aria-label="Preparing the document"
+                        className={BODY_LAYOUT_CLASS}
+                    >
+                        <div className="space-y-3 pb-5 lg:px-1">
+                            <div className="h-5 w-40 animate-pulse rounded-md bg-app-surface" />
+                            <div className="mx-auto h-7 w-36 animate-pulse rounded-md bg-app-surface" />
+                            <PagePlaceholder />
+                        </div>
+                        <div className="space-y-3 pb-5 lg:px-1">
+                            <div className="h-5 w-24 animate-pulse rounded-md bg-app-surface" />
+                            <div className="h-10 animate-pulse rounded-xl bg-app-surface" />
+                            <div className="h-5 w-48 animate-pulse rounded-md bg-app-surface" />
+                            <div className="h-10 animate-pulse rounded-xl bg-app-surface" />
+                        </div>
                     </div>
                 ) : certificates.length === 0 ? (
                     <div className="space-y-3 pb-5">
@@ -281,10 +314,7 @@ export function SignDocumentModal({
                         </Link>
                     </div>
                 ) : (
-                    <div
-                        data-modal-scroll="vertical"
-                        className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[minmax(0,1fr)] lg:gap-6 lg:overflow-visible"
-                    >
+                    <div data-modal-scroll="vertical" className={BODY_LAYOUT_CLASS}>
                         <div className="space-y-3 pb-5 lg:min-h-0 lg:overflow-y-auto lg:px-1">
                             <div className="flex items-center justify-between gap-3">
                                 <p className="text-sm font-medium text-gray-700">
@@ -314,10 +344,10 @@ export function SignDocumentModal({
                                     maxPageHeight={PAGE_MAX_HEIGHT}
                                 />
                             ) : (
-                                <div
-                                    className="h-64 animate-pulse rounded-xl bg-app-surface"
-                                    aria-label="Loading the pages"
-                                />
+                                <>
+                                    <div className="mx-auto h-7 w-36 animate-pulse rounded-md bg-app-surface" />
+                                    <PagePlaceholder label="Loading the pages" />
+                                </>
                             )}
                         </div>
                         <div className="space-y-5 pb-5 lg:min-h-0 lg:overflow-y-auto lg:px-1">

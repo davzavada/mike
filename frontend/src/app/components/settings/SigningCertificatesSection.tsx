@@ -195,7 +195,7 @@ export function SigningCertificatesSection({
                 )}
             </GlassCardUI>
             <SettingsDescription>
-                A certificate kept in a file makes an advanced electronic signature based on a qualified certificate. A qualified electronic signature needs the key on a smart card or token, which cannot be uploaded here.
+                A certificate kept in a file makes an advanced electronic signature based on a qualified certificate.
             </SettingsDescription>
 
             {adding ? (

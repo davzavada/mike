@@ -37,14 +37,16 @@ describe("TableToolbar", () => {
         );
     });
 
-    it("does not horizontally clip the tab area", () => {
+    it("does not horizontally clip the tab area from md up, and scrolls it sideways on a phone", () => {
         render(
             <TableToolbar items={[{ id: "all", label: "All" }]} active="all" />,
         );
 
-        expect(
-            screen.getByRole("button", { name: "All" }).parentElement,
-        ).not.toHaveClass("overflow-x-auto");
+        const tab = screen.getByRole("button", { name: "All" });
+        expect(tab.parentElement).not.toHaveClass("overflow-x-auto");
+        expect(tab.parentElement).toHaveClass("max-md:overflow-x-auto");
+        // A label stays on one line instead of wrapping when tabs are many.
+        expect(tab).toHaveClass("shrink-0", "whitespace-nowrap");
     });
 
     it("gives its pills, and those its actions render, no glass", () => {
