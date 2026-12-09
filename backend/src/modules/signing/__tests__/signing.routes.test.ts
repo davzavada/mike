@@ -54,6 +54,7 @@ vi.mock("../../../lib/mcp/client", async (importOriginal) => ({
     guardedFetch: mocks.guardedFetch,
 }));
 
+import { resetTimestampPacing } from "../signing.tsa";
 import { signingRouter } from "../signing.routes";
 import {
     embeddedSignatures,
@@ -85,6 +86,7 @@ async function uploadCertificate(app: express.Express, remember = true) {
 }
 
 beforeEach(async () => {
+    resetTimestampPacing();
     vi.stubEnv("USER_API_KEYS_ENCRYPTION_SECRET", "test-secret");
     for (const mock of [
         mocks.loadPdfForSigning,
@@ -128,7 +130,12 @@ describe("signing routes", () => {
         expect(response.headers["cache-control"]).toBe("private, no-store");
         expect(response.body).toMatchObject({
             certificates: [],
-            timestamp: { url: null, username: null, password_stored: false },
+            timestamp: {
+                url: null,
+                default_url: "https://timestamp.sectigo.com/qualified",
+                username: null,
+                password_stored: false,
+            },
             image: null,
         });
         expect(response.body.style.layout).toBe("text");
@@ -228,7 +235,11 @@ describe("signing routes", () => {
         await request(app)
             .patch(`/signing/certificates/${certificate.id}`)
             .send({ password: null });
-        await request(app).put("/signing/settings").send({ style: { border: false } });
+        // An authority of the person's own: the default one paces its requests.
+        await request(app).put("/signing/settings").send({
+            style: { border: false },
+            timestamp: { url: "https://tsa.example/tsr", username: null },
+        });
         await request(app).post("/signing/timestamp/test").send();
         await request(app)
             .post(`/signing/documents/${DOCUMENT}/sign`)
@@ -268,6 +279,7 @@ describe("signing routes", () => {
 
         expect(saved.status).toBe(200);
         expect(saved.body.timestamp).toEqual({
+            default_url: "https://timestamp.sectigo.com/qualified",
             url: "https://tsa.example/tsr",
             username: "jiri",
             password_stored: true,

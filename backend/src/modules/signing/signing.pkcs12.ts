@@ -87,22 +87,37 @@ function certificateFromBag(bag: forge.pkcs12.Bag): Buffer | null {
     return asn1 ? forgeDer(asn1) : null;
 }
 
-export function openPkcs12(file: Uint8Array, password: string): SigningIdentity {
-    let container: forge.pkcs12.Pkcs12Pfx;
-    try {
-        const asn1 = forge.asn1.fromDer(
-            forge.util.createBuffer(Buffer.from(file).toString("binary")),
-        );
-        container = forge.pkcs12.pkcs12FromAsn1(asn1, false, password);
-    } catch (cause) {
-        const message = cause instanceof Error ? cause.message : "";
-        throw new Pkcs12Error(
-            /password|MAC could not be verified/i.test(message)
-                ? "wrong_password"
-                : "invalid_file",
-            { cause },
-        );
+/**
+ * Decodes the container. A file exported without a password is protected
+ * either with the empty string or with no password bytes at all, depending on
+ * the program that wrote it, so an empty password tries both.
+ */
+function decodeContainer(file: Uint8Array, password: string): forge.pkcs12.Pkcs12Pfx {
+    const attempts: (string | undefined)[] = password === "" ? ["", undefined] : [password];
+    let failure: Pkcs12Error | null = null;
+    for (const attempt of attempts) {
+        try {
+            const asn1 = forge.asn1.fromDer(
+                forge.util.createBuffer(Buffer.from(file).toString("binary")),
+            );
+            return forge.pkcs12.pkcs12FromAsn1(asn1, false, attempt);
+        } catch (cause) {
+            const message = cause instanceof Error ? cause.message : "";
+            failure = new Pkcs12Error(
+                /password|MAC could not be verified/i.test(message)
+                    ? "wrong_password"
+                    : "invalid_file",
+                { cause },
+            );
+            if (failure.reason !== "wrong_password") break;
+        }
     }
+    throw failure ?? new Pkcs12Error("invalid_file");
+}
+
+/** Opens the file. An empty password opens a file that has none. */
+export function openPkcs12(file: Uint8Array, password: string): SigningIdentity {
+    const container = decodeContainer(file, password);
 
     const bagsOf = (type: string) => container.getBags({ bagType: type })[type] ?? [];
     const keyBags = [

@@ -89,6 +89,43 @@ describe("SigningCertificatesSection", () => {
         ).toBeInTheDocument();
     });
 
+    it("adds a certificate that has no password and offers nothing to save or forget", async () => {
+        const added = certificate({ label: "Bez hesla", password_stored: true, has_password: false });
+        vi.mocked(addSigningCertificate).mockResolvedValue(added);
+        const onChange = setup();
+
+        fireEvent.click(screen.getByRole("button", { name: "Add certificate" }));
+        const dialog = screen.getByRole("dialog");
+        expect(
+            within(dialog).getByText("Leave it empty if the certificate has none."),
+        ).toBeInTheDocument();
+        pickFile(P12);
+        fireEvent.click(within(dialog).getByRole("button", { name: "Add certificate" }));
+
+        await waitFor(() =>
+            expect(addSigningCertificate).toHaveBeenCalledWith({
+                fileBase64: "AAEC",
+                password: "",
+                label: null,
+                rememberPassword: false,
+            }),
+        );
+        await waitFor(() => expect(onChange).toHaveBeenCalledWith([added]));
+    });
+
+    it("says a certificate has no password instead of offering to save or forget one", () => {
+        setup([certificate({ label: "Bez hesla", password_stored: true, has_password: false })]);
+
+        expect(screen.getByText("This certificate has no password.")).toBeInTheDocument();
+        expect(
+            screen.queryByRole("button", { name: "Forget the password of Bez hesla" }),
+        ).not.toBeInTheDocument();
+        expect(
+            screen.queryByRole("button", { name: "Save the password of Bez hesla" }),
+        ).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Remove Bez hesla" })).toBeInTheDocument();
+    });
+
     it("uploads the file with its password and adds the certificate to the list", async () => {
         const added = certificate({ password_stored: true });
         vi.mocked(addSigningCertificate).mockResolvedValue(added);

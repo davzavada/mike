@@ -1,5 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
     testSigningTimestamp,
@@ -20,8 +19,11 @@ vi.mock("@/app/components/popups/MfaVerificationPopup", () => ({
         open ? <button onClick={onVerified}>Verified</button> : null,
 }));
 
+const DEFAULT_URL = "https://timestamp.sectigo.com/qualified";
+
 const SAVED: SigningSettings["timestamp"] = {
     url: "https://tsa.example/tsr",
+    default_url: DEFAULT_URL,
     username: "jana",
     password_stored: true,
 };
@@ -33,6 +35,11 @@ function setup(timestamp: SigningSettings["timestamp"] = settings().timestamp) {
 }
 
 const url = () => screen.getByLabelText("Address of the timestamp authority");
+const choice = (name: string) =>
+    within(screen.getByRole("group", { name: "Timestamp authority" })).getByRole("button", {
+        name,
+    });
+const chooseCustom = () => fireEvent.click(choice("Custom"));
 const save = () => screen.getByRole("button", { name: "Save" });
 const test = () => screen.getByRole("button", { name: "Test" });
 
@@ -42,19 +49,58 @@ describe("SigningTimestampSection", () => {
         vi.mocked(updateSigningSettings).mockReset();
     });
 
-    it("starts empty with nothing to save or test", () => {
+    it("starts on Sectigo's qualified service, ready to test and with nothing to save", () => {
         setup();
 
         expect(screen.getByRole("heading", { name: "Timestamps" })).toHaveAttribute(
             "id",
             "timestamps",
         );
-        expect(url()).toHaveValue("");
+        expect(choice("Sectigo, qualified")).toHaveAttribute("aria-pressed", "true");
+        expect(screen.getByText(DEFAULT_URL)).toBeInTheDocument();
+        expect(
+            screen.queryByLabelText("Address of the timestamp authority"),
+        ).not.toBeInTheDocument();
+        expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
         expect(save()).toBeDisabled();
-        expect(test()).toBeDisabled();
+        expect(test()).toBeEnabled();
         expect(
             screen.queryByRole("button", { name: "Remove saved password" }),
         ).not.toBeInTheDocument();
+    });
+
+    it("opens on the person's own authority when one is saved", () => {
+        setup(SAVED);
+
+        expect(choice("Custom")).toHaveAttribute("aria-pressed", "true");
+        expect(url()).toHaveValue("https://tsa.example/tsr");
+        expect(screen.queryByText(DEFAULT_URL)).not.toBeInTheDocument();
+    });
+
+    it("asks for an address before a custom authority can be saved", () => {
+        setup();
+
+        chooseCustom();
+
+        expect(url()).toHaveValue("");
+        expect(save()).toBeDisabled();
+        expect(test()).toBeDisabled();
+    });
+
+    it("goes back to Sectigo and forgets the custom authority", async () => {
+        const cleared = settings();
+        vi.mocked(updateSigningSettings).mockResolvedValue(cleared);
+        const onSaved = setup(SAVED);
+
+        fireEvent.click(choice("Sectigo, qualified"));
+        expect(test()).toBeDisabled();
+        fireEvent.click(save());
+
+        await waitFor(() => expect(onSaved).toHaveBeenCalledWith(cleared));
+        expect(updateSigningSettings).toHaveBeenCalledWith({
+            timestamp: { url: null, username: null },
+        });
+        expect(choice("Sectigo, qualified")).toHaveAttribute("aria-pressed", "true");
     });
 
     it("saves the address, name and a typed password", async () => {
@@ -62,6 +108,7 @@ describe("SigningTimestampSection", () => {
         vi.mocked(updateSigningSettings).mockResolvedValue(saved);
         const onSaved = setup();
 
+        chooseCustom();
         fireEvent.change(url(), { target: { value: " https://tsa.example/tsr " } });
         fireEvent.change(screen.getByLabelText("User name"), {
             target: { value: "jana" },
@@ -112,19 +159,6 @@ describe("SigningTimestampSection", () => {
         });
     });
 
-    it("fills in a known provider's address", async () => {
-        const user = userEvent.setup();
-        setup();
-
-        await user.click(screen.getByRole("button", { name: "Choose a provider" }));
-        await user.click(
-            await screen.findByRole("menuitem", { name: "PostSignum, flat rate" }),
-        );
-
-        expect(url()).toHaveValue("https://tsa.postsignum.cz:444/TSS/HttpTspServer/");
-        expect(save()).toBeEnabled();
-    });
-
     it("tests the saved authority and says when it answered", async () => {
         vi.mocked(testSigningTimestamp).mockResolvedValue({
             time: "2026-12-09T13:05:12.000Z",
@@ -164,6 +198,7 @@ describe("SigningTimestampSection", () => {
     it("shows a refused address and keeps the draft", async () => {
         vi.mocked(updateSigningSettings).mockRejectedValue(new Error("offline"));
         const onSaved = setup();
+        chooseCustom();
         fireEvent.change(url(), { target: { value: "ftp://nope" } });
 
         fireEvent.click(save());

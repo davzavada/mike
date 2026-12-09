@@ -5,12 +5,27 @@ import { PillButtonUI } from "@mike/ui";
 import { SigningAppearanceSection } from "@/app/components/settings/SigningAppearanceSection";
 import { SigningCertificatesSection } from "@/app/components/settings/SigningCertificatesSection";
 import { SigningTimestampSection } from "@/app/components/settings/SigningTimestampSection";
+import { Disclosure } from "@/app/components/ui/disclosure";
 import { getSigningSettings, type SigningSettings } from "@/app/lib/mikeApi";
+
+const TIMESTAMPS_HASH = "#timestamps";
 
 export default function SigningSettingsPage() {
     const [settings, setSettings] = useState<SigningSettings | null>(null);
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
+    // Settings search links straight to the timestamps, which sit under
+    // Advanced: that link opens it.
+    const [advancedOpen, setAdvancedOpen] = useState(false);
+
+    useEffect(() => {
+        const openForLink = () => {
+            if (window.location.hash === TIMESTAMPS_HASH) setAdvancedOpen(true);
+        };
+        openForLink();
+        window.addEventListener("hashchange", openForLink);
+        return () => window.removeEventListener("hashchange", openForLink);
+    }, []);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -64,17 +79,24 @@ export default function SigningSettingsPage() {
                     )
                 }
             />
-            <SigningTimestampSection
-                timestamp={settings.timestamp}
+            <SigningAppearanceSection
+                style={settings.style}
+                image={settings.image}
                 // The certificates in an answer to a settings save are as
                 // fresh as the rest of it.
                 onSaved={setSettings}
             />
-            <SigningAppearanceSection
-                style={settings.style}
-                image={settings.image}
-                onSaved={setSettings}
-            />
+            {/* Timestamps work without any setup, so their settings wait here. */}
+            <Disclosure
+                label="Advanced"
+                open={advancedOpen}
+                onOpenChange={setAdvancedOpen}
+            >
+                <SigningTimestampSection
+                    timestamp={settings.timestamp}
+                    onSaved={setSettings}
+                />
+            </Disclosure>
         </div>
     );
 }

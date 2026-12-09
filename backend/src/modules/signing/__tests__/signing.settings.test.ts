@@ -11,6 +11,7 @@ import {
     saveSigningSettings,
     updateCertificate,
 } from "../signing.settings";
+import { DEFAULT_TIMESTAMP_AUTHORITY_URL } from "../signing.tsa";
 import { makeIdentity, makePkcs12 } from "./signingTestKit";
 
 const USER = "11111111-1111-4111-8111-111111111111";
@@ -50,6 +51,7 @@ describe("certificates", () => {
                 issuer_name: "Test Qualified CA",
                 qualified: true,
                 password_stored: false,
+                has_password: true,
             },
         });
 
@@ -121,6 +123,49 @@ describe("certificates", () => {
         });
     });
 
+    it("takes a certificate exported without a password and never asks for one", async () => {
+        const { db, tables } = database();
+        const added = await addCertificate(db, USER, {
+            file: makePkcs12(identity, ""),
+            password: "",
+            label: null,
+            rememberPassword: false,
+        });
+        expect(added).toMatchObject({
+            ok: true,
+            data: { password_stored: true, has_password: false },
+        });
+        const id = added.ok ? added.data.id : "";
+        expect(tables.user_signing_certificates[0].encrypted_password).toBe("");
+
+        const opened = await openStoredCertificate(db, USER, id, null);
+        expect(opened.ok && opened.data.identity.certificate.equals(identity.certificate)).toBe(true);
+
+        // There is no password to forget, so the mark stays.
+        expect(await updateCertificate(db, USER, id, { password: null })).toMatchObject({
+            ok: true,
+            data: { password_stored: true, has_password: false },
+        });
+        expect(
+            await updateCertificate(db, USER, id, { password: null, label: "Bez hesla" }),
+        ).toMatchObject({ ok: true, data: { label: "Bez hesla", has_password: false } });
+        expect((await openStoredCertificate(db, USER, id, null)).ok).toBe(true);
+    });
+
+    it("refuses an empty password for a protected certificate", async () => {
+        const { db } = database();
+        expect(
+            failureOf(
+                await addCertificate(db, USER, {
+                    file,
+                    password: "",
+                    label: null,
+                    rememberPassword: true,
+                }),
+            ),
+        ).toMatchObject({ detail: "The certificate password is not correct." });
+    });
+
     it("keeps one person's certificates from another", async () => {
         const { db } = database();
         const added = await addCertificate(db, USER, {
@@ -189,7 +234,7 @@ describe("timestamp authority and style", () => {
         },
     );
 
-    it("clears the authority when the address is removed", async () => {
+    it("goes back to the default authority when the address is removed", async () => {
         const { db } = database();
         await saveSigningSettings(db, USER, {
             timestamp: { url: "http://tsa.example/", username: "u", password: "p" },
@@ -199,7 +244,18 @@ describe("timestamp authority and style", () => {
         });
         expect(cleared).toMatchObject({
             ok: true,
-            data: { timestamp: { url: null, username: null, password_stored: false } },
+            data: {
+                timestamp: {
+                    url: null,
+                    default_url: DEFAULT_TIMESTAMP_AUTHORITY_URL,
+                    username: null,
+                    password_stored: false,
+                },
+            },
+        });
+        expect(await loadSigningPreferences(db, USER)).toMatchObject({
+            ok: true,
+            data: { timestampAuthority: { url: DEFAULT_TIMESTAMP_AUTHORITY_URL } },
         });
     });
 

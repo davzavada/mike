@@ -150,13 +150,15 @@ export function SigningCertificatesSection({
                                             : "Not a qualified certificate"}
                                     </SettingsDescription>
                                     <SettingsDescription>
-                                        {certificate.password_stored
-                                            ? "The password is saved, so signing does not ask for it."
-                                            : "Signing asks for the password every time."}
+                                        {!certificate.has_password
+                                            ? "This certificate has no password."
+                                            : certificate.password_stored
+                                              ? "The password is saved, so signing does not ask for it."
+                                              : "Signing asks for the password every time."}
                                     </SettingsDescription>
                                 </div>
                                 <div className="flex shrink-0 flex-wrap items-center gap-2">
-                                    {certificate.password_stored ? (
+                                    {!certificate.has_password ? null : certificate.password_stored ? (
                                         <PillButtonUI
                                             tone="white"
                                             size="sm"
@@ -334,6 +336,9 @@ function AddCertificateModal({
                             onChange={(event) => setPassword(event.target.value)}
                             className={`w-full ${authInputUIClassName}`}
                         />
+                        <p className="mt-1.5 text-sm text-gray-500">
+                            Leave it empty if the certificate has none.
+                        </p>
                     </div>
                     <div>
                         <FieldLabel htmlFor="signing-certificate-label">

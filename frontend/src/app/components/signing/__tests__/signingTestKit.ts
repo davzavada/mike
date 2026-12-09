@@ -31,6 +31,7 @@ export function certificate(
         label: "Jana Nováková",
         created_at: "2026-12-01T10:00:00.000Z",
         password_stored: false,
+        has_password: true,
         subject_name: "Jana Nováková",
         subject_organization: null,
         issuer_name: "PostSignum Qualified CA 4",
@@ -48,7 +49,12 @@ export function certificate(
 export function settings(overrides: Partial<SigningSettings> = {}): SigningSettings {
     return {
         certificates: [certificate()],
-        timestamp: { url: null, username: null, password_stored: false },
+        timestamp: {
+            url: null,
+            default_url: "https://timestamp.sectigo.com/qualified",
+            username: null,
+            password_stored: false,
+        },
         style: STYLE,
         image: null,
         ...overrides,

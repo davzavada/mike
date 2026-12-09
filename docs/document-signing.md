@@ -41,6 +41,38 @@ PKCS#12 file or either password. Routes that store or use a key carry
 Rotating the encryption secret makes stored certificates unreadable. The
 person then removes the certificate and uploads it again.
 
+A `.p12` file exported without a password is uploaded with the password field
+left empty. Programs protect such a file either with the empty string or with
+no password bytes, and `openPkcs12` tries both. The row then holds the empty
+string in `encrypted_password` (the encryption of an empty value), the API
+reports `has_password: false`, and signing never asks for a password.
+
+Only certificates kept in a file are supported. A key on a smart card or a
+USB token cannot leave the device, so it cannot sign on the server.
+
+## Placing the visible signature
+
+The Sign dialog shows the page beside the options. Dragging across the page
+with a mouse or a pen marks a field and the signature fills it; a click or a
+tap moves the box to that point. The box can then be dragged, resized by its
+corner, moved with the arrow keys and resized with Shift and the arrow keys.
+A finger's swipe on the page scrolls the dialog, so on a touch screen the
+field is placed with a tap and the corner handle. The placement is sent as
+fractions of the page, and the server draws the signature into that rectangle.
+
+## What is shown first
+
+Signing asks for three things: where the signature goes, which certificate
+signs, and its password when none is saved. The dialog shows those. **Advanced**
+holds the rest: whether a timestamp is added (it is, unless switched off),
+whether the result is a new version or a copy, the reason and the place, and
+the document timestamp without a signature.
+
+The settings page follows the same rule. Certificates and the signature's
+look are open; the text lines, the border and the background sit under
+**More options**, and the timestamp authority under **Advanced**. A link to
+`/settings/signing#timestamps`, as settings search produces, opens Advanced.
+
 ## Where the signed file goes
 
 - A PDF gets the signed file as its next version (`document_versions.source =
@@ -55,21 +87,29 @@ person's legal act, so only the person starts it.
 
 ## Timestamp authorities
 
-The backend speaks RFC 3161 over HTTP, with HTTP Basic authentication when a
-user name is saved. Requests go through the same destination guard as MCP
-connectors, so an address inside the deployment's private network is refused.
+Until a person enters an authority of their own, timestamps come from
+Sectigo's qualified service at `https://timestamp.sectigo.com/qualified`
+(`DEFAULT_TIMESTAMP_AUTHORITY_URL` in `signing.tsa.ts`). It needs no account
+and answers SHA-256, SHA-384 and SHA-512 requests. Sectigo's fair-use policy
+asks for at least 15 seconds between two requests, so the backend spaces
+requests to that host: a second one inside the interval waits for its turn,
+and one that would wait over a minute is refused with a sentence saying so.
+The spacing is kept per backend process.
+
+**Custom** in the settings takes any other RFC 3161 address, with HTTP Basic
+authentication when a user name is saved. Requests go through the same
+destination guard as MCP connectors, so an address inside the deployment's
+private network is refused. Addresses of other services:
 
 | Service | Address |
 | --- | --- |
 | PostSignum, prepaid package | `https://www3.postsignum.cz/TSS/TSS_user/` |
 | PostSignum, flat rate | `https://tsa.postsignum.cz:444/TSS/HttpTspServer/` |
 | PostSignum, test | `https://demo.postsignum.cz:444/DEMO-TSS/HttpTspServer/` |
-| DigiCert, free, not qualified | `http://timestamp.digicert.com` |
-| Sectigo, free, not qualified | `http://timestamp.sectigo.com` |
+| DigiCert, not qualified | `http://timestamp.digicert.com` |
 
-Qualified timestamps need an account with the provider. **Test** in the
-settings asks the saved authority for one timestamp and reports the time it
-returned; a paid service counts that request.
+**Test** in the settings asks the saved authority for one timestamp and
+reports the time it returned; a paid service counts that request.
 
 PostSignum serves its port-444 addresses with a TLS certificate issued under
 its own root, which Node does not ship. The backend therefore trusts

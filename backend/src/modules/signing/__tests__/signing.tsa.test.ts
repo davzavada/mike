@@ -1,9 +1,11 @@
 import { X509Certificate, createHash } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+    DEFAULT_TIMESTAMP_AUTHORITY_URL,
     TimestampError,
     readTimestampToken,
     requestTimestampForDigest,
+    resetTimestampPacing,
     timestampAuthorityRoots,
 } from "../signing.tsa";
 import { fakeAuthority } from "./signingTestKit";
@@ -94,6 +96,60 @@ describe("requestTimestampForDigest", () => {
                 ),
             ),
         ).toBe("unreachable");
+    });
+});
+
+describe("pacing of requests to the default authority", () => {
+    beforeEach(() => {
+        resetTimestampPacing();
+        vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+        resetTimestampPacing();
+    });
+
+    const ask = (authority: ReturnType<typeof fakeAuthority>, url: string) =>
+        requestTimestampForDigest({ url }, "sha256", digest, authority.fetch);
+
+    it("keeps 15 seconds between two requests to Sectigo", async () => {
+        const authority = fakeAuthority();
+        await ask(authority, DEFAULT_TIMESTAMP_AUTHORITY_URL);
+        expect(authority.requests).toHaveLength(1);
+
+        const second = ask(authority, DEFAULT_TIMESTAMP_AUTHORITY_URL);
+        await vi.advanceTimersByTimeAsync(14_000);
+        expect(authority.requests).toHaveLength(1);
+        await vi.advanceTimersByTimeAsync(1_000);
+        await second;
+        expect(authority.requests).toHaveLength(2);
+    });
+
+    it("lets a request through at once after the interval has passed", async () => {
+        const authority = fakeAuthority();
+        await ask(authority, DEFAULT_TIMESTAMP_AUTHORITY_URL);
+        await vi.advanceTimersByTimeAsync(15_000);
+        await ask(authority, DEFAULT_TIMESTAMP_AUTHORITY_URL);
+        expect(authority.requests).toHaveLength(2);
+    });
+
+    it("refuses a request that would wait over a minute", async () => {
+        const authority = fakeAuthority();
+        const queued = Array.from({ length: 5 }, () =>
+            ask(authority, DEFAULT_TIMESTAMP_AUTHORITY_URL),
+        );
+        expect(await reasonOf(ask(authority, DEFAULT_TIMESTAMP_AUTHORITY_URL))).toBe("busy");
+        await vi.advanceTimersByTimeAsync(60_000);
+        await Promise.all(queued);
+        expect(authority.requests).toHaveLength(5);
+    });
+
+    it("does not pace other authorities, or an address that is not a URL", async () => {
+        const authority = fakeAuthority();
+        await ask(authority, "https://tsa.example/tsr");
+        await ask(authority, "https://tsa.example/tsr");
+        await ask(authority, "not a url");
+        expect(authority.requests).toHaveLength(3);
     });
 });
 

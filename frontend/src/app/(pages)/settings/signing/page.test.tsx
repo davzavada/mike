@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getSigningSettings } from "@/app/lib/mikeApi";
 import { certificate, settings } from "@/app/components/signing/__tests__/signingTestKit";
 import SigningSettingsPage from "./page";
@@ -18,7 +18,11 @@ describe("SigningSettingsPage", () => {
         vi.mocked(getSigningSettings).mockReset();
     });
 
-    it("shows a skeleton, then the three sections search can open", async () => {
+    afterEach(() => {
+        window.location.hash = "";
+    });
+
+    it("shows a skeleton, then the certificates and the appearance, with the timestamps under Advanced", async () => {
         vi.mocked(getSigningSettings).mockResolvedValue(
             settings({ certificates: [certificate({ label: "Work" })] }),
         );
@@ -28,7 +32,34 @@ describe("SigningSettingsPage", () => {
         expect(await screen.findByText("Work")).toBeInTheDocument();
         expect(
             screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.id),
-        ).toEqual(["certificates", "timestamps", "signature-appearance"]);
+        ).toEqual(["certificates", "signature-appearance"]);
+
+        fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
+        expect(screen.getByRole("heading", { name: "Timestamps" })).toHaveAttribute(
+            "id",
+            "timestamps",
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
+        expect(screen.queryByRole("heading", { name: "Timestamps" })).not.toBeInTheDocument();
+    });
+
+    it("opens Advanced for a link to the timestamps, also one followed later", async () => {
+        vi.mocked(getSigningSettings).mockResolvedValue(settings());
+        window.location.hash = "#timestamps";
+        const { unmount } = render(<SigningSettingsPage />);
+        expect(await screen.findByRole("heading", { name: "Timestamps" })).toBeInTheDocument();
+        unmount();
+
+        window.location.hash = "";
+        render(<SigningSettingsPage />);
+        await screen.findByRole("heading", { name: "Certificates" });
+        expect(screen.queryByRole("heading", { name: "Timestamps" })).not.toBeInTheDocument();
+        window.location.hash = "#signature-appearance";
+        fireEvent(window, new HashChangeEvent("hashchange"));
+        expect(screen.queryByRole("heading", { name: "Timestamps" })).not.toBeInTheDocument();
+        window.location.hash = "#timestamps";
+        fireEvent(window, new HashChangeEvent("hashchange"));
+        expect(await screen.findByRole("heading", { name: "Timestamps" })).toBeInTheDocument();
     });
 
     it("offers a retry when the settings cannot be loaded", async () => {

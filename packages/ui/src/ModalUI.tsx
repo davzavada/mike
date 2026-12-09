@@ -158,7 +158,7 @@ export function ModalUI({
                                 {breadcrumbs?.map((segment, index) => (
                                     <span
                                         key={index}
-                                        className="flex items-center gap-1.5"
+                                        className="flex min-w-0 items-center gap-1.5"
                                     >
                                         {index > 0 && <span>›</span>}
                                         <span

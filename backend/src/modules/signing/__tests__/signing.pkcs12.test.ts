@@ -38,6 +38,21 @@ describe("openPkcs12", () => {
         expect(reasonOf(() => openPkcs12(file, "jine"))).toBe("wrong_password");
     });
 
+    it.each([
+        ["the empty string", ""],
+        ["no password bytes", undefined],
+    ])("opens a file exported without a password, protected with %s", (_, protection) => {
+        // The older 3DES protection is the one that tells the two apart.
+        const file = makePkcs12(identity, protection, "3des");
+        expect(openPkcs12(file, "").certificate.equals(identity.certificate)).toBe(true);
+        expect(reasonOf(() => openPkcs12(file, "heslo123"))).toBe("wrong_password");
+    });
+
+    it("does not open a protected file with an empty password", () => {
+        const file = makePkcs12(identity, "heslo123");
+        expect(reasonOf(() => openPkcs12(file, ""))).toBe("wrong_password");
+    });
+
     it("says when the file is not PKCS#12", () => {
         expect(reasonOf(() => openPkcs12(Buffer.from("not a certificate"), "x"))).toBe(
             "invalid_file",

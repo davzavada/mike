@@ -26,7 +26,10 @@ import {
     type CertificateSummary,
     type SigningIdentity,
 } from "./signing.pkcs12";
-import type { TimestampAuthority } from "./signing.tsa";
+import {
+    DEFAULT_TIMESTAMP_AUTHORITY_URL,
+    type TimestampAuthority,
+} from "./signing.tsa";
 
 export const MAX_PKCS12_BYTES = 100 * 1024;
 const MAX_CERTIFICATES = 10;
@@ -38,14 +41,19 @@ export type CertificateView = CertificateSummary & {
     id: string;
     label: string;
     created_at: string;
-    /** The password is stored, so signing does not ask for it. */
+    /** Signing does not ask for the password: it is stored, or the file has none. */
     password_stored: boolean;
+    /** False for a file exported without a password. */
+    has_password: boolean;
 };
 
 export type SigningSettingsView = {
     certificates: CertificateView[];
     timestamp: {
+        /** The person's own authority; null while the default one is used. */
         url: string | null;
+        /** The authority used while `url` is null. */
+        default_url: string;
         username: string | null;
         password_stored: boolean;
     };
@@ -55,6 +63,12 @@ export type SigningSettingsView = {
 };
 
 type CertificateRow = Record<string, unknown>;
+
+/**
+ * What `encrypted_password` holds for a file that has no password: the
+ * encryption of the empty string, which is the empty string.
+ */
+const NO_PASSWORD = "";
 
 function certificateView(row: CertificateRow): CertificateView {
     return {
@@ -72,6 +86,7 @@ function certificateView(row: CertificateRow): CertificateView {
         qscd: row.qscd === true,
         created_at: new Date(row.created_at as string).toISOString(),
         password_stored: typeof row.encrypted_password === "string",
+        has_password: row.encrypted_password !== NO_PASSWORD,
     };
 }
 
@@ -182,6 +197,7 @@ export async function getSigningSettings(
         certificates: ((certificates ?? []) as CertificateRow[]).map(certificateView),
         timestamp: {
             url: row?.tsa_url ?? null,
+            default_url: DEFAULT_TIMESTAMP_AUTHORITY_URL,
             username: row?.tsa_username ?? null,
             password_stored: !!row?.encrypted_tsa_password,
         },
@@ -192,7 +208,8 @@ export async function getSigningSettings(
 
 /** What signing needs from the settings, secrets decrypted. */
 export type SigningPreferences = {
-    timestampAuthority: TimestampAuthority | null;
+    /** The person's own authority, or the default one. */
+    timestampAuthority: TimestampAuthority;
     style: SignatureStyle;
     image: Buffer | null;
 };
@@ -217,7 +234,7 @@ export async function loadSigningPreferences(
                       row.tsa_password_tag,
                   ),
               }
-            : null,
+            : { url: DEFAULT_TIMESTAMP_AUTHORITY_URL },
         style: normalizeStyle(row?.style),
         image: imageMatch ? Buffer.from(imageMatch[1], "base64") : null,
     });
@@ -264,9 +281,11 @@ export async function addCertificate(
         );
 
     const file = encryptString(input.file.toString("base64"));
-    const password = input.rememberPassword
-        ? encryptString(input.password)
-        : null;
+    // A file without a password has nothing to ask for, or to keep secret.
+    const password =
+        input.rememberPassword || input.password === ""
+            ? encryptString(input.password)
+            : null;
     const { data, error } = await db
         .from("user_signing_certificates")
         .upsert(
@@ -328,11 +347,14 @@ async function loadStoredCertificate(
     return ok({
         view: certificateView(row),
         file: Buffer.from(file, "base64"),
-        storedPassword: decryptString(
-            row.encrypted_password as string | null,
-            row.password_iv as string | null,
-            row.password_tag as string | null,
-        ),
+        storedPassword:
+            row.encrypted_password === NO_PASSWORD
+                ? ""
+                : decryptString(
+                      row.encrypted_password as string | null,
+                      row.password_iv as string | null,
+                      row.password_tag as string | null,
+                  ),
     });
 }
 
@@ -346,15 +368,19 @@ export async function openStoredCertificate(
     const stored = await loadStoredCertificate(db, userId, certificateId);
     if (!stored.ok) return stored;
     const secret = password ?? stored.data.storedPassword;
-    if (secret === null)
-        return failure("validation", "Enter the certificate password.");
     try {
         return ok({
-            identity: openPkcs12(stored.data.file, secret),
+            // With nothing given and nothing stored, the file may still be
+            // one that has no password.
+            identity: openPkcs12(stored.data.file, secret ?? ""),
             view: stored.data.view,
         });
     } catch (error) {
-        if (error instanceof Pkcs12Error) return pkcs12Failure(error);
+        if (error instanceof Pkcs12Error) {
+            if (secret === null && error.reason === "wrong_password")
+                return failure("validation", "Enter the certificate password.");
+            return pkcs12Failure(error);
+        }
         return internalFailure(error);
     }
 }
@@ -373,9 +399,17 @@ export async function updateCertificate(
     }
     if (patch.password !== undefined) {
         if (patch.password === null) {
-            update.encrypted_password = null;
-            update.password_iv = null;
-            update.password_tag = null;
+            // A file without a password keeps its mark: there is nothing to
+            // forget, and without the mark signing would ask for a password.
+            const stored = await loadStoredCertificate(db, userId, certificateId);
+            if (!stored.ok) return stored;
+            if (stored.data.view.has_password) {
+                update.encrypted_password = null;
+                update.password_iv = null;
+                update.password_tag = null;
+            } else if (Object.keys(update).length === 0) {
+                return ok(stored.data.view);
+            }
         } else {
             // Stored only once it is known to open the file.
             const opened = await openStoredCertificate(
