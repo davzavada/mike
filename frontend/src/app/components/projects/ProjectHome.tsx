@@ -54,6 +54,7 @@ export function ProjectHome({
     onOpenFileList,
     uploadAction,
     actions,
+    docket,
 }: {
     project: Project | null;
     chats: readonly Chat[];
@@ -66,6 +67,8 @@ export function ProjectHome({
     uploadAction?: ReactNode;
     /** Chips under the composer: quick actions and a new review. */
     actions?: ReactNode;
+    /** The project's deadlines and court cases, as cards before the recent files. */
+    docket?: ReactNode;
 }) {
     const files = useMemo(
         () => recentDocuments(project?.documents ?? []),
@@ -95,6 +98,7 @@ export function ProjectHome({
                 )}
 
                 <div className="mt-12 grid w-full gap-3 @2xl:grid-cols-2">
+                    {docket}
                     <section
                         aria-label="Recent files"
                         className={cn("flex min-w-0 flex-col p-2", LIQUID_SUBTLE_PANEL_SURFACE_CLASS)}

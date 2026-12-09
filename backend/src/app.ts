@@ -28,6 +28,8 @@ import { authRouter } from "./modules/auth/auth.routes";
 import { uploadSessionsRouter } from "./modules/uploads/uploads.routes";
 import { importsRouter } from "./modules/imports/imports.routes";
 import { signingRouter } from "./modules/signing/signing.routes";
+import { deadlinesRouter } from "./modules/deadlines/deadlines.routes";
+import { courtCasesRouter } from "./modules/court-cases/courtCases.routes";
 import {
   projectMemoryRouter,
   userMemoryRouter,
@@ -351,6 +353,8 @@ app.use("/playbooks", playbooksRouter);
 app.use("/upload-sessions", uploadSessionsRouter);
 app.use("/imports", importsRouter);
 app.use("/signing", signingRouter);
+app.use("/deadlines", deadlinesRouter);
+app.use("/court-cases", courtCasesRouter);
 
 app.get("/health", (_req, res) => res.json({ ok: true }));
 

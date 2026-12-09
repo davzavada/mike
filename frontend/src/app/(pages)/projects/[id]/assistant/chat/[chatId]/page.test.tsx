@@ -56,6 +56,8 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/app/lib/mikeApi", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/app/lib/mikeApi")>()),
+    listDeadlines: vi.fn().mockResolvedValue([]),
+    listCourtCases: vi.fn().mockResolvedValue([]),
     getProject: vi.fn().mockResolvedValue({
         id: "p1",
         name: "Matter",

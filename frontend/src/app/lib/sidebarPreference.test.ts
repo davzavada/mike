@@ -91,6 +91,7 @@ describe("sidebar preference", () => {
                 "assistant",
                 "ide",
                 "projects",
+                "deadlines",
                 "tabular-reviews",
                 "workflows",
                 "playbooks",

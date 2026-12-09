@@ -942,3 +942,80 @@ export interface TabularReviewDetailOut {
    */
   active_generation?: { id: string; seq: number } | null;
 }
+
+/** A deadline of a project, or a hearing read from infoSoud for one of its court cases. */
+export interface Deadline {
+  id: string;
+  project_id: string;
+  project_name: string;
+  folder_id: string | null;
+  folder_name: string | null;
+  kind: "deadline" | "hearing";
+  title: string;
+  /** 'YYYY-MM-DD'. */
+  due_on: string;
+  /** 'HH:MM'. */
+  due_time: string | null;
+  note: string | null;
+  completed_at: string | null;
+  court_case_id: string | null;
+  created_at: string;
+  updated_at: string;
+  can_edit: boolean;
+}
+
+/** One row of a court case's „Průběh řízení“ in infoSoud. */
+export interface CourtCaseEvent {
+  key: string;
+  code: string;
+  label: string;
+  order: number;
+  /** 'YYYY-MM-DD'. */
+  date: string;
+  cancelled: boolean;
+  other?: { case_number: string; court_name: string; court_code: string };
+  attributes?: { code: string; label: string; value: string }[];
+  seen_at: string;
+  /** Read after the caller last looked at the case. */
+  is_new: boolean;
+}
+
+/** A court case a project follows in infoSoud. */
+export interface CourtCase {
+  id: string;
+  project_id: string;
+  project_name: string;
+  folder_id: string | null;
+  folder_name: string | null;
+  /** The case this one was followed from (an appeal court's case). */
+  parent_case_id: string | null;
+  court_code: string;
+  court_name: string;
+  case_number: string;
+  state: string | null;
+  state_since: string | null;
+  subject: string | null;
+  url: string;
+  /** Newest first. */
+  events: CourtCaseEvent[];
+  new_count: number;
+  next_hearing: {
+    date: string;
+    time: string | null;
+    room: string | null;
+    kind: string | null;
+  } | null;
+  legal_force_on: string | null;
+  source_valid_at: string | null;
+  last_checked_at: string | null;
+  last_changed_at: string | null;
+  /** Why the last read failed: 'not_found', 'unavailable'… */
+  last_error: string | null;
+  created_at: string;
+  can_edit: boolean;
+}
+
+export interface InfosoudCourt {
+  code: string;
+  name: string;
+}

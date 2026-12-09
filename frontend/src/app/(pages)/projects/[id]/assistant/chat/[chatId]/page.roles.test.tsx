@@ -37,6 +37,8 @@ const {
 // decides whether to show the server's own message with an `instanceof` test.
 vi.mock("@/app/lib/mikeApi", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/app/lib/mikeApi")>()),
+    listDeadlines: vi.fn().mockResolvedValue([]),
+    listCourtCases: vi.fn().mockResolvedValue([]),
     deleteChat: (...args: unknown[]) => deleteChat(...args),
     getChat: (...args: unknown[]) => getChat(...args),
     getProject: (...args: unknown[]) => getProject(...args),

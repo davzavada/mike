@@ -40,6 +40,9 @@
   optional signed manifests
 - [Document signing](document-signing.md) — signing PDFs with an uploaded
   certificate, timestamps, what is stored, and limits
+- [Deadlines and court cases](deadlines-and-court-cases.md) — deadlines on
+  projects and folders, following a court case in infoSoud, the morning
+  refresh, and what infoSoud cannot tell
 
 ## Backend
 

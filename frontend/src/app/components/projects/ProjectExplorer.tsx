@@ -44,6 +44,7 @@ import {
     notifyMoveFailure,
     type ProjectTreeItemKind,
 } from "@/app/lib/projectTreeMoves";
+import { ProjectDeadlineFlag } from "@/app/components/deadlines/ProjectDeadlineFlag";
 import { useLatestRef } from "@/app/hooks/useLatestRef";
 import { displayFilename } from "@mike/client";
 
@@ -444,6 +445,10 @@ export const ProjectExplorer = forwardRef<ProjectExplorerHandle, Props>(function
                                 ) : (
                                     <>
                                         <span className="min-w-0 truncate text-xs text-gray-700">{folder.name}</span>
+                                        <ProjectDeadlineFlag
+                                            projectId={folder.project_id}
+                                            folderId={folder.id}
+                                        />
                                         <span className="shrink-0 text-[11px] text-gray-400">
                                             {fileCount === 1 ? "1 file" : `${fileCount} files`}
                                         </span>

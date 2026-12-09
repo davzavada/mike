@@ -23,6 +23,7 @@ import {
 import { enqueueDbJob } from "./lib/dbq/enqueue";
 import { runStaleWorkSweep } from "./jobs/maintenance";
 import { startUploadProcessingWorkers } from "./modules/uploads/uploads.service";
+import { enqueueDueCourtCaseRefreshes } from "./modules/court-cases/courtCases.service";
 import { uploadProcessingConfiguration } from "./lib/runtimeConfig";
 import { createServerSupabase } from "./lib/supabase";
 import { reportError } from "./lib/observability/sentry";
@@ -58,7 +59,24 @@ const mcpRefreshFailures = createPollFailureGate({
     maxDelayMs: MCP_REFRESH_SWEEP_INTERVAL_MS,
 });
 
+/**
+ * How often to look for court cases due for their daily read from infoSoud.
+ * The sweep itself waits for the morning (the courts export overnight) and
+ * queues a case at most once a day, so the interval only sets how soon after
+ * that hour the reads start and how soon a failed read is tried again.
+ */
+const COURT_CASE_SWEEP_INTERVAL_MS = 30 * 60 * 1000;
+
+/** One report per failure class per process, as for the MCP refresh sweep. */
+const courtCaseSweepFailures = createPollFailureGate({
+    label: "[court-case-sweep]",
+    baseDelayMs: COURT_CASE_SWEEP_INTERVAL_MS,
+    maxDelayMs: COURT_CASE_SWEEP_INTERVAL_MS,
+});
+
 let sweepTimer: ReturnType<typeof setInterval> | null = null;
+let courtCaseTimer: ReturnType<typeof setInterval> | null = null;
+let initialCourtCaseSweep: ReturnType<typeof setTimeout> | null = null;
 let initialSweep: ReturnType<typeof setTimeout> | null = null;
 let mcpRefreshTimer: ReturnType<typeof setInterval> | null = null;
 let stopUploadWorker: (() => void) | null = null;
@@ -170,6 +188,23 @@ export function startAllWorkers(
             });
     mcpRefreshTimer = setInterval(runMcpRefresh, MCP_REFRESH_SWEEP_INTERVAL_MS);
     mcpRefreshTimer.unref();
+
+    // Court cases followed in infoSoud: read each one again every morning.
+    // Best-effort: a missed run is made up by the next one.
+    const runCourtCaseSweep = () =>
+        void enqueueDueCourtCaseRefreshes(createServerSupabase())
+            .then(() => courtCaseSweepFailures.success())
+            .catch((thrown) => {
+                const error = asReportableError(thrown);
+                if (courtCaseSweepFailures.failure(error).report) {
+                    reportError(error, { tags: { component: "court-case-sweep" } });
+                    console.error("[court-case-sweep] failed", error);
+                }
+            });
+    initialCourtCaseSweep = setTimeout(runCourtCaseSweep, 60_000);
+    initialCourtCaseSweep.unref();
+    courtCaseTimer = setInterval(runCourtCaseSweep, COURT_CASE_SWEEP_INTERVAL_MS);
+    courtCaseTimer.unref();
 }
 
 /** Stop everything gracefully; safe to call more than once. */
@@ -177,6 +212,10 @@ export async function stopAllWorkers(): Promise<void> {
     if (initialSweep) clearTimeout(initialSweep);
     if (sweepTimer) clearInterval(sweepTimer);
     if (mcpRefreshTimer) clearInterval(mcpRefreshTimer);
+    if (courtCaseTimer) clearInterval(courtCaseTimer);
+    if (initialCourtCaseSweep) clearTimeout(initialCourtCaseSweep);
+    courtCaseTimer = null;
+    initialCourtCaseSweep = null;
     initialSweep = null;
     sweepTimer = null;
     mcpRefreshTimer = null;

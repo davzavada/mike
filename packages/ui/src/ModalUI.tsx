@@ -158,7 +158,10 @@ export function ModalUI({
                                 {breadcrumbs?.map((segment, index) => (
                                     <span
                                         key={index}
-                                        className="flex items-center gap-1.5"
+                                        // min-w-0 lets a long segment (a
+                                        // project's name) truncate instead of
+                                        // running under the close button.
+                                        className="flex min-w-0 items-center gap-1.5"
                                     >
                                         {index > 0 && <span>›</span>}
                                         <span

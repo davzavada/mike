@@ -53,6 +53,7 @@ import {
 } from "@/app/components/assistant/ChatInput";
 import { ChatInputPrompt } from "@/app/components/assistant/ChatInputPrompt";
 import { ProjectHome } from "./ProjectHome";
+import { ProjectDocketCards } from "@/app/components/deadlines/ProjectDocketCards";
 
 const PROJECT_HOME_CHIP_CLASS =
     "inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-white px-2.5 text-xs text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:pointer-events-none disabled:opacity-50 dark:bg-card";
@@ -880,6 +881,7 @@ export function ProjectChatPanel({
                         onOpenDocument={onPreviewDoc ?? onDocClick}
                         onOpenChat={navigateToChat}
                         uploadAction={homeUploadAction}
+                        docket={<ProjectDocketCards project={project} />}
                         actions={
                             <>
                                 {showQuickActions &&

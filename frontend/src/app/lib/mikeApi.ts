@@ -88,6 +88,9 @@ import type {
     WorkflowContributor,
     TabularReview,
     TabularReviewDetailOut,
+    CourtCase,
+    Deadline,
+    InfosoudCourt,
 } from "@/app/components/shared/types";
 
 export { UploadBatchError };
@@ -5231,5 +5234,134 @@ export async function timestampDocument(
         "documents.sign",
         `/signing/documents/${encodeURIComponent(documentId)}/timestamp`,
         { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ output }) },
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Deadlines and court cases
+// ---------------------------------------------------------------------------
+
+function docketQuery(options?: { projectId?: string; workspace?: string }): string {
+    const params = new URLSearchParams();
+    if (options?.projectId) params.set("project_id", options.projectId);
+    if (options?.workspace) params.set("workspace", options.workspace);
+    const query = params.toString();
+    return query ? `?${query}` : "";
+}
+
+/** The open deadlines of one project, or of every project in the workspace. */
+export async function listDeadlines(
+    options?: { projectId?: string; workspace?: string },
+    signal?: AbortSignal,
+): Promise<Deadline[]> {
+    const body = await apiRequest<{ deadlines: Deadline[] }>(
+        "deadlines.list",
+        `/deadlines${docketQuery(options)}`,
+        { signal },
+    );
+    return body.deadlines;
+}
+
+export type DeadlineInput = {
+    title: string;
+    due_on: string;
+    due_time: string | null;
+    note: string | null;
+    folder_id: string | null;
+};
+
+export async function createDeadline(
+    projectId: string,
+    input: DeadlineInput,
+): Promise<Deadline> {
+    return apiRequest<Deadline>("deadlines.save", "/deadlines", {
+        method: "POST",
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ project_id: projectId, ...input }),
+    });
+}
+
+export async function updateDeadline(
+    deadlineId: string,
+    patch: Partial<DeadlineInput> & { completed?: boolean },
+): Promise<Deadline> {
+    return apiRequest<Deadline>(
+        "deadlines.save",
+        `/deadlines/${encodeURIComponent(deadlineId)}`,
+        { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify(patch) },
+    );
+}
+
+export async function deleteDeadline(deadlineId: string): Promise<void> {
+    await apiRequest("deadlines.delete", `/deadlines/${encodeURIComponent(deadlineId)}`, {
+        method: "DELETE",
+    });
+}
+
+/** The court cases one project, or every project in the workspace, follows in infoSoud. */
+export async function listCourtCases(
+    options?: { projectId?: string; workspace?: string },
+    signal?: AbortSignal,
+): Promise<CourtCase[]> {
+    const body = await apiRequest<{ court_cases: CourtCase[] }>(
+        "court_cases.list",
+        `/court-cases${docketQuery(options)}`,
+        { signal },
+    );
+    return body.court_cases;
+}
+
+/** The courts a case can be connected at. */
+export async function listInfosoudCourts(signal?: AbortSignal): Promise<InfosoudCourt[]> {
+    const body = await apiRequest<{ courts: InfosoudCourt[] }>(
+        "court_cases.courts",
+        "/court-cases/courts",
+        { signal },
+    );
+    return body.courts;
+}
+
+/** Connects a case to a project; the backend checks it against infoSoud first. */
+export async function connectCourtCase(input: {
+    projectId: string;
+    caseNumber: string;
+    court: string;
+    folderId: string | null;
+}): Promise<CourtCase> {
+    return apiRequest<CourtCase>("court_cases.connect", "/court-cases", {
+        method: "POST",
+        headers: JSON_HEADERS,
+        body: JSON.stringify({
+            project_id: input.projectId,
+            case_number: input.caseNumber,
+            court: input.court,
+            folder_id: input.folderId,
+        }),
+    });
+}
+
+/** Reads the case from infoSoud now instead of waiting for the morning. */
+export async function refreshCourtCase(courtCaseId: string): Promise<CourtCase> {
+    return apiRequest<CourtCase>(
+        "court_cases.refresh",
+        `/court-cases/${encodeURIComponent(courtCaseId)}/refresh`,
+        { method: "POST" },
+    );
+}
+
+/** Records that the caller has looked at the case, so its events stop being new. */
+export async function markCourtCaseSeen(courtCaseId: string): Promise<CourtCase> {
+    return apiRequest<CourtCase>(
+        "court_cases.seen",
+        `/court-cases/${encodeURIComponent(courtCaseId)}/seen`,
+        { method: "POST" },
+    );
+}
+
+export async function disconnectCourtCase(courtCaseId: string): Promise<void> {
+    await apiRequest(
+        "court_cases.disconnect",
+        `/court-cases/${encodeURIComponent(courtCaseId)}`,
+        { method: "DELETE" },
     );
 }

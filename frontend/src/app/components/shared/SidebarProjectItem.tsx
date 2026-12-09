@@ -7,6 +7,7 @@ import {
     ChatSkeuoIcon,
     TabularReviewSkeuoIcon,
 } from "@/app/components/shared/AppSidebarSkeuoIcons";
+import { ProjectDeadlineFlag } from "@/app/components/deadlines/ProjectDeadlineFlag";
 import { ProjectSvgIcon } from "@/app/components/shared/FolderSvgIcon";
 import type {
     Chat,
@@ -339,6 +340,10 @@ export function SidebarProjectItem({
                         {project.name}
                     </span>
                 </button>
+                <ProjectDeadlineFlag
+                    projectId={project.id}
+                    className="mx-1"
+                />
                 <button
                     type="button"
                     onClick={() => onExpandedChange(!expanded)}

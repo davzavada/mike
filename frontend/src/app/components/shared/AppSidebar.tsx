@@ -45,6 +45,7 @@ import {
     ChatSkeuoIcon,
     IdeSkeuoIcon,
     FolderSkeuoIcon,
+    DeadlineSkeuoIcon,
     LibrarySkeuoIcon,
     TabularReviewSkeuoIcon,
     TabularReviewCompleteIcon,
@@ -93,6 +94,7 @@ const NAV_ITEMS: Record<
     assistant: { href: "/assistant", icon: ChatSkeuoIcon },
     ide: { href: "/ide", icon: IdeSkeuoIcon },
     projects: { href: "/projects", icon: FolderSkeuoIcon },
+    deadlines: { href: "/deadlines", icon: DeadlineSkeuoIcon },
     library: { href: "/library", icon: LibrarySkeuoIcon },
     "tabular-reviews": {
         href: "/tabular-reviews",
