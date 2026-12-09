@@ -17,6 +17,7 @@
 //   documents.trackedEdits.ts — apply tracked-change edits as a new version
 //   documents.emailLinks.ts — an email and its attachments stored as documents
 //   documents.drafts.ts    — assistant drafts: read, replace, save as new, discard
+//   documents.signing.ts   — a document's PDF for signing, and its signed version
 //
 // Upload sessions own transport and destination authorization; version metadata
 // creation, activation, replacement, copying, and cleanup use this facade.
@@ -55,6 +56,9 @@ export {
     applyTrackedEditsToDocument,
     loadCurrentVersionBytes,
 } from "./documents.trackedEdits";
+
+export { loadPdfForSigning, saveSignedPdfVersion } from "./documents.signing";
+export type { PdfForSigning, SignedVersion } from "./documents.signing";
 
 export { renameDocument } from "./documents.rename";
 export { getEmailLinks } from "./documents.emailLinks";

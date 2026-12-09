@@ -7,6 +7,7 @@ import {
     Palette,
     ScrollText,
     Shield,
+    Signature,
     SlidersHorizontal,
     Sparkles,
     User,
@@ -27,6 +28,7 @@ export const AccountSkeuoIcon = lineIcon(User, { name: "account", tone: ICON_TON
 export const PersonalisationSkeuoIcon = lineIcon(UserPen, { name: "personalisation", tone: ICON_TONES.indigo });
 export const AppearanceSkeuoIcon = lineIcon(Palette, { name: "appearance", tone: ICON_TONES.rose });
 export const SecuritySkeuoIcon = lineIcon(Lock, { name: "security", tone: ICON_TONES.teal });
+export const SigningSkeuoIcon = lineIcon(Signature, { name: "signing", tone: ICON_TONES.indigo });
 export const ActivitySkeuoIcon = lineIcon(Activity, { name: "activity", tone: ICON_TONES.sky });
 export const GeneralSkeuoIcon = lineIcon(SlidersHorizontal, { name: "general", tone: ICON_TONES.slate });
 export const MembersSkeuoIcon = lineIcon(Users, { name: "members", tone: ICON_TONES.blue });

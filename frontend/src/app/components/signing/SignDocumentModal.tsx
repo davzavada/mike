@@ -1,0 +1,489 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+    InputUI,
+    PillButtonUI,
+    ToggleSwitchUI,
+    authInputUIClassName,
+} from "@mike/ui";
+import { Modal } from "@/app/components/modals/Modal";
+import { ModalSegmentedToggle } from "@/app/components/modals/ModalSegmentedToggle";
+import { ModalSelect } from "@/app/components/modals/ModalSelect";
+import {
+    certificateIsExpired,
+    formatCertificateDate,
+} from "@/app/components/settings/SigningCertificatesSection";
+import { FieldLabel } from "@/app/components/ui/form-field";
+import { showToast } from "@/app/components/ui/toast";
+import { useMfaRetry } from "@/app/hooks/useMfaRetry";
+import {
+    getDocumentPdfForSigning,
+    getDocumentSigningState,
+    getSigningSettings,
+    signDocument,
+    timestampDocument,
+    type DocumentSignature,
+    type DocumentSigningState,
+    type SignaturePlacement,
+    type SignedDocumentResult,
+    type SigningOutput,
+    type SigningSettings,
+} from "@/app/lib/mikeApi";
+import { userFacingApiError } from "@/app/lib/userFacingError";
+import { loadPdf, type LoadedPdf } from "./pdfPages";
+import {
+    DEFAULT_PAGE_SIZE,
+    SignaturePlacementEditor,
+    cornerPlacement,
+} from "./SignaturePlacementEditor";
+
+const OUTPUT_OPTIONS: { value: SigningOutput; label: string }[] = [
+    { value: "version", label: "New version" },
+    { value: "copy", label: "Separate copy" },
+];
+
+function formatSignatureTime(value: string): string {
+    return new Date(value).toLocaleString(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short",
+    });
+}
+
+/** One line for a signature or timestamp the document already carries. */
+export function describeSignature(signature: DocumentSignature): string {
+    if (signature.kind === "timestamp") {
+        return signature.timestamped_at
+            ? `Document timestamp of ${formatSignatureTime(signature.timestamped_at)}`
+            : "Document timestamp";
+    }
+    const name = signature.signer_name ?? "Unknown signer";
+    if (signature.timestamped_at)
+        return `Signed by ${name}, with a timestamp of ${formatSignatureTime(signature.timestamped_at)}`;
+    if (signature.signed_at)
+        return `Signed by ${name} on ${formatSignatureTime(signature.signed_at)}`;
+    return `Signed by ${name}`;
+}
+
+type Loaded = {
+    settings: SigningSettings;
+    state: DocumentSigningState;
+};
+
+/**
+ * Signs a document with one of the person's certificates, or adds a document
+ * timestamp to it. A PDF gets the signed file as its next version or as a
+ * copy beside it; a Word document is signed as its PDF and saved as a copy.
+ */
+export function SignDocumentModal({
+    documentId,
+    filename,
+    onClose,
+    onSigned,
+}: {
+    documentId: string;
+    filename: string;
+    onClose: () => void;
+    /** Called once the signed or timestamped file is stored. */
+    onSigned?: (result: SignedDocumentResult) => void;
+}) {
+    const [loaded, setLoaded] = useState<Loaded | null>(null);
+    const [loadError, setLoadError] = useState<string | null>(null);
+    const [pdf, setPdf] = useState<LoadedPdf | null>(null);
+    const [pdfFailed, setPdfFailed] = useState(false);
+
+    const [certificateId, setCertificateId] = useState("");
+    const [password, setPassword] = useState("");
+    const [withTimestamp, setWithTimestamp] = useState(false);
+    const [visible, setVisible] = useState(true);
+    const [placement, setPlacement] = useState<SignaturePlacement | null>(null);
+    const [reason, setReason] = useState("");
+    const [location, setLocation] = useState("");
+    const [output, setOutput] = useState<SigningOutput>("version");
+    const [busy, setBusy] = useState<"sign" | "timestamp" | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const mfa = useMfaRetry();
+
+    useEffect(() => {
+        const controller = new AbortController();
+        Promise.all([
+            getSigningSettings(controller.signal),
+            getDocumentSigningState(documentId, controller.signal),
+        ])
+            .then(([settings, state]) => {
+                if (controller.signal.aborted) return;
+                setLoaded({ settings, state });
+                const usable =
+                    settings.certificates.find((item) => !certificateIsExpired(item)) ??
+                    settings.certificates[0];
+                setCertificateId(usable?.id ?? "");
+                setWithTimestamp(Boolean(settings.timestamp.url));
+                setOutput(state.can_add_version ? "version" : "copy");
+            })
+            .catch((cause) => {
+                if (controller.signal.aborted) return;
+                setLoadError(
+                    userFacingApiError(cause, "This document could not be prepared for signing. Try again."),
+                );
+            });
+        return () => controller.abort();
+    }, [documentId]);
+
+    // The pages are only needed for placing a visible signature, and only
+    // once there is something to sign with.
+    const canPlace = Boolean(loaded && loaded.settings.certificates.length > 0);
+    useEffect(() => {
+        if (!canPlace) return;
+        let cancelled = false;
+        let opened: LoadedPdf | null = null;
+        getDocumentPdfForSigning(documentId)
+            .then((bytes) => loadPdf(bytes))
+            .then((document) => {
+                if (cancelled) return document.destroy();
+                opened = document;
+                setPdf(document);
+                // A signature usually closes a document: last page, bottom right.
+                setPlacement({
+                    page: document.pageCount,
+                    ...cornerPlacement("bottom-right", DEFAULT_PAGE_SIZE),
+                });
+            })
+            .catch(() => {
+                if (!cancelled) setPdfFailed(true);
+            });
+        return () => {
+            cancelled = true;
+            opened?.destroy();
+        };
+    }, [canPlace, documentId]);
+
+    const certificates = loaded?.settings.certificates ?? [];
+    const certificate = certificates.find((item) => item.id === certificateId) ?? null;
+    const expired = certificate ? certificateIsExpired(certificate) : false;
+    const timestampReady = Boolean(loaded?.settings.timestamp.url);
+    const state = loaded?.state ?? null;
+    const canStore = Boolean(state && (state.can_add_version || state.can_save_copy));
+    const needsPassword = Boolean(certificate && !certificate.password_stored);
+    const waitingForPages = visible && !pdf && !pdfFailed;
+    const canSign =
+        Boolean(certificate) &&
+        !expired &&
+        canStore &&
+        !busy &&
+        (!needsPassword || password.length > 0) &&
+        !waitingForPages;
+
+    function finish(result: SignedDocumentResult, kind: "sign" | "timestamp") {
+        showToast({
+            tone: "success",
+            message:
+                result.output === "copy"
+                    ? kind === "sign"
+                        ? "The signed copy was saved next to the document."
+                        : "The timestamped copy was saved next to the document."
+                    : kind === "sign"
+                      ? "The document was signed."
+                      : "The timestamp was added to the document.",
+        });
+        onSigned?.(result);
+        onClose();
+    }
+
+    async function sign() {
+        if (!certificate || busy) return;
+        setBusy("sign");
+        setError(null);
+        try {
+            const result = await signDocument(documentId, {
+                certificateId: certificate.id,
+                password: needsPassword ? password : null,
+                timestamp: withTimestamp && timestampReady,
+                placement: visible && !pdfFailed ? placement : null,
+                reason,
+                location,
+                output,
+                timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            });
+            finish(result, "sign");
+        } catch (cause) {
+            if (!mfa.intercept(cause, () => void sign()))
+                setError(userFacingApiError(cause, "The document could not be signed. Try again."));
+        } finally {
+            setBusy(null);
+        }
+    }
+
+    async function timestampOnly() {
+        if (busy) return;
+        setBusy("timestamp");
+        setError(null);
+        try {
+            finish(await timestampDocument(documentId, output), "timestamp");
+        } catch (cause) {
+            if (!mfa.intercept(cause, () => void timestampOnly()))
+                setError(userFacingApiError(cause, "The timestamp could not be added. Try again."));
+        } finally {
+            setBusy(null);
+        }
+    }
+
+    const ready = loaded !== null && certificates.length > 0;
+
+    return (
+        <>
+            <Modal
+                open
+                onClose={onClose}
+                breadcrumbs={[filename, "Sign"]}
+                size="lg"
+                className="h-[min(760px,calc(100dvh-2rem))]"
+                cancelAction={{ label: "Cancel", onClick: onClose, disabled: busy !== null }}
+                footerLeading={
+                    ready && timestampReady && canStore ? (
+                        <PillButtonUI
+                            tone="white"
+                            size="normal"
+                            disabled={busy !== null}
+                            loading={busy === "timestamp"}
+                            title="Add a document timestamp without signing"
+                            onClick={() => void timestampOnly()}
+                        >
+                            Timestamp only
+                        </PillButtonUI>
+                    ) : undefined
+                }
+                primaryAction={
+                    ready
+                        ? {
+                              label: busy === "sign" ? "Signing..." : "Sign",
+                              onClick: () => void sign(),
+                              disabled: !canSign,
+                          }
+                        : undefined
+                }
+            >
+                {loadError ? (
+                    <p role="alert" className="pb-5 text-sm text-red-600">
+                        {loadError}
+                    </p>
+                ) : !loaded || !state ? (
+                    <div className="space-y-4 pb-5" aria-label="Preparing the document">
+                        <div className="h-10 animate-pulse rounded-xl bg-app-surface" />
+                        <div className="h-10 animate-pulse rounded-xl bg-app-surface" />
+                        <div className="h-64 animate-pulse rounded-xl bg-app-surface" />
+                    </div>
+                ) : certificates.length === 0 ? (
+                    <div className="space-y-3 pb-5">
+                        <p className="text-sm text-gray-700">
+                            You have no signing certificate yet.
+                        </p>
+                        <p className="text-sm text-gray-500">
+                            Upload your certificate (a .p12 or .pfx file) in Settings, then come back to sign this document.
+                        </p>
+                        <Link
+                            href="/settings/signing"
+                            className="inline-block text-sm font-medium text-blue-600 underline underline-offset-2"
+                        >
+                            Open signing settings
+                        </Link>
+                    </div>
+                ) : (
+                    <div className="space-y-5 pb-5">
+                        {state.signatures.length > 0 ? (
+                            <div className="space-y-1">
+                                <p className="text-sm font-medium text-gray-700">
+                                    Already on this document
+                                </p>
+                                <ul className="space-y-1">
+                                    {state.signatures.map((signature) => (
+                                        <li
+                                            key={signature.field_name}
+                                            className="break-words text-sm text-gray-500"
+                                        >
+                                            {describeSignature(signature)}
+                                        </li>
+                                    ))}
+                                </ul>
+                                <p className="text-sm text-gray-500">
+                                    Your signature is added after them and leaves them valid.
+                                </p>
+                            </div>
+                        ) : null}
+
+                        {!state.is_pdf ? (
+                            <p className="text-sm text-gray-500">
+                                This is not a PDF, so it is signed as a PDF and the signed PDF is saved next to it.
+                            </p>
+                        ) : null}
+                        {!canStore ? (
+                            <p role="alert" className="text-sm text-red-600">
+                                You can only view this document, so a signed file cannot be saved here.
+                            </p>
+                        ) : null}
+
+                        <div>
+                            <FieldLabel htmlFor="sign-certificate">Certificate</FieldLabel>
+                            <ModalSelect
+                                id="sign-certificate"
+                                aria-label="Certificate"
+                                value={certificateId}
+                                onChange={setCertificateId}
+                                disabled={busy !== null || certificates.length < 2}
+                                wrapLabels
+                                options={certificates.map((item) => ({
+                                    value: item.id,
+                                    label: item.label,
+                                }))}
+                            />
+                            {certificate ? (
+                                <p
+                                    className={`mt-2 text-sm ${expired ? "text-red-600" : "text-gray-500"}`}
+                                    role={expired ? "alert" : undefined}
+                                >
+                                    {expired
+                                        ? `This certificate expired on ${formatCertificateDate(certificate.not_after)} and can no longer sign.`
+                                        : certificate.qualified
+                                          ? `Qualified certificate, valid until ${formatCertificateDate(certificate.not_after)}`
+                                          : `Valid until ${formatCertificateDate(certificate.not_after)}`}
+                                </p>
+                            ) : null}
+                        </div>
+
+                        {needsPassword ? (
+                            <div>
+                                <FieldLabel htmlFor="sign-password">
+                                    Certificate password
+                                </FieldLabel>
+                                <InputUI
+                                    id="sign-password"
+                                    type="password"
+                                    autoComplete="off"
+                                    value={password}
+                                    disabled={busy !== null}
+                                    onChange={(event) => setPassword(event.target.value)}
+                                    onKeyDown={(event) => {
+                                        if (event.key === "Enter" && canSign) void sign();
+                                    }}
+                                    className={`w-full ${authInputUIClassName}`}
+                                />
+                            </div>
+                        ) : null}
+
+                        <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 space-y-1">
+                                <p className="text-sm font-medium text-gray-700">
+                                    Add a timestamp
+                                </p>
+                                <p className="text-sm text-gray-500">
+                                    {timestampReady
+                                        ? "Proves when you signed and keeps the signature verifiable after the certificate expires."
+                                        : "Set up a timestamp authority in Settings to add timestamps."}
+                                </p>
+                            </div>
+                            <ToggleSwitchUI
+                                checked={withTimestamp && timestampReady}
+                                disabled={!timestampReady || busy !== null}
+                                aria-label="Add a timestamp"
+                                onCheckedChange={setWithTimestamp}
+                            />
+                        </div>
+
+                        {state.can_add_version && state.can_save_copy ? (
+                            <div>
+                                <FieldLabel as="p">Save the signed document as</FieldLabel>
+                                <ModalSegmentedToggle
+                                    value={output}
+                                    onChange={setOutput}
+                                    options={OUTPUT_OPTIONS}
+                                    disabled={busy !== null}
+                                    className="w-full"
+                                />
+                                <p className="mt-2 text-sm text-gray-500">
+                                    {output === "version"
+                                        ? "The signed PDF becomes the document's newest version. Earlier versions stay in its history."
+                                        : "The document stays as it is, and the signed PDF is saved next to it."}
+                                </p>
+                            </div>
+                        ) : null}
+
+                        <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 space-y-1">
+                                <p className="text-sm font-medium text-gray-700">
+                                    Visible signature
+                                </p>
+                                <p className="text-sm text-gray-500">
+                                    Draws the signature on a page. Without it the document is signed just the same, only nothing is drawn.
+                                </p>
+                            </div>
+                            <ToggleSwitchUI
+                                checked={visible}
+                                disabled={busy !== null}
+                                aria-label="Visible signature"
+                                onCheckedChange={setVisible}
+                            />
+                        </div>
+
+                        {visible ? (
+                            pdfFailed ? (
+                                <p role="alert" className="text-sm text-red-600">
+                                    The pages could not be shown, so the signature will not be drawn. The document can still be signed.
+                                </p>
+                            ) : pdf && placement ? (
+                                <SignaturePlacementEditor
+                                    pdf={pdf}
+                                    placement={placement}
+                                    onChange={setPlacement}
+                                    disabled={busy !== null}
+                                />
+                            ) : (
+                                <div
+                                    className="h-64 animate-pulse rounded-xl bg-app-surface"
+                                    aria-label="Loading the pages"
+                                />
+                            )
+                        ) : null}
+
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <div className="min-w-0">
+                                <FieldLabel htmlFor="sign-reason">
+                                    Reason (optional)
+                                </FieldLabel>
+                                <InputUI
+                                    id="sign-reason"
+                                    type="text"
+                                    maxLength={200}
+                                    value={reason}
+                                    disabled={busy !== null}
+                                    onChange={(event) => setReason(event.target.value)}
+                                    className={`w-full ${authInputUIClassName}`}
+                                />
+                            </div>
+                            <div className="min-w-0">
+                                <FieldLabel htmlFor="sign-location">
+                                    Place (optional)
+                                </FieldLabel>
+                                <InputUI
+                                    id="sign-location"
+                                    type="text"
+                                    maxLength={200}
+                                    value={location}
+                                    disabled={busy !== null}
+                                    onChange={(event) => setLocation(event.target.value)}
+                                    className={`w-full ${authInputUIClassName}`}
+                                />
+                            </div>
+                        </div>
+
+                        {error ? (
+                            <p role="alert" className="text-sm text-red-600">
+                                {error}
+                            </p>
+                        ) : null}
+                    </div>
+                )}
+            </Modal>
+            {mfa.popup}
+        </>
+    );
+}

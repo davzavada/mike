@@ -78,6 +78,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "document.uploaded": "Document uploaded",
   "document.generated": "Document generated",
   "document.edited": "Document edited",
+  "document.signed": "Document signed",
+  "document.timestamped": "Document timestamped",
   "workflow.applied": "Workflow applied",
   "tabular.created": "Review created",
   "tabular.generated": "Review run completed",
@@ -119,6 +121,8 @@ export function auditAction(event: AuditEvent): string {
     "document.uploaded": "Document upload",
     "document.generated": "Document generation",
     "document.edited": "Document edit",
+    "document.signed": "Document signing",
+    "document.timestamped": "Document timestamping",
     "workflow.applied": "Workflow application",
     "tabular.created": "Review creation",
     "tabular.generated": "Review run",
@@ -299,6 +303,9 @@ export function auditSummary(event: AuditEvent, personal: boolean): string {
   if (event.action === "document.edited") return `${actor} edited ${name}.`;
   if (event.action === "document.generated")
     return `${actor} generated ${name}.`;
+  if (event.action === "document.signed") return `${actor} signed ${name}.`;
+  if (event.action === "document.timestamped")
+    return `${actor} added a timestamp to ${name}.`;
   return `${auditAction(event)} by ${personal ? "you" : actor}`;
 }
 

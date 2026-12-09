@@ -48,6 +48,10 @@ export function tableDb(
     let offset = 0;
     let op: TableDbCall["op"] = "select";
     let payload: unknown;
+    // A write followed by `.select()` returns the rows it touched.
+    let returning = false;
+    // The columns of an upsert's `onConflict`, when it names any.
+    let conflictColumns: string[] = [];
     let tooLong = false;
     const inSizes: number[] = [];
     const settle = (one: boolean) => {
@@ -61,11 +65,18 @@ export function tableDb(
         const inserted = ((Array.isArray(payload) ? payload : [payload]) as Row[])
           .map((row) => ({ id: randomUUID(), ...row }));
         for (const row of inserted) {
-          const existing = op === "upsert" ? rows.find((r) => r.id === row.id) : undefined;
-          if (existing) Object.assign(existing, row);
+          const existing =
+            op === "upsert"
+              ? rows.find((r) =>
+                  conflictColumns.length > 0
+                    ? conflictColumns.every((column) => r[column] === row[column])
+                    : r.id === row.id,
+                )
+              : undefined;
+          if (existing) Object.assign(existing, { ...row, id: existing.id }), (row.id = existing.id);
           else rows.push({ ...row });
         }
-        return Promise.resolve({ data: inserted, error: null });
+        return Promise.resolve({ data: one ? (inserted[0] ?? null) : inserted, error: null });
       }
       let matched = rows.filter((row) => preds.every((pred) => pred(row)));
       if (op === "delete") {
@@ -73,7 +84,11 @@ export function tableDb(
         const removed = new Set(matched.map((row) => row.id));
         for (const [child, column] of cascade[table] ?? [])
           tables[child] = (tables[child] ?? []).filter((row) => !removed.has(row[column]));
-        return Promise.resolve({ data: null, error: null });
+        // PostgREST returns the deleted rows only when asked to (`.select()`).
+        return Promise.resolve({
+          data: returning ? matched.map((row) => ({ ...row })) : null,
+          error: null,
+        });
       }
       if (op === "update") {
         for (const row of matched) Object.assign(row, payload);
@@ -97,7 +112,7 @@ export function tableDb(
       return Promise.resolve({ data: one ? (data[0] ?? null) : data, error: null });
     };
     const builder: Record<string, unknown> = {
-      select: () => builder,
+      select: () => ((returning = op !== "select"), builder),
       eq: (c: string, v: unknown) => (preds.push((r) => r[c] === v), builder),
       neq: (c: string, v: unknown) => (preds.push((r) => r[c] !== v), builder),
       gt: (c: string, v: never) => (preds.push((r) => (r[c] as never) > v), builder),
@@ -120,7 +135,12 @@ export function tableDb(
         settle(false).then(resolve, reject),
     };
     for (const name of ["update", "delete", "insert", "upsert"] as const) {
-      builder[name] = (value?: unknown) => ((op = name), (payload = value), builder);
+      builder[name] = (value?: unknown, options?: { onConflict?: string }) => {
+        op = name;
+        payload = value;
+        conflictColumns = options?.onConflict?.split(",").map((column) => column.trim()) ?? [];
+        return builder;
+      };
     }
     return builder;
   };

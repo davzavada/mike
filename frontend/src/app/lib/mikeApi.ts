@@ -4973,3 +4973,263 @@ export async function deletePlaybook(playbookId: string): Promise<void> {
         method: "DELETE",
     });
 }
+
+// ---------------------------------------------------------------------------
+// Document signing
+// ---------------------------------------------------------------------------
+
+export interface SigningCertificate {
+    id: string;
+    label: string;
+    created_at: string;
+    /** The password is stored, so signing does not ask for it. */
+    password_stored: boolean;
+    subject_name: string;
+    subject_organization: string | null;
+    issuer_name: string;
+    serial_number: string;
+    not_before: string;
+    not_after: string;
+    fingerprint_sha256: string;
+    key_algorithm: string;
+    /** Issued as a qualified certificate for electronic signatures. */
+    qualified: boolean;
+    /** The key lives on a qualified signature creation device. */
+    qscd: boolean;
+}
+
+export type SignatureLayout = "text" | "image_and_text" | "image";
+
+export interface SignatureStyle {
+    layout: SignatureLayout;
+    language: "cs" | "en";
+    show_label: boolean;
+    show_name: boolean;
+    show_date: boolean;
+    show_reason: boolean;
+    show_location: boolean;
+    show_issuer: boolean;
+    custom_text: string;
+    border: boolean;
+    background: boolean;
+    font_size: number;
+    color: string;
+}
+
+export interface SigningSettings {
+    certificates: SigningCertificate[];
+    timestamp: {
+        url: string | null;
+        username: string | null;
+        password_stored: boolean;
+    };
+    style: SignatureStyle;
+    /** PNG or JPEG data URL, or null. */
+    image: string | null;
+}
+
+export interface SigningSettingsUpdate {
+    timestamp?: {
+        url: string | null;
+        username: string | null;
+        /** Absent keeps the stored password; null removes it. */
+        password?: string | null;
+    };
+    style?: SignatureStyle;
+    /** A data URL, or null to remove the image. Absent keeps it. */
+    image?: string | null;
+}
+
+export interface DocumentSignature {
+    kind: "signature" | "timestamp";
+    field_name: string;
+    signer_name: string | null;
+    signed_at: string | null;
+    timestamped_at: string | null;
+    reason: string | null;
+    location: string | null;
+}
+
+export interface DocumentSigningState {
+    is_pdf: boolean;
+    can_add_version: boolean;
+    can_save_copy: boolean;
+    signatures: DocumentSignature[];
+}
+
+export type SigningOutput = "version" | "copy";
+
+/** Where the visible signature goes: fractions of the page as displayed. */
+export interface SignaturePlacement {
+    /** 1-based page number. */
+    page: number;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
+
+export type SignedDocumentResult =
+    | {
+          output: "version";
+          document_id: string;
+          version: { id: string; version_number: number; filename: string };
+      }
+    | {
+          output: "copy";
+          file: { filename: string; document_id: string; version_id: string };
+      };
+
+const JSON_HEADERS = { "Content-Type": "application/json" };
+
+export async function getSigningSettings(signal?: AbortSignal): Promise<SigningSettings> {
+    return apiRequest<SigningSettings>("settings.signing", "/signing", { signal });
+}
+
+export async function updateSigningSettings(
+    update: SigningSettingsUpdate,
+): Promise<SigningSettings> {
+    return apiRequest<SigningSettings>("settings.signing", "/signing/settings", {
+        method: "PUT",
+        headers: JSON_HEADERS,
+        body: JSON.stringify(update),
+    });
+}
+
+export async function addSigningCertificate(input: {
+    fileBase64: string;
+    password: string;
+    label?: string | null;
+    rememberPassword: boolean;
+}): Promise<SigningCertificate> {
+    return apiRequest<SigningCertificate>("settings.signing", "/signing/certificates", {
+        method: "POST",
+        headers: JSON_HEADERS,
+        body: JSON.stringify({
+            file_base64: input.fileBase64,
+            password: input.password,
+            label: input.label ?? null,
+            remember_password: input.rememberPassword,
+        }),
+    });
+}
+
+/** `password`: a string stores it, null forgets the stored one. */
+export async function updateSigningCertificate(
+    certificateId: string,
+    update: { label?: string; password?: string | null },
+): Promise<SigningCertificate> {
+    return apiRequest<SigningCertificate>(
+        "settings.signing",
+        `/signing/certificates/${encodeURIComponent(certificateId)}`,
+        { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify(update) },
+    );
+}
+
+export async function deleteSigningCertificate(certificateId: string): Promise<void> {
+    return apiRequest<void>(
+        "settings.signing",
+        `/signing/certificates/${encodeURIComponent(certificateId)}`,
+        { method: "DELETE" },
+    );
+}
+
+/** Asks the saved timestamp authority for one timestamp, to prove it works. */
+export async function testSigningTimestamp(): Promise<{ time: string }> {
+    return apiRequest<{ time: string }>("settings.signing", "/signing/timestamp/test", {
+        method: "POST",
+    });
+}
+
+/** The visible signature as a one-page PDF, for a preview. */
+export async function previewSignatureAppearance(
+    input: {
+        style?: SignatureStyle;
+        image?: string | null;
+        width: number;
+        height: number;
+        timeZone?: string | null;
+    },
+    signal?: AbortSignal,
+): Promise<{ pdf_base64: string }> {
+    return apiRequest<{ pdf_base64: string }>("settings.signing", "/signing/preview", {
+        method: "POST",
+        headers: JSON_HEADERS,
+        body: JSON.stringify({
+            ...(input.style ? { style: input.style } : {}),
+            ...(input.image !== undefined ? { image: input.image } : {}),
+            width: input.width,
+            height: input.height,
+            time_zone: input.timeZone ?? null,
+        }),
+        signal,
+    });
+}
+
+export async function getDocumentSigningState(
+    documentId: string,
+    signal?: AbortSignal,
+): Promise<DocumentSigningState> {
+    return apiRequest<DocumentSigningState>(
+        "documents.sign",
+        `/signing/documents/${encodeURIComponent(documentId)}`,
+        { signal },
+    );
+}
+
+/**
+ * The PDF a signature would be put on: the document itself, or the PDF
+ * rendition of a Word document.
+ */
+export async function getDocumentPdfForSigning(documentId: string): Promise<ArrayBuffer> {
+    const { blob } = await apiBlobRequest(
+        "documents.sign",
+        `/signing/documents/${encodeURIComponent(documentId)}/pdf`,
+    );
+    return blob.arrayBuffer();
+}
+
+export async function signDocument(
+    documentId: string,
+    input: {
+        certificateId: string;
+        password?: string | null;
+        timestamp: boolean;
+        placement: SignaturePlacement | null;
+        reason?: string | null;
+        location?: string | null;
+        output: SigningOutput;
+        timeZone?: string | null;
+    },
+): Promise<SignedDocumentResult> {
+    return apiRequest<SignedDocumentResult>(
+        "documents.sign",
+        `/signing/documents/${encodeURIComponent(documentId)}/sign`,
+        {
+            method: "POST",
+            headers: JSON_HEADERS,
+            body: JSON.stringify({
+                certificate_id: input.certificateId,
+                password: input.password || null,
+                timestamp: input.timestamp,
+                placement: input.placement,
+                reason: input.reason?.trim() || null,
+                location: input.location?.trim() || null,
+                output: input.output,
+                time_zone: input.timeZone ?? null,
+            }),
+        },
+    );
+}
+
+/** Adds a document timestamp without signing. */
+export async function timestampDocument(
+    documentId: string,
+    output: SigningOutput,
+): Promise<SignedDocumentResult> {
+    return apiRequest<SignedDocumentResult>(
+        "documents.sign",
+        `/signing/documents/${encodeURIComponent(documentId)}/timestamp`,
+        { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ output }) },
+    );
+}

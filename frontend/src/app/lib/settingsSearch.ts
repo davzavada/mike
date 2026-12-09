@@ -229,6 +229,35 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         href: "/settings/security#password",
     },
 
+    // Signing
+    {
+        id: "signing-certificates",
+        tabId: "signing",
+        tab: "Signing",
+        title: "Certificates",
+        description: "Upload the certificate you sign documents with, and choose whether its password is saved.",
+        keywords: ["sign", "signing", "signature", "electronic signature", "digital signature", "qualified certificate", "certificate", "p12", "pfx", "pkcs12", "private key", "postsignum", "ica", "eidentity", "sign pdf", "sign document"],
+        href: "/settings/signing#certificates",
+    },
+    {
+        id: "signing-timestamps",
+        tabId: "signing",
+        tab: "Signing",
+        title: "Timestamps",
+        description: "The timestamp authority your signatures get their timestamps from.",
+        keywords: ["timestamp", "time stamp", "qualified timestamp", "tsa", "timestamp authority", "rfc 3161", "postsignum", "signing time"],
+        href: "/settings/signing#timestamps",
+    },
+    {
+        id: "signing-appearance",
+        tabId: "signing",
+        tab: "Signing",
+        title: "Signature appearance",
+        description: "How a visible signature looks on the page: its text, image, border and size.",
+        keywords: ["signature image", "signature style", "visible signature", "signature look", "stamp", "handwritten signature", "signature text"],
+        href: "/settings/signing#signature-appearance",
+    },
+
     // Model Preferences
     {
         id: "models-chat-title",

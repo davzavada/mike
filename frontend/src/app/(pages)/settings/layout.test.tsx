@@ -128,6 +128,7 @@ describe("SettingsLayout", () => {
             "Account",
             "Appearance",
             "Security",
+            "Signing",
             "Organizations",
         ]);
         expect(sectionNames("Assistant")).toEqual(ASSISTANT_SECTIONS);

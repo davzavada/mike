@@ -125,6 +125,10 @@ import {
     type ProjectContextMenu,
 } from "@/app/components/projects/ProjectPageParts";
 import { DocumentSidePanel } from "@/app/components/shared/DocumentSidePanel";
+import {
+    canSignFileType,
+    openSignDocument,
+} from "@/app/components/signing/SignDocumentHost";
 import { TableLoadMoreRow } from "@/app/components/shared/TableLoadMoreRow";
 import { LibrarySkeuoIcon } from "@/app/components/shared/AppSidebarSkeuoIcons";
 import { EmptyState } from "@/app/components/ui/empty-state";
@@ -785,6 +789,23 @@ export function DocTable({
             return;
         }
         await refreshVersionsAfterChange(doc.id);
+    }
+
+    /** A stored PDF or Word file of the caller's own collection can be signed. */
+    function canSignDocument(doc: Document): boolean {
+        return !catalog && doc.status === "ready" && canSignFileType(doc.file_type);
+    }
+
+    /**
+     * Opens the Sign dialog. A signed version shows in the document's
+     * history and a signed copy as a new row, so both re-read the table.
+     */
+    function signDocument(doc: Document) {
+        openSignDocument({
+            documentId: doc.id,
+            filename: doc.filename,
+            onSigned: () => void refreshVersionsAfterChange(doc.id),
+        });
     }
 
     /**
@@ -2991,6 +3012,11 @@ export function DocTable({
                                                             }}
                                                             renameLabel="Rename document"
                                                             onDownload={() => downloadDoc(doc.id)}
+                                                            onSign={
+                                                                canSignDocument(doc)
+                                                                    ? () => signDocument(doc)
+                                                                    : undefined
+                                                            }
                                                             onRemoveFromFolder={
                                                                 doc.folder_id
                                                                     ? () => handleRemoveDocFromFolder(doc.id)
@@ -4212,6 +4238,11 @@ export function DocTable({
                 }}
                 renameLabel="Rename document"
                 onDownload={() => downloadDoc(menuDoc.id)}
+                onSign={
+                    canSignDocument(menuDoc)
+                        ? () => signDocument(menuDoc)
+                        : undefined
+                }
                 onRemoveFromFolder={
                     menuDoc.folder_id
                         ? () => void handleRemoveDocFromFolder(menuDoc.id)
@@ -4915,6 +4946,11 @@ export function DocTable({
                                                                             }}
                                                                             renameLabel="Rename document"
                                                                             onDownload={() => downloadDoc(doc.id)}
+                                                                            onSign={
+                                                                                canSignDocument(doc)
+                                                                                    ? () => signDocument(doc)
+                                                                                    : undefined
+                                                                            }
                                                                             onDelete={() => requestRemoveDoc(doc)}
                                                                             deleteDisabled={!canDeleteDocument(doc)}
                                                                         />
@@ -5045,6 +5081,11 @@ export function DocTable({
                     await handleRemoveDoc(doc.id);
                 }}
                 onOpenDocument={catalog ? undefined : (documentId) => void openLinkedDocument(documentId)}
+                onSign={
+                    sidePanelDoc && canSignDocument(sidePanelDoc)
+                        ? signDocument
+                        : undefined
+                }
             />
         </div>
     );

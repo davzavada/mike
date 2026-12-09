@@ -38,6 +38,8 @@
   setup, sideloading, builds, storage behavior, testing, and troubleshooting
 - [Tamper-evident exports](tamper-evident-exports.md) — document hashes and
   optional signed manifests
+- [Document signing](document-signing.md) — signing PDFs with an uploaded
+  certificate, timestamps, what is stored, and limits
 
 ## Backend
 
