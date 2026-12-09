@@ -42,7 +42,7 @@ export function UserMessage({
         <div className="w-full flex justify-end">
             <div className="max-w-[80%] bg-gray-100 rounded-xl px-4 py-3">
                 {body && (
-                    <p className="whitespace-pre-wrap text-[15px] leading-7 text-gray-900">
+                    <p className="whitespace-pre-wrap text-sm leading-[1.5] text-gray-900">
                         {body}
                     </p>
                 )}
