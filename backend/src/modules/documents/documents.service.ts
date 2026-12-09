@@ -78,6 +78,7 @@ export { createDocumentVersions, activateDocumentVersion, updateDocumentVersion 
 export { runConversionJob, setDocumentTerminalStatus } from "./documents.conversion";
 
 export { handleDocumentExtractText, markDocumentTextFailed, backfillDocumentText } from "./documents.indexing";
+export { backfillVersionSignatures, recordVersionSignatures } from "./documents.signatures";
 export { findDocumentText, readStoredDocumentText, storedDocumentTextCurrent } from "./documents.textSearch";
 
 export { getDocumentStatuses } from "./documents.status";

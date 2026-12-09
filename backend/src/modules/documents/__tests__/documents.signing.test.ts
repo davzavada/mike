@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Db } from "../../../lib/supabase";
+import { signedPdfBytes } from "../../../__tests__/helpers/signedPdfBytes";
+import { tableDb } from "../../../__tests__/helpers/tableDb";
 
 const mocks = vi.hoisted(() => ({
     ensureDocumentAccess: vi.fn(),
@@ -34,7 +35,10 @@ vi.mock("../../../lib/convert", () => ({ docxToPdf: mocks.docxToPdf }));
 
 import { loadPdfForSigning, saveSignedPdfVersion } from "../documents.signing";
 
-const db = {} as Db;
+// The one table this code writes itself; everything else goes through the
+// mocked helpers above.
+const store = tableDb({ document_version_signatures: [] });
+const db = store.db;
 const params = { documentId: "doc-1", userId: "user-1", userEmail: "a@example.com" };
 const bytes = (text: string) => new TextEncoder().encode(text).buffer as ArrayBuffer;
 
@@ -179,6 +183,14 @@ describe("saveSignedPdfVersion", () => {
                 page_count: 3,
             }),
         );
+    });
+
+    it("notes the signatures the stored file carries, for the files list", async () => {
+        store.tables.document_version_signatures.length = 0;
+        await save({ pdf: signedPdfBytes(["ETSI.CAdES.detached", "ETSI.RFC3161"]) });
+        expect(store.tables.document_version_signatures).toMatchObject([
+            { version_id: "version-2", signature_count: 1, timestamp_count: 1 },
+        ]);
     });
 
     it.each([

@@ -10015,6 +10015,21 @@ create table if not exists public.document_version_texts (
 alter table public.document_version_texts enable row level security;
 revoke all on public.document_version_texts from public, anon, authenticated;
 grant select,insert,update,delete on public.document_version_texts to service_role;
+
+-- How many electronic signatures and document timestamps a PDF version
+-- carries, so the files list can mark a signed document without opening it.
+-- A row exists only for a version that carries at least one; the count does
+-- not say the signature is valid (20261209_03_document_version_signatures).
+create table if not exists public.document_version_signatures (
+  version_id uuid primary key references public.document_versions(id) on delete cascade,
+  signature_count integer not null default 0 check (signature_count >= 0),
+  timestamp_count integer not null default 0 check (timestamp_count >= 0),
+  checked_at timestamptz not null default now()
+);
+
+alter table public.document_version_signatures enable row level security;
+revoke all on public.document_version_signatures from public, anon, authenticated;
+grant select, insert, update, delete on public.document_version_signatures to service_role;
 create extension if not exists pg_trgm;
 -- Managed Supabase may install extensions outside public.
 do $$
@@ -12812,5 +12827,6 @@ insert into public.schema_migrations (filename) values
   ('20261206_02_plain_text_upload_types.sql'),
   ('20261206_03_email_attachment_documents.sql'),
   ('20261209_01_html_upload_types.sql'),
-  ('20261209_02_document_signing.sql')
+  ('20261209_02_document_signing.sql'),
+  ('20261209_03_document_version_signatures.sql')
 on conflict (filename) do nothing;

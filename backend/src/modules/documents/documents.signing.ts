@@ -27,6 +27,7 @@ import {
 import type { Db } from "../../lib/supabase";
 import { ensureDocumentAccess } from "./documents.access";
 import { createDocumentVersion } from "./documents.lifecycle";
+import { recordVersionSignatures } from "./documents.signatures";
 
 export type PdfForSigning = {
     document_id: string;
@@ -198,6 +199,9 @@ export async function saveSignedPdfVersion(
         return internalFailure(
             error ?? new Error("version_insert_returned_no_data"),
         );
+    // The files list marks the document as signed from this row. The text
+    // extraction job counts again later; storing it now shows the mark at once.
+    await recordVersionSignatures(db, version.id, params.pdf);
     return ok({
         id: version.id,
         version_number: version.version_number,

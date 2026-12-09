@@ -53,6 +53,8 @@ const enrichedFields = {
   textless_page_count: activeVersion.textless_page_count,
   content_sha256: activeVersion.content_sha256,
   email_attachments_separate: false,
+  signature_count: 0,
+  timestamp_count: 0,
 };
 const paths = [
   "/projects/p/documents/doc",

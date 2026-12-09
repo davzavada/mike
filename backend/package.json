@@ -18,6 +18,7 @@
     "test:stack": "bash scripts/test-stack.sh",
     "test:coverage": "vitest run --coverage",
     "test:mutation": "stryker run",
+    "backfill:document-signatures": "node dist/jobs/backfillDocumentSignatures.js",
     "backfill:document-text": "node dist/jobs/backfillDocumentText.js"
   },
   "dependencies": {

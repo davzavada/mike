@@ -1,5 +1,6 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
+import { countPdfSignatures } from "../../../lib/pdfSignatures";
 import {
     DEFAULT_SIGNATURE_STYLE,
     renderAppearance,
@@ -153,6 +154,11 @@ describe("signPdf", () => {
             second.length,
             stamped.length,
         ]);
+
+        // The files list marks signed documents from this cheaper count; it
+        // has to agree with what the parsed file says.
+        expect(countPdfSignatures(stamped)).toEqual({ signatures: 2, timestamps: 1 });
+        expect(countPdfSignatures(first)).toEqual({ signatures: 1, timestamps: 0 });
 
         const listed = await listPdfSignatures(stamped);
         expect(listed.map((s) => [s.kind, s.field_name, s.signer_name])).toEqual([

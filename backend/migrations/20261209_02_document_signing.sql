@@ -70,3 +70,6 @@ alter table public.document_versions
       'generated'::text,
       'signed'::text
     ]));
+
+-- The API sees the new tables only after it reloads its schema.
+notify pgrst, 'reload schema';

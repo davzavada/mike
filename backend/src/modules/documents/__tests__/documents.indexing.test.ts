@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { scriptedDb } from "../../../__tests__/helpers/scriptedDb";
+import { signedPdfBytes } from "../../../__tests__/helpers/signedPdfBytes";
 import type { DbJob } from "../../../lib/dbq/types";
 const mocks = vi.hoisted(() => ({ download: vi.fn(), docx: vi.fn(), pdf: vi.fn(), convert: vi.fn(), sheet: vi.fn(), slides: vi.fn(), mammoth: vi.fn() }));
 vi.mock("../../../lib/storage", () => ({ downloadFile: mocks.download }));
@@ -88,9 +89,35 @@ describe("version text extraction", () => {
   });
   it("preserves successful empty extraction and OCR coverage", async () => {
     mocks.pdf.mockResolvedValue({ text: "", textlessPageCount: 4 });
-    const fake = scriptedDb([{ table: "document_versions", data: { ...version, file_type: "pdf" } }, { table: "document_version_texts", op: "update", data: { version_id: "v1" } }, { rpc: "publish_document_text", data: true }]);
+    const fake = scriptedDb([{ table: "document_versions", data: { ...version, file_type: "pdf" } }, { table: "document_version_texts", op: "update", data: { version_id: "v1" } }, { table: "document_version_signatures", op: "delete" }, { rpc: "publish_document_text", data: true }]);
     await handleDocumentExtractText(fake.db, job);
-    expect(fake.calls[2].args).toMatchObject({ p_text: "", p_textless_pages: 4 }); fake.done();
+    expect(fake.calls[3].args).toMatchObject({ p_text: "", p_textless_pages: 4 }); fake.done();
+  });
+  it("notes the signatures a PDF carries, and clears the note for one that carries none", async () => {
+    mocks.pdf.mockResolvedValue({ text: "Signed text", textlessPageCount: 0 });
+    const signed = signedPdfBytes(["ETSI.CAdES.detached", "ETSI.RFC3161"]);
+    mocks.download.mockResolvedValue(signed.buffer.slice(signed.byteOffset, signed.byteOffset + signed.byteLength));
+    const steps = (op: string) => [{ table: "document_versions", data: { ...version, file_type: "pdf" } }, { table: "document_version_texts", op: "update", data: { version_id: "v1" } }, { table: "document_version_signatures", op }, { rpc: "publish_document_text", data: true }];
+    const fake = scriptedDb(steps("upsert"));
+    await handleDocumentExtractText(fake.db, job);
+    expect(fake.calls[2].payload).toMatchObject({ version_id: "v1", signature_count: 1, timestamp_count: 1 }); fake.done();
+
+    // The version's bytes were replaced by an unsigned file: the row goes.
+    mocks.download.mockResolvedValue(bytes);
+    const replaced = scriptedDb(steps("delete"));
+    await handleDocumentExtractText(replaced.db, job);
+    expect(replaced.calls[2].filters).toContainEqual(["eq", "version_id", "v1"]); replaced.done();
+  });
+  it("publishes the text when the signature note cannot be stored", async () => {
+    mocks.pdf.mockResolvedValue({ text: "Text", textlessPageCount: 0 });
+    const fake = scriptedDb([{ table: "document_versions", data: { ...version, file_type: "pdf" } }, { table: "document_version_texts", op: "update", data: { version_id: "v1" } }, { table: "document_version_signatures", op: "delete", error: { message: "relation does not exist" } }, { rpc: "publish_document_text", data: true }]);
+    await handleDocumentExtractText(fake.db, job);
+    expect(fake.calls[3].args).toMatchObject({ p_text: "Text" }); fake.done();
+    expect(sentry.reportError).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ level: "warning", tags: { stage: "signature-count" } }));
+  });
+  it("does not look for signatures in a file that is not a PDF", async () => {
+    const fake = scriptedDb([{ table: "document_versions", data: version }, { table: "document_version_texts", op: "update", data: { version_id: "v1" } }, { rpc: "publish_document_text", data: true }]);
+    await handleDocumentExtractText(fake.db, job); fake.done();
   });
   it("leaves a newer revision unchanged on terminal failure", async () => {
     const fake = scriptedDb([{ table: "document_version_texts", op: "update" }]);
@@ -175,6 +202,7 @@ describe("version text extraction", () => {
     const fake = scriptedDb([
       { table: "document_versions", data: { ...version, file_type: "pdf" } },
       { table: "document_version_texts", op: "update", data: { version_id: "v1" } },
+      { table: "document_version_signatures", op: "delete" },
       { table: "db_jobs", op: "update" },
     ]);
     await processClaimedJob(
@@ -183,7 +211,7 @@ describe("version text extraction", () => {
       { ...job, status: "running", attempts: 1 },
       { "document.extract_text": markDocumentTextFailed },
     );
-    expect(fake.calls[2].payload).toMatchObject({ status: "pending" });
+    expect(fake.calls[3].payload).toMatchObject({ status: "pending" });
     fake.done();
     expect(sentry.reportError).toHaveBeenCalledOnce();
     expect(sentry.reportError.mock.calls[0]![1]).toMatchObject({ level: "warning", tags: { job_kind: "document.extract_text", terminal: false } });
@@ -252,6 +280,7 @@ describe("version text extraction", () => {
       { table: "db_jobs", data: [job] },
       { table: "document_versions", data: { ...version, file_type: "pdf" } },
       { table: "document_version_texts", op: "update", data: { version_id: "v1" } },
+      { table: "document_version_signatures", op: "delete" },
       { table: "document_version_texts", op: "update" },
       { table: "db_jobs", op: "update" },
     ]);

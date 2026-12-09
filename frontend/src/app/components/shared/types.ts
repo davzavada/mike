@@ -117,6 +117,12 @@ export interface Document {
   page_count: number | null;
   /** PDF pages without a text layer; null for non-PDFs and unmeasured versions. */
   textless_page_count?: number | null;
+  /**
+   * Electronic signatures and document timestamps the file carries (0 when
+   * none, or when the file has not been checked yet).
+   */
+  signature_count?: number;
+  timestamp_count?: number;
   /** The uploaded email this document was stored from, as an attachment. */
   email_parent_document_id?: string | null;
   /** An email whose attachments are documents of their own. */

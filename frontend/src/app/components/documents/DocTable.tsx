@@ -129,6 +129,7 @@ import {
     canSignFileType,
     openSignDocument,
 } from "@/app/components/signing/SignDocumentHost";
+import { SignedMark } from "@/app/components/signing/SignedMark";
 import { TableLoadMoreRow } from "@/app/components/shared/TableLoadMoreRow";
 import { LibrarySkeuoIcon } from "@/app/components/shared/AppSidebarSkeuoIcons";
 import { EmptyState } from "@/app/components/ui/empty-state";
@@ -2963,9 +2964,16 @@ export function DocTable({
                                                             onBlur={() => void submitDocumentRename(doc.id)}
                                                         />
                                                     ) : (
-                                                        <span className="text-xs text-gray-800 truncate">
-                                                            {displayFilename(docName)}
-                                                        </span>
+                                                        <>
+                                                            <span className="text-xs text-gray-800 truncate">
+                                                                {displayFilename(docName)}
+                                                            </span>
+                                                            <SignedMark
+                                                                signatureCount={doc.signature_count}
+                                                                timestampCount={doc.timestamp_count}
+                                                                className="ml-1.5"
+                                                            />
+                                                        </>
                                                     )}
                                                     {renamingDocumentId !== doc.id && !isProcessing && agentRowButton(doc)}
                                                 </div>
@@ -4893,9 +4901,16 @@ export function DocTable({
                                                                             }
                                                                         />
                                                                     ) : (
-                                                                        <span className="text-xs text-gray-800 truncate">
-                                                                            {displayFilename(docName)}
-                                                                        </span>
+                                                                        <>
+                                                                            <span className="text-xs text-gray-800 truncate">
+                                                                                {displayFilename(docName)}
+                                                                            </span>
+                                                                            <SignedMark
+                                                                                signatureCount={doc.signature_count}
+                                                                                timestampCount={doc.timestamp_count}
+                                                                                className="ml-1.5"
+                                                                            />
+                                                                        </>
                                                                     )}
                                                                     {renamingDocumentId !== doc.id &&
                                                                         !isProcessing &&

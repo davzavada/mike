@@ -1,5 +1,6 @@
 import {
   createDocumentVersion,
+  recordVersionSignatures,
   updateDocumentVersion,
 } from "../documents/documents.service";
 // Background processing for sealed upload-session files.
@@ -302,6 +303,24 @@ async function countTextlessPdfPages(filePath: string): Promise<number | null> {
   }
 }
 
+// The text extraction job notes a PDF's signatures as well, but only after
+// the row is on screen. Noting them here shows the mark with the upload.
+async function noteSignatures(
+  db: Db,
+  versionId: string,
+  fileType: string | null | undefined,
+  filePath: string,
+): Promise<void> {
+  if (fileType !== "pdf") return;
+  let bytes: Buffer;
+  try {
+    bytes = await readFile(filePath);
+  } catch {
+    return;
+  }
+  await recordVersionSignatures(db, versionId, bytes);
+}
+
 async function buildPdfRendition(args: {
   sourceFilePath: string;
   workingDirectory: string;
@@ -572,6 +591,7 @@ async function storeEmailAttachmentDocuments(
         content_sha256: createHash("sha256").update(attachment.content).digest("hex"),
       });
       if (versionError) throw versionError;
+      await noteSignatures(db, versionId, fileType, filePath);
 
       const { error: readyError } = await db
         .from("documents")
@@ -770,6 +790,7 @@ async function processCreatedDocument(
   if (versionError && isMissingDocumentError(versionError))
     throw new DeletedDocumentError(documentId, [sourcePath, pdfPath]);
   if (versionError) throw versionError;
+  await noteSignatures(db, versionId, file.file_type, artifact.filePath);
 
   if (email) {
     await storeEmailAttachmentDocuments(db, {
@@ -885,6 +906,7 @@ async function processNewDocumentVersion(
     throw new DeletedDocumentError(documentId, [sourcePath, pdfPath]);
   if (error || !version)
     throw error ?? new Error("version_insert_returned_no_data");
+  await noteSignatures(db, versionId, file.file_type, artifact.filePath);
 
   const {
     id,
@@ -1005,6 +1027,7 @@ async function processReplacementDocumentVersion(
     throw new ChangedDocumentError([sourcePath, ...(pdfPath ? [pdfPath] : [])]);
   if (error || !updated)
     throw error ?? new Error("version_update_returned_no_data");
+  await noteSignatures(db, versionId, file.file_type, artifact.filePath);
 
   return updated;
 }

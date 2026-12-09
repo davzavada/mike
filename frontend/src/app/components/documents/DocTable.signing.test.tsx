@@ -109,6 +109,24 @@ describe("DocTable signing", () => {
         expect(listDocumentVersions).toHaveBeenCalledWith("doc-1");
     });
 
+    it("marks a signed file beside its name and leaves an unsigned one bare", () => {
+        render(
+            <Harness
+                initialDocuments={[
+                    document({ signature_count: 2, timestamp_count: 1 }),
+                    document({ id: "doc-2", filename: "Koncept.pdf", signature_count: 0 }),
+                ]}
+            />,
+        );
+
+        const marks = screen.getAllByRole("img", { name: /Validity is not checked here/ });
+        expect(marks).toHaveLength(1);
+        expect(marks[0]).toHaveAccessibleName(
+            "Electronically signed 2 times and timestamped. Validity is not checked here.",
+        );
+        expect(marks[0].previousElementSibling).toHaveTextContent("Smlouva");
+    });
+
     it("offers Sign for a Word file too", async () => {
         render(
             <Harness

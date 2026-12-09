@@ -84,6 +84,31 @@ authenticated"; the backend reports it the same way as an HTTP 401.
 I.CA's `tsa.ica.cz` asks for a TLS client certificate during the handshake.
 The backend cannot present one, so I.CA timestamps are not supported.
 
+## The mark in the files list
+
+A file that carries an electronic signature shows a small seal beside its
+name in every files list; a file that carries a document timestamp alone
+shows a stamp. The tooltip gives the number of signatures.
+
+The mark says that the file contains a signature. Nothing checks the
+certificate chain, revocation or whether the document changed afterwards, and
+the tooltip says so. Use a validator for that.
+
+`backend/src/lib/pdfSignatures.ts` counts the signature dictionaries in the
+raw bytes (a `/ByteRange` that starts at 0; `/SubFilter /ETSI.RFC3161` marks
+a document timestamp). The count is stored in `document_version_signatures`,
+one row per version that carries any, and is written at three points: when an
+upload is stored, when Mike signs or timestamps a file, and when the text
+extraction job reads a version, which covers every other way a file arrives.
+The files list reads the row of each document's current version.
+
+PDFs stored before this existed get their mark from a one-off run that reads
+each stored PDF once:
+
+```bash
+npm run backfill:document-signatures --prefix backend
+```
+
 ## Limits
 
 - RSA and elliptic-curve keys. The digest follows the key: SHA-256, or
@@ -98,6 +123,7 @@ The backend cannot present one, so I.CA timestamps are not supported.
 
 `backend/src/modules/signing/` holds the feature; its facade
 (`signing.service.ts`) lists the topic files. Document access and version
-writes stay in `modules/documents/` (`documents.signing.ts`). The web client
+writes stay in `modules/documents/` (`documents.signing.ts`, and
+`documents.signatures.ts` for the mark). The web client
 is `frontend/src/app/components/signing/` and the three sections under
 `frontend/src/app/components/settings/Signing*.tsx`.
