@@ -159,6 +159,21 @@ import {
 const ASYNC_ZIP_THRESHOLD = 10;
 const DOC_TABLE_STICKY_CELL_CLASS = "table-sticky-cell";
 
+/**
+ * Delete a document, counting "not found" as done. The list can be older
+ * than the server: another view (the project's files beside the agent, a
+ * second tab) may already have deleted the file, and a delete that finds
+ * nothing left has reached the state the user asked for.
+ */
+async function deleteDocumentIfPresent(documentId: string): Promise<void> {
+    try {
+        await deleteDocument(documentId);
+    } catch (error) {
+        if (error instanceof MikeApiError && error.status === 404) return;
+        throw error;
+    }
+}
+
 export type DocTableFolder = ProjectFolder | LibraryFolder;
 export type DocTableFolderBreadcrumb = {
     id: string;
@@ -1535,7 +1550,7 @@ export function DocTable({
         const snapshot = docs;
         setDocuments((prev) => prev.filter((d) => d.id !== docId));
         try {
-            await deleteDocument(docId);
+            await deleteDocumentIfPresent(docId);
         } catch (error) {
             setDocuments((current) =>
                 restoreOptimisticallyDeletedRows(current, snapshot, [docId]),
@@ -3518,7 +3533,7 @@ export function DocTable({
             // Keep destructive requests bounded for project tables, which do
             // not yet expose a collection-specific bulk endpoint. Failures
             // are reported in aggregate below.
-            deletedIds = (await settleBulkRequests(owned, deleteDocument))
+            deletedIds = (await settleBulkRequests(owned, deleteDocumentIfPresent))
                 .succeeded;
         }
         const deletedIdSet = new Set(deletedIds);
