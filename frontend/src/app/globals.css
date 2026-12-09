@@ -663,3 +663,12 @@ html[data-reading-font="system-sans"] {
 .doc-table-compact .doc-col-creator {
     margin-left: auto;
 }
+
+/* With only three columns the name takes all the room the row has left,
+   so long file names are cut only when the table really is narrow. A zero
+   width keeps a long name from widening the row (rows are `min-w-max`). */
+.doc-table-compact .table-sticky-cell {
+    flex: 1 1 auto;
+    width: 0;
+    min-width: 248px;
+}
