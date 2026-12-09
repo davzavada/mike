@@ -874,9 +874,10 @@ export function PdfView({
                 <div ref={containerRef} />
             </div>
             {/* Laid over the viewport, so the sheets below are measured and
-                scrolled to as if it were not there. */}
+                scrolled to as if it were not there. Its side padding puts
+                the sheet about where a page fitted to the panel lands. */}
             {preparing && (
-                <DocumentLoadingSkeleton className="absolute inset-0" />
+                <DocumentLoadingSkeleton className="absolute inset-0 px-6" />
             )}
             {numPages > 0 && (
                 <>
