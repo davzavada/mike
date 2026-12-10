@@ -12,7 +12,7 @@ import {
 } from "@/app/lib/mikeApi";
 import { showToast } from "@/app/components/ui/toast";
 import { SignDocumentModal, describeSignature } from "./SignDocumentModal";
-import { apiError, certificate, mfaError, settings } from "./__tests__/signingTestKit";
+import { STYLE, apiError, certificate, mfaError, settings } from "./__tests__/signingTestKit";
 
 vi.mock("@/app/lib/mikeApi", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/app/lib/mikeApi")>()),
@@ -244,6 +244,56 @@ describe("SignDocumentModal", () => {
             expect.objectContaining({ tone: "success", message: "The document was signed." }),
         );
         expect(onClose).toHaveBeenCalled();
+    });
+
+    it("starts from the saved reason and place of the lines the signature shows, and signs with what is typed over them", async () => {
+        vi.mocked(signDocument).mockResolvedValue(VERSION);
+        setup({
+            settings: settings({
+                certificates: [certificate({ password_stored: true })],
+                style: {
+                    ...STYLE,
+                    show_reason: true,
+                    show_location: true,
+                    default_reason: "Souhlasím s obsahem",
+                    default_location: "Praha",
+                },
+            }),
+        });
+
+        await ready();
+        openAdvanced();
+        expect(screen.getByLabelText("Reason (optional)")).toHaveValue("Souhlasím s obsahem");
+        expect(screen.getByLabelText("Place (optional)")).toHaveValue("Praha");
+        fireEvent.change(screen.getByLabelText("Place (optional)"), {
+            target: { value: "Brno" },
+        });
+        fireEvent.click(signButton());
+
+        await waitFor(() => expect(signDocument).toHaveBeenCalled());
+        expect(vi.mocked(signDocument).mock.calls[0][1]).toMatchObject({
+            reason: "Souhlasím s obsahem",
+            location: "Brno",
+        });
+    });
+
+    it("leaves the reason and the place empty for a line that is switched off", async () => {
+        setup({
+            settings: settings({
+                style: {
+                    ...STYLE,
+                    show_reason: false,
+                    show_location: true,
+                    default_reason: "Souhlasím s obsahem",
+                    default_location: "",
+                },
+            }),
+        });
+
+        await ready();
+        openAdvanced();
+        expect(screen.getByLabelText("Reason (optional)")).toHaveValue("");
+        expect(screen.getByLabelText("Place (optional)")).toHaveValue("");
     });
 
     it("signs where the person moved the signature", async () => {

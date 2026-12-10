@@ -78,6 +78,56 @@ describe("SigningAppearanceSection", () => {
         expect(lastPreview()).toMatchObject({ style: next });
     });
 
+    it("offers a default only for a reason or a place that is switched on", () => {
+        setup();
+        expect(screen.queryByLabelText("Default reason")).not.toBeInTheDocument();
+        expect(screen.queryByLabelText("Default place")).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("switch", { name: "Place" }));
+
+        expect(screen.getByLabelText("Default place")).toHaveValue("");
+        expect(screen.queryByLabelText("Default reason")).not.toBeInTheDocument();
+        // Only the two lines whose text is typed at signing have one.
+        expect(screen.getAllByRole("textbox")).toHaveLength(2);
+    });
+
+    it("saves a default reason when the field is left, trimmed, and previews it", async () => {
+        const shown = { ...STYLE, show_reason: true, default_reason: "Souhlasím" };
+        setup(shown);
+        const field = screen.getByLabelText("Default reason");
+        expect(field).toHaveValue("Souhlasím");
+        expect(field).toHaveAttribute("maxlength", "200");
+
+        fireEvent.change(field, { target: { value: "  Souhlasím s obsahem " } });
+        expect(updateSigningSettings).not.toHaveBeenCalled();
+        fireEvent.blur(field);
+
+        const next = { ...shown, default_reason: "Souhlasím s obsahem" };
+        await waitFor(() =>
+            expect(updateSigningSettings).toHaveBeenCalledWith({ style: next }),
+        );
+        expect(field).toHaveValue("Souhlasím s obsahem");
+        expect(lastPreview()).toMatchObject({ style: next });
+    });
+
+    it("does not save a default that was not changed, and keeps it while its line is off", async () => {
+        const shown = { ...STYLE, show_location: true, default_location: "Praha" };
+        setup(shown);
+
+        fireEvent.blur(screen.getByLabelText("Default place"));
+        expect(updateSigningSettings).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole("switch", { name: "Place" }));
+        await waitFor(() =>
+            expect(updateSigningSettings).toHaveBeenCalledWith({
+                style: { ...shown, show_location: false },
+            }),
+        );
+        expect(screen.queryByLabelText("Default place")).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole("switch", { name: "Place" }));
+        expect(screen.getByLabelText("Default place")).toHaveValue("Praha");
+    });
+
     it("saves the border and the background", async () => {
         setup();
 

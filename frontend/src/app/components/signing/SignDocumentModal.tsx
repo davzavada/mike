@@ -177,6 +177,11 @@ export function SignDocumentModal(props: SignDocumentModalProps) {
                     settings.certificates.find((item) => !certificateIsExpired(item)) ??
                     settings.certificates[0];
                 setCertificateId(usable?.id ?? "");
+                // The person's usual reason and place, for the lines their
+                // signature shows; either can still be changed here.
+                const { style } = settings;
+                if (style.show_reason) setReason(style.default_reason ?? "");
+                if (style.show_location) setLocation(style.default_location ?? "");
                 // There is always an authority: the person's own or the default.
                 setWithTimestamp(true);
                 setOutput(state.can_add_version ? "version" : "copy");

@@ -18,7 +18,7 @@ import { Disclosure } from "@/app/components/ui/disclosure";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSelectRow } from "./SettingsSelectRow";
 import { SettingsDescription, SettingsLabel } from "./SettingsText";
-import { SETTINGS_CONTROL_CLASS } from "./SettingsTextInput";
+import { SETTINGS_CONTROL_CLASS, SettingsTextInput } from "./SettingsTextInput";
 
 /** Mirrors the profile-image limit the backend applies to the signature image. */
 const MAX_IMAGE_BYTES = 512 * 1024;
@@ -68,6 +68,12 @@ const LINE_TOGGLES: {
         | "show_issuer";
     label: string;
     description: string;
+    /** A line whose text is typed at signing can start from a stored default. */
+    preset?: {
+        key: "default_reason" | "default_location";
+        id: string;
+        label: string;
+    };
 }[] = [
     {
         key: "show_label",
@@ -88,11 +94,21 @@ const LINE_TOGGLES: {
         key: "show_reason",
         label: "Reason",
         description: "The reason you give when signing, if any.",
+        preset: {
+            key: "default_reason",
+            id: "signature-default-reason",
+            label: "Default reason",
+        },
     },
     {
         key: "show_location",
         label: "Place",
         description: "The place you give when signing, if any.",
+        preset: {
+            key: "default_location",
+            id: "signature-default-place",
+            label: "Default place",
+        },
     },
     {
         key: "show_issuer",
@@ -100,6 +116,9 @@ const LINE_TOGGLES: {
         description: "Who issued your certificate.",
     },
 ];
+
+/** Mirrors the longest reason or place the backend lets a signature carry. */
+const MAX_PRESET_LENGTH = 200;
 
 /** Picks the listed option nearest to a stored number. */
 function nearestSize(size: number): string {
@@ -126,6 +145,10 @@ export function SigningAppearanceSection({
     const [style, setStyle] = useState(savedStyle);
     const [image, setImage] = useState(savedImage);
     const [customText, setCustomText] = useState(savedStyle.custom_text);
+    const [presets, setPresets] = useState({
+        default_reason: savedStyle.default_reason,
+        default_location: savedStyle.default_location,
+    });
     const [error, setError] = useState<string | null>(null);
     const input = useRef<HTMLInputElement>(null);
     const mfa = useMfaRetry();
@@ -277,21 +300,77 @@ export function SigningAppearanceSection({
                             value={style.language}
                             onChange={(value) => change({ language: value as "cs" | "en" })}
                         />
-                        {LINE_TOGGLES.map((line) => (
-                            <SettingsRow key={line.key}>
-                                <div className="min-w-0 space-y-1">
-                                    <SettingsLabel>{line.label}</SettingsLabel>
-                                    <SettingsDescription>{line.description}</SettingsDescription>
-                                </div>
-                                <ToggleSwitchUI
-                                    checked={style[line.key]}
-                                    aria-label={line.label}
-                                    onCheckedChange={(checked) =>
-                                        change({ [line.key]: checked })
-                                    }
-                                />
-                            </SettingsRow>
-                        ))}
+                        {LINE_TOGGLES.map((line) => {
+                            const preset = line.preset;
+                            const toggle = (
+                                <>
+                                    <div className="min-w-0 space-y-1">
+                                        <SettingsLabel>{line.label}</SettingsLabel>
+                                        <SettingsDescription>{line.description}</SettingsDescription>
+                                    </div>
+                                    <ToggleSwitchUI
+                                        checked={style[line.key]}
+                                        aria-label={line.label}
+                                        onCheckedChange={(checked) =>
+                                            change({ [line.key]: checked })
+                                        }
+                                    />
+                                </>
+                            );
+                            if (!preset)
+                                return <SettingsRow key={line.key}>{toggle}</SettingsRow>;
+                            // The switch keeps its place in the row whether or
+                            // not the field under it is shown.
+                            return (
+                                <SettingsRow key={line.key} layout="stacked">
+                                    <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                        {toggle}
+                                    </div>
+                                    {style[line.key] ? (
+                                        <div className="min-w-0 space-y-1">
+                                            <label
+                                                htmlFor={preset.id}
+                                                className="block text-sm font-medium text-gray-700"
+                                            >
+                                                {preset.label}
+                                            </label>
+                                            <SettingsTextInput
+                                                id={preset.id}
+                                                type="text"
+                                                maxLength={MAX_PRESET_LENGTH}
+                                                value={presets[preset.key]}
+                                                aria-describedby={`${preset.id}-hint`}
+                                                onChange={(event) =>
+                                                    setPresets((current) => ({
+                                                        ...current,
+                                                        [preset.key]: event.target.value,
+                                                    }))
+                                                }
+                                                onKeyDown={(event) => {
+                                                    if (event.key === "Enter")
+                                                        event.currentTarget.blur();
+                                                }}
+                                                onBlur={() => {
+                                                    const value = presets[preset.key].trim();
+                                                    setPresets((current) => ({
+                                                        ...current,
+                                                        [preset.key]: value,
+                                                    }));
+                                                    if (value !== style[preset.key])
+                                                        change({ [preset.key]: value });
+                                                }}
+                                            />
+                                            <p
+                                                id={`${preset.id}-hint`}
+                                                className="text-sm text-gray-500"
+                                            >
+                                                Filled in for you when you sign. You can still change it for each signature.
+                                            </p>
+                                        </div>
+                                    ) : null}
+                                </SettingsRow>
+                            );
+                        })}
                         <SettingsRow layout="stacked">
                             <div className="min-w-0 space-y-1">
                                 <label

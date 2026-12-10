@@ -16,6 +16,8 @@ export const STYLE: SignatureStyle = {
     show_reason: false,
     show_location: false,
     show_issuer: true,
+    default_reason: "",
+    default_location: "",
     custom_text: "",
     border: true,
     background: false,

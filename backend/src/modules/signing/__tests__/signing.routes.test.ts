@@ -290,7 +290,15 @@ describe("signing routes", () => {
                     username: "jiri",
                     password: "tajne",
                 },
-                style: { layout: "image_and_text", font_size: 11, color: "#1D4ED8", nonsense: 1 },
+                style: {
+                    layout: "image_and_text",
+                    font_size: 11,
+                    color: "#1D4ED8",
+                    show_reason: true,
+                    default_reason: ` ${"d".repeat(250)}`,
+                    default_location: "Praha",
+                    nonsense: 1,
+                },
             });
 
         expect(saved.status).toBe(200);
@@ -304,6 +312,9 @@ describe("signing routes", () => {
             layout: "image_and_text",
             font_size: 11,
             color: "#1d4ed8",
+            // As long as a reason typed when signing may be, and no longer.
+            default_reason: "d".repeat(200),
+            default_location: "Praha",
         });
         expect(saved.body.style.nonsense).toBeUndefined();
         expect(JSON.stringify(saved.body)).not.toContain("tajne");

@@ -8,6 +8,9 @@ import { PDFDocument, rgb, type PDFFont, type PDFImage } from "@cantoo/pdf-lib";
 
 export type SignatureLayout = "text" | "image_and_text" | "image";
 
+/** The longest reason or place a signature carries, typed when signing or stored as a default. */
+export const MAX_SIGNATURE_NOTE_LENGTH = 200;
+
 export type SignatureStyle = {
     layout: SignatureLayout;
     language: "cs" | "en";
@@ -17,6 +20,12 @@ export type SignatureStyle = {
     show_reason: boolean;
     show_location: boolean;
     show_issuer: boolean;
+    /**
+     * What the Sign dialog starts with as the reason and the place while
+     * their line is shown. The person can still change either per signature.
+     */
+    default_reason: string;
+    default_location: string;
     /** A free line under the name, e.g. a title or a bar registration number. */
     custom_text: string;
     border: boolean;
@@ -36,6 +45,8 @@ export const DEFAULT_SIGNATURE_STYLE: SignatureStyle = {
     show_reason: false,
     show_location: false,
     show_issuer: true,
+    default_reason: "",
+    default_location: "",
     custom_text: "",
     border: true,
     background: false,

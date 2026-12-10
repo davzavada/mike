@@ -17,6 +17,7 @@
 //   signing.appearance.ts — the visible signature
 //   signing.der.ts        — DER encoding helpers
 
+export { MAX_SIGNATURE_NOTE_LENGTH } from "./signing.appearance";
 export {
     MAX_PKCS12_BYTES,
     addCertificate,
