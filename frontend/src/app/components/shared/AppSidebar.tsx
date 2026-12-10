@@ -9,6 +9,7 @@ import {
     useCallback,
     useRef,
     useSyncExternalStore,
+    type CSSProperties,
     type ReactNode,
 } from "react";
 import {
@@ -70,6 +71,8 @@ import {
     withProjectPinned,
     type SidebarNavId,
 } from "@/app/lib/sidebarPreference";
+import { useSidebarWidth } from "@/app/lib/sidebarWidth";
+import { SidebarResizeHandle } from "./SidebarResizeHandle";
 import {
     listenForProjectRemoved,
     openProjectAction,
@@ -186,6 +189,8 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
     // from a page calling setSidebarOpen, but not when it is already open on
     // first render.
     const [shouldAnimate, setShouldAnimate] = useState(false);
+    const sidebarWidth = useSidebarWidth();
+    const [resizing, setResizing] = useState(false);
     const [wasOpen, setWasOpen] = useState(isOpen);
     if (isOpen !== wasOpen) {
         setWasOpen(isOpen);
@@ -685,7 +690,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
             <div
                 className={cn(
                     isOpen
-                        ? "w-62 h-[calc(100dvh-1rem)] md:h-[calc(100dvh-1.5rem)]"
+                        ? "w-62 md:w-[var(--sidebar-width)] md:max-w-[45vw] h-[calc(100dvh-1rem)] md:h-[calc(100dvh-1.5rem)]"
                         : "max-md:hidden w-[42px] md:h-[calc(100dvh-1.5rem)] h-auto pointer-events-none md:pointer-events-auto",
                     // Collapsed, the ends are full semicircles. The radii are
                     // lengths, not rounded-full, so the change animates with
@@ -698,8 +703,19 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                     // so the header's middle sits 20px down: level with the
                     // page title beside it.
                     "absolute z-[99] flex shrink-0 flex-col p-1.5 transition-all duration-300 motion-reduce:transition-none md:relative",
+                    // The edge follows the pointer, not an animation of it.
+                    resizing && "transition-none",
                 )}
+                style={
+                    { "--sidebar-width": `${sidebarWidth}px` } as CSSProperties
+                }
             >
+                {isOpen && (
+                    <SidebarResizeHandle
+                        width={sidebarWidth}
+                        onDraggingChange={setResizing}
+                    />
+                )}
                 {/* Toggle + Logo */}
                 {/* Fixed at the controls' height: while the sidebar opens, the
                     name briefly drops to its two-line setting (35px), and a row
