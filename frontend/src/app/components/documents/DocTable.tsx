@@ -815,6 +815,19 @@ export function DocTable({
         setViewingDoc(doc);
     }
 
+    /** Any stored file of the caller's own collection can get a new version. */
+    function canUploadNewVersion(doc: Document): boolean {
+        return !catalog && doc.status === "ready";
+    }
+
+    /** Choose a file from the computer and add it as the row's newest version. */
+    function chooseNewVersionFile(doc: Document) {
+        if (!requireCapability("content.edit", "upload a new version", "editor"))
+            return;
+        setVersionUploadTargetDoc(doc);
+        versionUploadInputRef.current?.click();
+    }
+
     /** A stored PDF or Word file of the caller's own collection can be signed. */
     function canSignDocument(doc: Document): boolean {
         return !catalog && doc.status === "ready" && canSignFileType(doc.file_type);
@@ -3042,6 +3055,11 @@ export function DocTable({
                                                                     ? () => editDocument(doc)
                                                                     : undefined
                                                             }
+                                                            onUploadNewVersion={
+                                                                canUploadNewVersion(doc)
+                                                                    ? () => chooseNewVersionFile(doc)
+                                                                    : undefined
+                                                            }
                                                             onRename={() => {
                                                                 setRenameDocumentValue(docName);
                                                                 setRenamingDocumentId(doc.id);
@@ -4273,6 +4291,11 @@ export function DocTable({
                         ? () => editDocument(menuDoc)
                         : undefined
                 }
+                onUploadNewVersion={
+                    canUploadNewVersion(menuDoc)
+                        ? () => chooseNewVersionFile(menuDoc)
+                        : undefined
+                }
                 onRename={() => {
                     setRenameDocumentValue(menuDoc.filename);
                     setRenamingDocumentId(menuDoc.id);
@@ -4991,6 +5014,11 @@ export function DocTable({
                                                                             onEdit={
                                                                                 canEditDocument(doc)
                                                                                     ? () => editDocument(doc)
+                                                                                    : undefined
+                                                                            }
+                                                                            onUploadNewVersion={
+                                                                                canUploadNewVersion(doc)
+                                                                                    ? () => chooseNewVersionFile(doc)
                                                                                     : undefined
                                                                             }
                                                                             onRename={() => {
