@@ -18,8 +18,12 @@ import {
 } from "lucide-react";
 import {
     Dropdown,
+    DropdownAtPoint,
     DropdownContent,
     DropdownItem,
+    DropdownLabel,
+    DropdownRadioGroup,
+    DropdownRadioItem,
     DropdownSeparator,
     DropdownTrigger,
 } from "@mike/ui";
@@ -27,7 +31,15 @@ import {
     ChatSkeuoIcon,
     TabularReviewSkeuoIcon,
 } from "@/app/components/shared/AppSidebarSkeuoIcons";
-import { ProjectSvgIcon } from "@/app/components/shared/FolderSvgIcon";
+import {
+    ProjectIcon,
+    setProjectColor,
+    useProjectColor,
+} from "@/app/components/shared/ProjectIcon";
+import {
+    PROJECT_COLORS,
+    type ProjectColorId,
+} from "@/app/lib/projectColors";
 import type {
     Chat,
     Project,
@@ -281,6 +293,11 @@ export function SidebarProjectItem({
     onProjectAction,
 }: Props) {
     const [menuOpen, setMenuOpen] = useState(false);
+    const [contextPoint, setContextPoint] = useState<{
+        x: number;
+        y: number;
+    } | null>(null);
+    const color = useProjectColor(project.id);
     // An action opens a dialog that takes focus itself; focus returns to the
     // trigger only when the menu is dismissed unused.
     const menuActionChosenRef = useRef(false);
@@ -412,9 +429,108 @@ export function SidebarProjectItem({
         </span>
     );
 
+    const colorChoice = (
+        <div key="color">
+            <DropdownLabel>Icon color</DropdownLabel>
+            <DropdownRadioGroup
+                aria-label="Icon color"
+                value={color}
+                onValueChange={(value) =>
+                    setProjectColor(project.id, value as ProjectColorId)
+                }
+                className="grid grid-cols-5 gap-1 px-2 pb-1"
+            >
+                {PROJECT_COLORS.map((option) => (
+                    <DropdownRadioItem
+                        key={option.id}
+                        value={option.id}
+                        aria-label={option.label}
+                        title={option.label}
+                        className="h-6 justify-center px-0 py-0"
+                    >
+                        <span
+                            aria-hidden="true"
+                            className={cn(
+                                "h-3.5 w-3.5 rounded-[4px] border",
+                                // The chosen colour, marked by more than
+                                // its colour.
+                                option.id === color &&
+                                    "ring-2 ring-gray-700 ring-offset-2 ring-offset-white",
+                            )}
+                            style={{
+                                backgroundColor: option.fill,
+                                borderColor: option.stroke,
+                            }}
+                        />
+                    </DropdownRadioItem>
+                ))}
+            </DropdownRadioGroup>
+        </div>
+    );
+    const menuItems = (
+        <>
+            {projectMenuEntries(project, {
+                pinned,
+                canPin,
+            }).flatMap((entry, index) => {
+                if (entry.kind === "separator") {
+                    return [
+                        <DropdownSeparator key={`separator-${index}`} />,
+                    ];
+                }
+                const Icon = PROJECT_MENU_ICONS[entry.id];
+                const item = (
+                    <DropdownItem
+                        key={entry.id}
+                        disabled={entry.disabled}
+                        variant={
+                            entry.destructive
+                                ? "destructive"
+                                : "default"
+                        }
+                        onSelect={() => {
+                            const id = entry.id;
+                            if (id === "leave") return;
+                            if (id === "pin" || id === "unpin") {
+                                onTogglePinned?.();
+                                return;
+                            }
+                            menuActionChosenRef.current = true;
+                            onProjectAction?.(id);
+                        }}
+                    >
+                        <Icon
+                            aria-hidden="true"
+                            className="h-3.5 w-3.5"
+                        />
+                        {entry.label}
+                    </DropdownItem>
+                );
+                // The person's own choices sit together: the pin, then the
+                // icon's colour.
+                return entry.id === "pin" || entry.id === "unpin"
+                    ? [item, colorChoice]
+                    : [item];
+            })}
+        </>
+    );
+
     return (
         <div>
             <div
+                // A right click opens the same actions where the pointer is.
+                onContextMenu={
+                    hasMenu
+                        ? (event) => {
+                              event.preventDefault();
+                              setMenuOpen(false);
+                              setContextPoint({
+                                  x: event.clientX,
+                                  y: event.clientY,
+                              });
+                          }
+                        : undefined
+                }
                 className={cn(
                     "group flex h-7 w-full items-center rounded-md pr-1 text-[13px] transition-colors",
                     // Expanded, the section row underneath carries the
@@ -435,7 +551,8 @@ export function SidebarProjectItem({
                     className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md py-1 pl-1.5 text-left outline-none"
                 >
                     <span className="flex h-4 w-4 shrink-0 items-center justify-center">
-                        <ProjectSvgIcon
+                        <ProjectIcon
+                            projectId={project.id}
                             open={isActive}
                             className="h-3.5 w-3.5"
                         />
@@ -477,48 +594,18 @@ export function SidebarProjectItem({
                                 menuActionChosenRef.current = false;
                             }}
                         >
-                            {projectMenuEntries(project, {
-                                pinned,
-                                canPin,
-                            }).map((entry, index) => {
-                                if (entry.kind === "separator") {
-                                    return (
-                                        <DropdownSeparator
-                                            key={`separator-${index}`}
-                                        />
-                                    );
-                                }
-                                const Icon = PROJECT_MENU_ICONS[entry.id];
-                                return (
-                                    <DropdownItem
-                                        key={entry.id}
-                                        disabled={entry.disabled}
-                                        variant={
-                                            entry.destructive
-                                                ? "destructive"
-                                                : "default"
-                                        }
-                                        onSelect={() => {
-                                            const id = entry.id;
-                                            if (id === "leave") return;
-                                            if (id === "pin" || id === "unpin") {
-                                                onTogglePinned?.();
-                                                return;
-                                            }
-                                            menuActionChosenRef.current = true;
-                                            onProjectAction?.(id);
-                                        }}
-                                    >
-                                        <Icon
-                                            aria-hidden="true"
-                                            className="h-3.5 w-3.5"
-                                        />
-                                        {entry.label}
-                                    </DropdownItem>
-                                );
-                            })}
+                            {menuItems}
                         </DropdownContent>
                     </Dropdown>
+                )}
+                {hasMenu && contextPoint && (
+                    <DropdownAtPoint
+                        point={contextPoint}
+                        onClose={() => setContextPoint(null)}
+                        className={ROW_ACTION_MENU_CLASS}
+                    >
+                        {menuItems}
+                    </DropdownAtPoint>
                 )}
                 <button
                     type="button"

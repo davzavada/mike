@@ -43,10 +43,8 @@ import {
 import { PageHeader } from "@/app/components/shared/PageHeader";
 import { PAGE_HEADER_TITLE_CLASS } from "@/app/components/shared/pageHeaderStyles";
 import { TableLoadMoreRow } from "@/app/components/shared/TableLoadMoreRow";
-import {
-    ClosedProjectSvgIcon,
-    OpenProjectSvgIcon,
-} from "@/app/components/shared/FolderSvgIcon";
+import { OpenProjectSvgIcon } from "@/app/components/shared/FolderSvgIcon";
+import { ProjectIcon } from "@/app/components/shared/ProjectIcon";
 import {
     TABLE_CHECKBOX_CLASS,
     SkeletonCheckbox,
@@ -870,7 +868,10 @@ export function ProjectsOverview() {
                                         }
                                         checkboxTitle={`Select ${project.name}`}
                                     >
-                                        <ClosedProjectSvgIcon className="mr-2 h-4 w-4 shrink-0" />
+                                        <ProjectIcon
+                                            projectId={project.id}
+                                            className="mr-2 h-4 w-4 shrink-0"
+                                        />
                                         <span className="min-w-0 flex-1 truncate text-xs text-gray-800">
                                             {project.name}
                                         </span>

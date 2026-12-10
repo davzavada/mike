@@ -3,6 +3,12 @@
 // sidebar paints with it at once, and kept with the account by
 // accountUiPreferences.ts; a default needs no stored value.
 
+import {
+    DEFAULT_PROJECT_COLOR,
+    isProjectColorId,
+    type ProjectColorId,
+} from "@/app/lib/projectColors";
+
 export const SIDEBAR_NAV_IDS = [
     "assistant",
     "ide",
@@ -54,6 +60,11 @@ export type SidebarPreference = {
      * here; the sidebar just leaves it out.
      */
     pinnedProjects: string[];
+    /**
+     * The icon colour the person gave a project, by project id. A project
+     * with the usual colour has no entry.
+     */
+    projectColors: Record<string, ProjectColorId>;
 };
 
 export const DEFAULT_SIDEBAR_PREFERENCE: SidebarPreference = {
@@ -63,6 +74,7 @@ export const DEFAULT_SIDEBAR_PREFERENCE: SidebarPreference = {
     recentProjects: DEFAULT_RECENT_PROJECTS,
     recentChats: DEFAULT_RECENT_CHATS,
     pinnedProjects: [],
+    projectColors: {},
 };
 
 /** The account keeps at most this many (the server's list limit). */
@@ -85,6 +97,29 @@ function normalisePinnedProjects(saved: unknown): string[] {
         if (isProjectId(id) && !ids.includes(id)) ids.push(id);
     }
     return ids.slice(0, MAX_PINNED_PROJECTS);
+}
+
+/** The account keeps at most this many coloured projects (the server's limit). */
+export const MAX_PROJECT_COLORS = 200;
+
+function normaliseProjectColors(
+    saved: unknown,
+): Record<string, ProjectColorId> {
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) return {};
+    const colors: Record<string, ProjectColorId> = {};
+    for (const [id, color] of Object.entries(saved).slice(
+        0,
+        MAX_PROJECT_COLORS,
+    )) {
+        if (
+            isProjectId(id) &&
+            isProjectColorId(color) &&
+            color !== DEFAULT_PROJECT_COLOR
+        ) {
+            colors[id] = color;
+        }
+    }
+    return colors;
 }
 
 function normaliseCount(saved: unknown, fallback: number): number {
@@ -144,7 +179,28 @@ export function normaliseSidebarPreference(saved: unknown): SidebarPreference {
         ),
         recentChats: normaliseCount(value.recentChats, DEFAULT_RECENT_CHATS),
         pinnedProjects: normalisePinnedProjects(value.pinnedProjects),
+        projectColors: normaliseProjectColors(value.projectColors),
     };
+}
+
+/**
+ * The preference with a project's icon in the given colour. The usual colour
+ * removes the entry; a new colour beyond the limit changes nothing.
+ */
+export function withProjectColor(
+    preference: SidebarPreference,
+    projectId: string,
+    color: ProjectColorId,
+): SidebarPreference {
+    const current = preference.projectColors[projectId] ?? DEFAULT_PROJECT_COLOR;
+    if (current === color || !isProjectId(projectId)) return preference;
+    const rest = { ...preference.projectColors };
+    delete rest[projectId];
+    if (color === DEFAULT_PROJECT_COLOR) {
+        return { ...preference, projectColors: rest };
+    }
+    if (Object.keys(rest).length >= MAX_PROJECT_COLORS) return preference;
+    return { ...preference, projectColors: { ...rest, [projectId]: color } };
 }
 
 /**

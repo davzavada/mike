@@ -10,8 +10,9 @@
 // The web app owns the options and the defaults (a font, a sidebar entry, a
 // language it no longer knows reads as its default), so this module checks
 // only the shape and the size: a new option needs no backend change. Pinned
-// project ids are kept as plain tokens too: a project the person can no
-// longer open is left out by the web app, not checked here.
+// project ids and the colours given to projects' icons are kept as plain
+// tokens too: a project the person can no longer open is left out by the web
+// app, not checked here.
 import {
     failure,
     internalFailure,
@@ -30,6 +31,8 @@ export type UiPreferences = {
         recentChats?: number;
         /** Ids of the projects pinned to the top of the Projects list. */
         pinnedProjects?: string[];
+        /** The icon colour the person gave a project, by project id. */
+        projectColors?: Record<string, string>;
     };
     language?: string;
 };
@@ -41,6 +44,7 @@ const FIELDS: UiPreferenceField[] = ["font", "sidebar", "language"];
 const MAX_TOKEN_LENGTH = 40;
 const MAX_LIST_LENGTH = 30;
 const MAX_COUNT = 50;
+const MAX_MAP_ENTRIES = 200;
 
 function errorCode(error: unknown): string {
     const code =
@@ -86,6 +90,16 @@ function isTokenList(value: unknown): value is string[] {
     );
 }
 
+/** Tokens by token, such as a colour name by project id. */
+function isTokenMap(value: unknown): value is Record<string, string> {
+    if (!isRecord(value)) return false;
+    const entries = Object.entries(value);
+    return (
+        entries.length <= MAX_MAP_ENTRIES &&
+        entries.every(([key, entry]) => isToken(key) && isToken(entry))
+    );
+}
+
 /** A list length the sidebar may show: a whole number from 1 to 50. */
 function isSmallCount(value: unknown): value is number {
     return (
@@ -122,6 +136,10 @@ function readField(
         if (value[key] === undefined) continue;
         if (!isSmallCount(value[key])) return undefined;
         sidebar[key] = value[key];
+    }
+    if (value.projectColors !== undefined) {
+        if (!isTokenMap(value.projectColors)) return undefined;
+        sidebar.projectColors = value.projectColors;
     }
     return sidebar;
 }

@@ -1,12 +1,17 @@
 import type { SVGProps } from "react";
 import { cn } from "@/app/lib/utils";
+import { projectColor, type ProjectColorId } from "@/app/lib/projectColors";
 
 // Folder and project icons in Legora's manner: a filled light-blue folder for
 // the folders inside a project, and a small tan binder for a project itself.
 // The names are kept from the earlier illustrated set, and `data-icon` says
 // which one is drawn.
 
-type IconProps = Omit<SVGProps<SVGSVGElement>, "ref"> & { open?: boolean };
+type IconProps = Omit<SVGProps<SVGSVGElement>, "ref" | "color"> & {
+    open?: boolean;
+    /** A project's binder in one of the colours a person can give it. */
+    color?: ProjectColorId;
+};
 
 function FolderShape({
     name,
@@ -41,8 +46,10 @@ function FolderShape({
 function BinderShape({
     name,
     className,
+    color,
     ...props
 }: IconProps & { name: string }) {
+    const { fill, stroke } = projectColor(color);
     return (
         <svg
             viewBox="0 0 16 16"
@@ -51,7 +58,7 @@ function BinderShape({
             {...props}
             className={cn("shrink-0", className)}
         >
-            <rect x="2" y="1.5" width="12" height="13" rx="2" fill="#eadfca" />
+            <rect x="2" y="1.5" width="12" height="13" rx="2" fill={fill} />
             <rect
                 x="2.5"
                 y="2"
@@ -59,9 +66,9 @@ function BinderShape({
                 height="12"
                 rx="1.5"
                 fill="none"
-                stroke="#cbb48c"
+                stroke={stroke}
             />
-            <path d="M5.5 2v12" stroke="#cbb48c" />
+            <path d="M5.5 2v12" stroke={stroke} />
         </svg>
     );
 }
