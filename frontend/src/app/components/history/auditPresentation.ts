@@ -80,6 +80,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "document.edited": "Document edited",
   "document.signed": "Document signed",
   "document.timestamped": "Document timestamped",
+  "file.signed": "PDF signed without saving",
+  "file.timestamped": "PDF timestamped without saving",
   "workflow.applied": "Workflow applied",
   "tabular.created": "Review created",
   "tabular.generated": "Review run completed",
@@ -104,6 +106,7 @@ export const SURFACE_LABELS: Record<string, string> = {
   workflows: "Workflows",
   account: "Account",
   organization: "Organization",
+  signing: "Signing",
 };
 
 export function auditLabel(value: string): string {
@@ -177,6 +180,7 @@ export function auditSubject(event: AuditEvent) {
     type = auditLabel(detailText(event, "kind") ?? "item");
   else if (action.startsWith("org.")) type = "Organization";
   else if (action.startsWith("document.")) type = "Document";
+  else if (action.startsWith("file.")) type = "File";
   else if (action.startsWith("chat.")) type = "Chat";
   else if (action.startsWith("workflow.")) type = "Workflow";
   else if (action.startsWith("tabular.") || action === "export.tabular")
@@ -306,6 +310,11 @@ export function auditSummary(event: AuditEvent, personal: boolean): string {
   if (event.action === "document.signed") return `${actor} signed ${name}.`;
   if (event.action === "document.timestamped")
     return `${actor} added a timestamp to ${name}.`;
+  // A file signed from the Signing page is not stored, and neither is its name.
+  if (event.action === "file.signed")
+    return `${actor} signed a PDF without saving it.`;
+  if (event.action === "file.timestamped")
+    return `${actor} added a timestamp to a PDF without saving it.`;
   return `${auditAction(event)} by ${personal ? "you" : actor}`;
 }
 

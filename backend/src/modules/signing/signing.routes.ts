@@ -6,7 +6,7 @@
 // Everything that stores, replaces or uses a private key carries the MFA
 // step-up guard, like the other secret-bearing settings routes.
 
-import { Router } from "express";
+import { Router, type Response } from "express";
 import { z } from "zod";
 
 import { sendServiceFailure } from "../../lib/serviceResult";
@@ -15,6 +15,7 @@ import { requireAuth, requireMfaIfEnrolled } from "../../middleware/auth";
 import { asyncRoute, routerErrorHandler } from "../../middleware/asyncRoute";
 import {
     MAX_PKCS12_BYTES,
+    MAX_UNSAVED_PDF_BYTES,
     addCertificate,
     getDocumentPdfForSigning,
     getDocumentSigningState,
@@ -23,8 +24,10 @@ import {
     removeCertificate,
     saveSigningSettings,
     signDocument,
+    signUnsavedPdf,
     testTimestampAuthority,
     timestampDocument,
+    timestampUnsavedPdf,
     updateCertificate,
 } from "./signing.service";
 
@@ -81,28 +84,59 @@ const previewBodySchema = z
     .strict();
 
 const fraction = z.number().min(0).max(1);
-const signBodySchema = z
-    .object({
-        certificate_id: z.string().uuid(),
-        password: password.nullable().optional(),
-        timestamp: z.boolean().optional(),
-        placement: z
-            .object({
-                page: z.number().int().min(1).max(100_000),
-                x: fraction,
-                y: fraction,
-                width: z.number().min(0.02).max(1),
-                height: z.number().min(0.01).max(1),
-            })
-            .strict()
-            .nullable()
-            .optional(),
-        reason: z.string().max(200).nullable().optional(),
-        location: z.string().max(200).nullable().optional(),
-        output,
-        time_zone: z.string().max(64).nullable().optional(),
-    })
+const signOptionsShape = {
+    certificate_id: z.string().uuid(),
+    password: password.nullable().optional(),
+    timestamp: z.boolean().optional(),
+    placement: z
+        .object({
+            page: z.number().int().min(1).max(100_000),
+            x: fraction,
+            y: fraction,
+            width: z.number().min(0.02).max(1),
+            height: z.number().min(0.01).max(1),
+        })
+        .strict()
+        .nullable()
+        .optional(),
+    reason: z.string().max(200).nullable().optional(),
+    location: z.string().max(200).nullable().optional(),
+    time_zone: z.string().max(64).nullable().optional(),
+};
+const signBodySchema = z.object({ ...signOptionsShape, output }).strict();
+
+// A PDF that is signed and handed back without being stored. A file somewhat
+// over the limit still parses, so the service can answer with a sentence
+// about its size; the JSON body limit refuses anything larger.
+const unsavedPdf = base64.max(Math.ceil((MAX_UNSAVED_PDF_BYTES * 1.5) / 3) * 4);
+const signFileBodySchema = z
+    .object({ ...signOptionsShape, file_base64: unsavedPdf })
     .strict();
+const timestampFileBodySchema = z.object({ file_base64: unsavedPdf }).strict();
+
+/** The body's placement, with its 1-based page, as the service takes it. */
+function servicePlacement(
+    placement: z.infer<typeof signBodySchema>["placement"],
+) {
+    return placement
+        ? {
+              pageIndex: placement.page - 1,
+              x: placement.x,
+              y: placement.y,
+              width: placement.width,
+              height: placement.height,
+          }
+        : null;
+}
+
+/** Sends signed bytes that are kept nowhere, so no cache may keep them either. */
+function sendUnsavedPdf(res: Response, result: { pdf: Buffer }) {
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", 'attachment; filename="signed.pdf"');
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.send(result.pdf);
+}
 
 const timestampBodySchema = z.object({ output }).strict();
 
@@ -297,21 +331,12 @@ signingRouter.post(
         const parsed = signBodySchema.safeParse(req.body);
         if (!params.success || !parsed.success)
             return void res.status(400).json({ detail: INVALID });
-        const placement = parsed.data.placement;
         const result = await signDocument(createServerSupabase(), caller(res), {
             documentId: params.data.id,
             certificateId: parsed.data.certificate_id,
             password: parsed.data.password ?? null,
             timestamp: parsed.data.timestamp === true,
-            placement: placement
-                ? {
-                      pageIndex: placement.page - 1,
-                      x: placement.x,
-                      y: placement.y,
-                      width: placement.width,
-                      height: placement.height,
-                  }
-                : null,
+            placement: servicePlacement(parsed.data.placement),
             reason: parsed.data.reason?.trim() || null,
             location: parsed.data.location?.trim() || null,
             output: parsed.data.output,
@@ -339,6 +364,48 @@ signingRouter.post(
         );
         if (!result.ok) return void sendServiceFailure(res, result);
         res.json(result.data);
+    }),
+);
+
+// POST /signing/files/sign — signs a PDF from the caller's computer and
+// answers with the signed bytes. Nothing is stored.
+signingRouter.post(
+    "/files/sign",
+    requireAuth,
+    requireMfaIfEnrolled,
+    asyncRoute(async (req, res) => {
+        const parsed = signFileBodySchema.safeParse(req.body);
+        if (!parsed.success) return void res.status(400).json({ detail: INVALID });
+        const result = await signUnsavedPdf(createServerSupabase(), caller(res), {
+            pdf: Buffer.from(parsed.data.file_base64, "base64"),
+            certificateId: parsed.data.certificate_id,
+            password: parsed.data.password ?? null,
+            timestamp: parsed.data.timestamp === true,
+            placement: servicePlacement(parsed.data.placement),
+            reason: parsed.data.reason?.trim() || null,
+            location: parsed.data.location?.trim() || null,
+            timeZone: parsed.data.time_zone ?? null,
+        });
+        if (!result.ok) return void sendServiceFailure(res, result);
+        sendUnsavedPdf(res, result.data);
+    }),
+);
+
+// POST /signing/files/timestamp — a document timestamp on such a PDF.
+signingRouter.post(
+    "/files/timestamp",
+    requireAuth,
+    requireMfaIfEnrolled,
+    asyncRoute(async (req, res) => {
+        const parsed = timestampFileBodySchema.safeParse(req.body);
+        if (!parsed.success) return void res.status(400).json({ detail: INVALID });
+        const result = await timestampUnsavedPdf(
+            createServerSupabase(),
+            caller(res),
+            { pdf: Buffer.from(parsed.data.file_base64, "base64") },
+        );
+        if (!result.ok) return void sendServiceFailure(res, result);
+        sendUnsavedPdf(res, result.data);
     }),
 );
 

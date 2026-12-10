@@ -332,6 +332,17 @@ applies this participation filter to its already-authorized project list.
 The picker and FileDirectory share the compact native `SelectionCheckbox` in
 `components/ui/selection-checkbox.tsx`, including its mixed and disabled states.
 
+The sidebar's links are listed in `lib/sidebarPreference.ts`, which also
+gives their default order. A link added in a later release takes its default
+place in an order a person has already saved: right after the link it follows
+by default (Signing after Projects), wherever that link has been moved.
+
+A feature's start page (IDE, Signing) is one full-height flat panel with an
+`EmptyState` in its middle. Where such a page takes a file, the whole panel
+is the drop target and shows an inset blue ring while a file is over it; the
+`EmptyState` keeps a button for choosing the file, and a refusal (wrong
+type, too large) is a red `role="alert"` line under the buttons.
+
 The app sidebar's History combines assistant chats, tabular reviews, and the
 caller's own playbook runs from the active workspace, including reviews inside
 projects. Chats and reviews are fetched by last update and runs by start time,

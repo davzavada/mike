@@ -24,7 +24,9 @@ import {
     getDocumentSigningState,
     getSigningSettings,
     signDocument,
+    signUnsavedPdf,
     timestampDocument,
+    timestampUnsavedPdf,
     type DocumentSignature,
     type DocumentSigningState,
     type SignaturePlacement,
@@ -33,7 +35,7 @@ import {
     type SigningSettings,
 } from "@/app/lib/mikeApi";
 import { userFacingApiError } from "@/app/lib/userFacingError";
-import { loadPdf, type LoadedPdf } from "./pdfPages";
+import { loadPdf, readFileAsBase64, type LoadedPdf } from "./pdfPages";
 import {
     DEFAULT_PAGE_SIZE,
     SignaturePlacementEditor,
@@ -98,23 +100,51 @@ type Loaded = {
     state: DocumentSigningState;
 };
 
+/** A PDF from this computer has nowhere to be stored and nothing known on it. */
+const UNSAVED_FILE_STATE: DocumentSigningState = {
+    is_pdf: true,
+    can_add_version: false,
+    can_save_copy: false,
+    signatures: [],
+};
+
+/** A PDF signed or timestamped without being stored, handed to the caller. */
+export type SignedFile = {
+    blob: Blob;
+    kind: "sign" | "timestamp";
+    /** The language of the person's signature, for naming the file. */
+    language: "cs" | "en";
+};
+
+type SignDocumentModalProps = {
+    filename: string;
+    onClose: () => void;
+} & (
+    | {
+          documentId: string;
+          file?: undefined;
+          /** Called once the signed or timestamped file is stored. */
+          onSigned?: (result: SignedDocumentResult) => void;
+      }
+    | {
+          /**
+           * A PDF from this computer. It is signed and handed back through
+           * `onSignedFile`; nothing is stored.
+           */
+          file: File;
+          documentId?: undefined;
+          onSignedFile: (result: SignedFile) => void;
+      }
+);
+
 /**
  * Signs a document with one of the person's certificates, or adds a document
  * timestamp to it. A PDF gets the signed file as its next version or as a
  * copy beside it; a Word document is signed as its PDF and saved as a copy.
+ * A file from the person's computer is signed and handed back instead.
  */
-export function SignDocumentModal({
-    documentId,
-    filename,
-    onClose,
-    onSigned,
-}: {
-    documentId: string;
-    filename: string;
-    onClose: () => void;
-    /** Called once the signed or timestamped file is stored. */
-    onSigned?: (result: SignedDocumentResult) => void;
-}) {
+export function SignDocumentModal(props: SignDocumentModalProps) {
+    const { documentId, file, filename, onClose } = props;
     const [loaded, setLoaded] = useState<Loaded | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [pdf, setPdf] = useState<LoadedPdf | null>(null);
@@ -136,7 +166,9 @@ export function SignDocumentModal({
         const controller = new AbortController();
         Promise.all([
             getSigningSettings(controller.signal),
-            getDocumentSigningState(documentId, controller.signal),
+            documentId
+                ? getDocumentSigningState(documentId, controller.signal)
+                : UNSAVED_FILE_STATE,
         ])
             .then(([settings, state]) => {
                 if (controller.signal.aborted) return;
@@ -156,7 +188,7 @@ export function SignDocumentModal({
                 );
             });
         return () => controller.abort();
-    }, [documentId]);
+    }, [documentId, file]);
 
     // The pages are only needed for placing a visible signature, and only
     // once there is something to sign with.
@@ -165,7 +197,10 @@ export function SignDocumentModal({
         if (!canPlace) return;
         let cancelled = false;
         let opened: LoadedPdf | null = null;
-        getDocumentPdfForSigning(documentId)
+        (documentId
+            ? getDocumentPdfForSigning(documentId)
+            : (file as File).arrayBuffer()
+        )
             .then((bytes) => loadPdf(bytes))
             .then((document) => {
                 if (cancelled) return document.destroy();
@@ -184,13 +219,15 @@ export function SignDocumentModal({
             cancelled = true;
             opened?.destroy();
         };
-    }, [canPlace, documentId]);
+    }, [canPlace, documentId, file]);
 
     const certificates = loaded?.settings.certificates ?? [];
     const certificate = certificates.find((item) => item.id === certificateId) ?? null;
     const expired = certificate ? certificateIsExpired(certificate) : false;
     const state = loaded?.state ?? null;
-    const canStore = Boolean(state && (state.can_add_version || state.can_save_copy));
+    const canStore = Boolean(
+        state && (file || state.can_add_version || state.can_save_copy),
+    );
     const needsPassword = Boolean(certificate && !certificate.password_stored);
     const waitingForPages = visible && !pdf && !pdfFailed;
     const canSign =
@@ -213,7 +250,18 @@ export function SignDocumentModal({
                       ? "The document was signed."
                       : "The timestamp was added to the document.",
         });
-        onSigned?.(result);
+        if (props.documentId) props.onSigned?.(result);
+        onClose();
+    }
+
+    /** The signed file goes back to the caller, which hands it to the person. */
+    function finishFile(blob: Blob, kind: "sign" | "timestamp") {
+        if (!props.file) return;
+        props.onSignedFile({
+            blob,
+            kind,
+            language: loaded?.settings.style.language ?? "en",
+        });
         onClose();
     }
 
@@ -222,17 +270,26 @@ export function SignDocumentModal({
         setBusy("sign");
         setError(null);
         try {
-            const result = await signDocument(documentId, {
+            const options = {
                 certificateId: certificate.id,
                 password: needsPassword ? password : null,
                 timestamp: withTimestamp,
                 placement: visible && !pdfFailed ? placement : null,
                 reason,
                 location,
-                output,
                 timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-            });
-            finish(result, "sign");
+            };
+            if (documentId) {
+                finish(await signDocument(documentId, { ...options, output }), "sign");
+            } else {
+                finishFile(
+                    await signUnsavedPdf({
+                        ...options,
+                        fileBase64: await readFileAsBase64(file as File),
+                    }),
+                    "sign",
+                );
+            }
         } catch (cause) {
             if (!mfa.intercept(cause, () => void sign()))
                 setError(userFacingApiError(cause, "The document could not be signed. Try again."));
@@ -246,7 +303,14 @@ export function SignDocumentModal({
         setBusy("timestamp");
         setError(null);
         try {
-            finish(await timestampDocument(documentId, output), "timestamp");
+            if (documentId) {
+                finish(await timestampDocument(documentId, output), "timestamp");
+            } else {
+                finishFile(
+                    await timestampUnsavedPdf(await readFileAsBase64(file as File)),
+                    "timestamp",
+                );
+            }
         } catch (cause) {
             if (!mfa.intercept(cause, () => void timestampOnly()))
                 setError(userFacingApiError(cause, "The timestamp could not be added. Try again."));
@@ -504,7 +568,9 @@ export function SignDocumentModal({
                                             Timestamp without a signature
                                         </p>
                                         <p className="text-sm text-gray-500">
-                                            Adds a document timestamp and saves the file, with no signature of yours.
+                                            {file
+                                                ? "Adds a document timestamp and downloads the file, with no signature of yours."
+                                                : "Adds a document timestamp and saves the file, with no signature of yours."}
                                         </p>
                                     </div>
                                     <PillButtonUI
