@@ -12600,6 +12600,8 @@ create table if not exists public.user_signing_settings (
   encrypted_tsa_password text,
   tsa_password_iv text,
   tsa_password_tag text,
+  -- Whether signatures get a timestamp from the authority above (or the default one).
+  add_timestamp boolean not null default true,
   style jsonb not null default '{}'::jsonb
     check (jsonb_typeof(style) = 'object' and octet_length(style::text) <= 4000),
   -- A PNG or JPEG data URL drawn in the visible signature.
@@ -12828,5 +12830,6 @@ insert into public.schema_migrations (filename) values
   ('20261206_03_email_attachment_documents.sql'),
   ('20261209_01_html_upload_types.sql'),
   ('20261209_02_document_signing.sql'),
-  ('20261209_03_document_version_signatures.sql')
+  ('20261209_03_document_version_signatures.sql'),
+  ('20261210_01_signing_add_timestamp.sql')
 on conflict (filename) do nothing;

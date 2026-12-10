@@ -264,8 +264,11 @@ export type SignDocumentInput = {
     certificateId: string;
     /** Needed unless the certificate's password is stored. */
     password: string | null;
-    /** Attach a timestamp from the configured authority. */
-    timestamp: boolean;
+    /**
+     * Attach a timestamp from the configured authority. Null follows the
+     * person's signing settings.
+     */
+    timestamp: boolean | null;
     /** Null for a signature that is not drawn on any page. */
     placement: SignaturePlacement | null;
     reason: string | null;
@@ -292,11 +295,13 @@ export async function signPdfBytes(
         signed: Buffer;
         certificate: CertificateView;
         language: SignatureStyle["language"];
+        timestamped: boolean;
     }>
 > {
     const preferences = await loadSigningPreferences(db, userId);
     if (!preferences.ok) return preferences;
     const { style, image, timestampAuthority } = preferences.data;
+    const timestamped = input.timestamp ?? preferences.data.addTimestamp;
 
     const opened = await openStoredCertificate(
         db,
@@ -345,11 +350,9 @@ export async function signPdfBytes(
                           ),
                   }
                 : null,
-            timestamper: input.timestamp
-                ? timestamperFor(timestampAuthority)
-                : null,
+            timestamper: timestamped ? timestamperFor(timestampAuthority) : null,
         });
-        return ok({ signed, certificate: view, language: style.language });
+        return ok({ signed, certificate: view, language: style.language, timestamped });
     } catch (error) {
         return signingFailure(error);
     }
@@ -366,7 +369,7 @@ export async function signDocument(
 
     const produced = await signPdfBytes(db, caller.userId, source.pdf, input);
     if (!produced.ok) return produced;
-    const { signed, certificate: view, language } = produced.data;
+    const { signed, certificate: view, language, timestamped } = produced.data;
 
     const stored = await store(
         db,
@@ -391,7 +394,7 @@ export async function signDocument(
             certificate_subject: view.subject_name,
             certificate_serial: view.serial_number,
             qualified_certificate: view.qualified,
-            timestamped: input.timestamp,
+            timestamped,
             output: input.output,
         },
     });

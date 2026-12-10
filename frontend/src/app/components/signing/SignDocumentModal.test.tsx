@@ -233,7 +233,6 @@ describe("SignDocumentModal", () => {
         expect(input).toMatchObject({
             certificateId: certificate().id,
             password: "heslo",
-            timestamp: true,
             reason: "Souhlasím",
             location: "",
             output: "version",
@@ -280,7 +279,7 @@ describe("SignDocumentModal", () => {
         });
     });
 
-    it("adds a timestamp by default, from the person's own authority too, and can leave it out", async () => {
+    it("leaves the timestamp to the signing settings and does not ask about it", async () => {
         vi.mocked(signDocument).mockResolvedValue(VERSION);
         setup({
             settings: settings({
@@ -290,17 +289,12 @@ describe("SignDocumentModal", () => {
         });
         await ready();
         openAdvanced();
-        const toggle = screen.getByRole("switch", { name: "Add a timestamp" });
-        expect(toggle).toBeChecked();
+        expect(screen.queryByRole("switch", { name: /timestamp/i })).not.toBeInTheDocument();
 
         fireEvent.click(signButton());
         await waitFor(() => expect(signDocument).toHaveBeenCalledTimes(1));
-        expect(vi.mocked(signDocument).mock.calls[0][1].timestamp).toBe(true);
-
-        fireEvent.click(toggle);
-        fireEvent.click(signButton());
-        await waitFor(() => expect(signDocument).toHaveBeenCalledTimes(2));
-        expect(vi.mocked(signDocument).mock.calls[1][1].timestamp).toBe(false);
+        // The server decides from the settings when the request does not say.
+        expect(vi.mocked(signDocument).mock.calls[0][1]).not.toHaveProperty("timestamp");
     });
 
     it("shows only the placement, the certificate and the password until Advanced is opened", async () => {
@@ -308,12 +302,11 @@ describe("SignDocumentModal", () => {
         await ready();
 
         expect(screen.getByLabelText("Certificate password")).toBeInTheDocument();
-        expect(screen.queryByRole("switch", { name: "Add a timestamp" })).not.toBeInTheDocument();
         expect(screen.queryByLabelText("Reason (optional)")).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Timestamp only" })).not.toBeInTheDocument();
 
         openAdvanced();
-        expect(screen.getByRole("switch", { name: "Add a timestamp" })).toBeInTheDocument();
+        expect(screen.getByLabelText("Reason (optional)")).toBeInTheDocument();
         expect(screen.getByLabelText("Place (optional)")).toBeInTheDocument();
     });
 
@@ -332,12 +325,11 @@ describe("SignDocumentModal", () => {
         expect(vi.mocked(signDocument).mock.calls[0][1].password).toBeNull();
     });
 
-    it("offers timestamps from the default authority when the person has set none", async () => {
+    it("offers a timestamp alone from the default authority when the person has set none", async () => {
         setup();
         await ready();
         openAdvanced();
 
-        expect(screen.getByRole("switch", { name: "Add a timestamp" })).toBeChecked();
         expect(screen.getByRole("button", { name: "Timestamp only" })).toBeEnabled();
     });
 

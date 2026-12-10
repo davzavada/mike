@@ -124,6 +124,7 @@ describe("signing a PDF that is not stored", () => {
                 .send({
                     file_base64: pdfBase64,
                     certificate_id: certificate.id,
+                    timestamp: false,
                     placement: { page: 1, x: 0.5, y: 0.8, width: 0.4, height: 0.1 },
                     reason: "  Souhlasím  ",
                     time_zone: "Europe/Prague",
@@ -161,7 +162,7 @@ describe("signing a PDF that is not stored", () => {
 
         await request(app)
             .post("/signing/files/sign")
-            .send({ file_base64: pdfBase64, certificate_id: certificate.id });
+            .send({ file_base64: pdfBase64, certificate_id: certificate.id, timestamp: false });
 
         expect(mocks.recordAudit).toHaveBeenCalledOnce();
         const event = mocks.recordAudit.mock.calls[0][1] as Record<string, unknown>;
@@ -178,6 +179,37 @@ describe("signing a PDF that is not stored", () => {
         expect(event.title).toBeUndefined();
         expect(event.documentId).toBeUndefined();
         expect(event.projectId).toBeUndefined();
+    });
+
+    it("follows the signing settings when the request does not say", async () => {
+        const authority = fakeAuthority();
+        mocks.guardedFetch.mockImplementation((url: string, init: never) =>
+            authority.fetch(url, init),
+        );
+        const app = testApp();
+        const certificate = await uploadCertificate(app);
+        const sign = () =>
+            asBuffer(
+                request(app)
+                    .post("/signing/files/sign")
+                    .send({ file_base64: pdfBase64, certificate_id: certificate.id }),
+            );
+
+        // On unless the person turned it off.
+        const stamped = await sign();
+        expect(embeddedSignatures(stamped.body as Buffer)).toMatchObject([
+            { signatureValid: true, hasSignatureTimestamp: true },
+        ]);
+        expect(mocks.recordAudit.mock.calls[0][1]).toMatchObject({
+            detail: { timestamped: true },
+        });
+
+        await request(app).put("/signing/settings").send({ add_timestamp: false });
+        const bare = await sign();
+        expect(embeddedSignatures(bare.body as Buffer)).toMatchObject([
+            { signatureValid: true, hasSignatureTimestamp: false },
+        ]);
+        expect(authority.requests).toHaveLength(1);
     });
 
     it("adds a timestamp from the person's authority when asked to", async () => {
