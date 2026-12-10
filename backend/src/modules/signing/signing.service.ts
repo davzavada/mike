@@ -6,6 +6,10 @@
 //   signing.settings.ts   — stored certificates, timestamp authority, style
 //   signing.documents.ts  — sign or timestamp a stored document
 //   signing.files.ts      — sign or timestamp a PDF that is not stored
+//   signing.validation.ts — is each signature a file carries valid, and of what kind
+//   signing.verify.ts     — what a signature proves from its own bytes
+//   signing.trust.ts      — the EU trusted lists
+//   signing.revocation.ts — asking an issuer whether a certificate is revoked
 //   signing.pdf.ts        — the signature field as an incremental PDF update
 //   signing.cms.ts        — the CMS SignedData a PAdES signature carries
 //   signing.tsa.ts        — RFC 3161 timestamp requests
@@ -34,8 +38,10 @@ export {
     signDocument,
     testTimestampAuthority,
     timestampDocument,
+    validateDocumentSignatures,
 } from "./signing.documents";
 export type {
+    DocumentSignatureValidation,
     DocumentSigningState,
     SignDocumentInput,
     SignedDocumentResult,
@@ -48,3 +54,10 @@ export {
     timestampUnsavedPdf,
 } from "./signing.files";
 export type { SignedFileResult } from "./signing.files";
+export type {
+    SignatureLevel,
+    SignatureValidation,
+    TimestampValidation,
+    ValidationReason,
+    ValidationStatus,
+} from "./signing.validation";

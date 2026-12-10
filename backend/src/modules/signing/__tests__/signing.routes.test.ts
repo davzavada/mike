@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
     db: null as unknown,
     mfaChecks: [] as string[],
     loadPdfForSigning: vi.fn(),
+    loadStoredPdf: vi.fn(),
     saveSignedPdfVersion: vi.fn(),
     uploadServerFilesToProject: vi.fn(),
     recordAudit: vi.fn(),
@@ -43,6 +44,7 @@ vi.mock("../../../lib/supabase", () => ({
 }));
 vi.mock("../../documents/documents.service", () => ({
     loadPdfForSigning: mocks.loadPdfForSigning,
+    loadStoredPdf: mocks.loadStoredPdf,
     saveSignedPdfVersion: mocks.saveSignedPdfVersion,
 }));
 vi.mock("../../uploads/uploads.service", () => ({
@@ -54,8 +56,18 @@ vi.mock("../../../lib/mcp/client", async (importOriginal) => ({
     guardedFetch: mocks.guardedFetch,
 }));
 
+import { signPdf } from "../signing.pdf";
+import { resetRevocationCache } from "../signing.revocation";
+import { LIST_OF_TRUSTED_LISTS_URL, resetTrustedLists } from "../signing.trust";
 import { resetTimestampPacing } from "../signing.tsa";
 import { signingRouter } from "../signing.routes";
+import {
+    fakeLists,
+    fakeResponder,
+    identityOf,
+    issue,
+    makeAuthority,
+} from "./validationTestKit";
 import {
     embeddedSignatures,
     fakeAuthority,
@@ -87,9 +99,12 @@ async function uploadCertificate(app: express.Express, remember = true) {
 
 beforeEach(async () => {
     resetTimestampPacing();
+    resetTrustedLists();
+    resetRevocationCache();
     vi.stubEnv("USER_API_KEYS_ENCRYPTION_SECRET", "test-secret");
     for (const mock of [
         mocks.loadPdfForSigning,
+        mocks.loadStoredPdf,
         mocks.saveSignedPdfVersion,
         mocks.uploadServerFilesToProject,
         mocks.recordAudit,
@@ -459,5 +474,171 @@ describe("signing routes", () => {
             (await request(app).delete(`/signing/certificates/${certificate.id}`)).status,
         ).toBe(404);
         expect((await request(app).get("/signing")).body.certificates).toEqual([]);
+    });
+    describe("GET /documents/:id/validation", () => {
+        const VERSION = "44444444-4444-4444-8444-444444444444";
+        const OCSP = "http://ocsp.ca.example/";
+        const authority = makeAuthority("Route Qualified CA");
+        const holder = issue(authority, "Mgr. Petr Svoboda", {
+            qualified: true,
+            ocspUrl: OCSP,
+        });
+
+        /** The lists and the responder, reached the way production reaches them. */
+        function serveNetwork() {
+            const lists = fakeLists({
+                CZ: [{ type: "CA/QC", provider: "Route CA a.s.", certificates: [authority] }],
+            });
+            const responder = fakeResponder(authority);
+            const calls: { url: string; method: string; options: unknown }[] = [];
+            mocks.guardedFetch.mockImplementation(
+                async (url: string, init: RequestInit = {}, options: unknown) => {
+                    calls.push({ url, method: init.method ?? "GET", options });
+                    if (init.method === "POST")
+                        return new Response(
+                            new Uint8Array(await responder.fetch(url, init.body as Buffer)),
+                        );
+                    return new Response(await lists.fetch(url));
+                },
+            );
+            return calls;
+        }
+
+        it("reports a signed version: who signed, of what kind, and that it holds", async () => {
+            const calls = serveNetwork();
+            const pdf = await signPdf(await makePdf(), {
+                identity: identityOf(holder, [authority]),
+                signingTime: new Date("2026-12-09T13:05:12Z"),
+            });
+            mocks.loadStoredPdf.mockResolvedValue({
+                ok: true,
+                data: { version_id: VERSION, pdf },
+            });
+
+            const response = await request(testApp()).get(
+                `/signing/documents/${DOCUMENT}/validation?version_id=${VERSION}`,
+            );
+
+            expect(response.status).toBe(200);
+            expect(response.headers["cache-control"]).toBe("private, no-store");
+            expect(response.body).toEqual({
+                version_id: VERSION,
+                modified_after_signing: false,
+                signatures: [
+                    expect.objectContaining({
+                        kind: "signature",
+                        status: "valid",
+                        reasons: [],
+                        signer_name: "Mgr. Petr Svoboda",
+                        level: "qualified",
+                        issuer_name: "Route Qualified CA",
+                        signed_at: "2026-12-09T13:05:12.000Z",
+                        time_source: "signer",
+                        timestamp: null,
+                    }),
+                ],
+            });
+            expect(mocks.loadStoredPdf).toHaveBeenCalledWith(mocks.db, {
+                userId: "11111111-1111-4111-8111-111111111111",
+                userEmail: "jiri@example.com",
+                documentId: DOCUMENT,
+                versionId: VERSION,
+            });
+            // The lists only over TLS; the responder, whose address comes
+            // from the uploaded file, through the same guard over HTTP.
+            expect(calls).toEqual([
+                {
+                    url: LIST_OF_TRUSTED_LISTS_URL,
+                    method: "GET",
+                    options: { label: "Trusted list URL" },
+                },
+                {
+                    url: "https://lists.example/CZ.xml",
+                    method: "GET",
+                    options: { label: "Trusted list URL" },
+                },
+                {
+                    url: OCSP,
+                    method: "POST",
+                    options: { label: "Revocation responder URL", allowHttp: true },
+                },
+            ]);
+            expect(mocks.mfaChecks).toEqual([]);
+        });
+
+        it("says a signature cannot be confirmed when the lists are out of reach", async () => {
+            mocks.guardedFetch.mockRejectedValue(new Error("fetch failed"));
+            const pdf = await signPdf(await makePdf(), {
+                identity: identityOf(holder, [authority]),
+                signingTime: new Date(),
+            });
+            mocks.loadStoredPdf.mockResolvedValue({
+                ok: true,
+                data: { version_id: VERSION, pdf },
+            });
+
+            const response = await request(testApp()).get(
+                `/signing/documents/${DOCUMENT}/validation`,
+            );
+
+            expect(response.status).toBe(200);
+            expect(response.body.signatures).toEqual([
+                expect.objectContaining({
+                    status: "indeterminate",
+                    reasons: ["lists_unavailable"],
+                    level: null,
+                }),
+            ]);
+            expect(mocks.loadStoredPdf).toHaveBeenCalledWith(
+                mocks.db,
+                expect.objectContaining({ versionId: null }),
+            );
+        });
+
+        it("answers with no signatures for an unsigned PDF or another format, and calls nobody", async () => {
+            const app = testApp();
+            for (const pdf of [Buffer.from(await makePdf()), null]) {
+                mocks.loadStoredPdf.mockResolvedValue({
+                    ok: true,
+                    data: { version_id: VERSION, pdf },
+                });
+                const response = await request(app).get(
+                    `/signing/documents/${DOCUMENT}/validation`,
+                );
+                expect(response.status).toBe(200);
+                expect(response.body).toEqual({
+                    version_id: VERSION,
+                    signatures: [],
+                    modified_after_signing: false,
+                });
+            }
+            expect(mocks.guardedFetch).not.toHaveBeenCalled();
+        });
+
+        it("refuses a malformed request and passes on a document that is not there", async () => {
+            const app = testApp();
+            expect(
+                (await request(app).get("/signing/documents/nope/validation")).status,
+            ).toBe(400);
+            expect(
+                (
+                    await request(app).get(
+                        `/signing/documents/${DOCUMENT}/validation?version_id=1`,
+                    )
+                ).status,
+            ).toBe(400);
+            expect(mocks.loadStoredPdf).not.toHaveBeenCalled();
+
+            mocks.loadStoredPdf.mockResolvedValue({
+                ok: false,
+                kind: "not_found",
+                detail: "Document not found",
+            });
+            const missing = await request(app).get(
+                `/signing/documents/${DOCUMENT}/validation`,
+            );
+            expect(missing.status).toBe(404);
+            expect(missing.body).toEqual({ detail: "Document not found" });
+        });
     });
 });

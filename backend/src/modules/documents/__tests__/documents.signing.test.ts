@@ -33,7 +33,11 @@ vi.mock("../../../lib/storage", () => ({
 }));
 vi.mock("../../../lib/convert", () => ({ docxToPdf: mocks.docxToPdf }));
 
-import { loadPdfForSigning, saveSignedPdfVersion } from "../documents.signing";
+import {
+    loadPdfForSigning,
+    loadStoredPdf,
+    saveSignedPdfVersion,
+} from "../documents.signing";
 
 // The one table this code writes itself; everything else goes through the
 // mocked helpers above.
@@ -211,5 +215,75 @@ describe("saveSignedPdfVersion", () => {
             error: { message: "insert failed" },
         });
         expect(await save()).toMatchObject({ ok: false, kind: "error" });
+    });
+});
+
+describe("loadStoredPdf", () => {
+    const wanted = { ...params, versionId: "version-7" };
+
+    it("returns the stored bytes of the version asked for, to anyone who may read it", async () => {
+        mocks.ensureDocumentAccess.mockResolvedValue(access("viewer"));
+        mocks.loadActiveVersion.mockResolvedValue(version({ id: "version-7" }));
+        const result = await loadStoredPdf(db, wanted);
+        expect(result.ok && result.data.version_id).toBe("version-7");
+        expect(result.ok && result.data.pdf?.toString()).toBe("%PDF-original");
+        expect(mocks.loadActiveVersion).toHaveBeenCalledWith("doc-1", db, "version-7");
+        // An open draft does not stand in the way of reading signatures.
+        expect(mocks.loadOpenDraftVersion).not.toHaveBeenCalled();
+    });
+
+    it("reads the current version when none is named", async () => {
+        await loadStoredPdf(db, { ...params, versionId: null });
+        expect(mocks.loadActiveVersion).toHaveBeenCalledWith("doc-1", db, null);
+    });
+
+    it("returns no bytes for another format or an oversized file, without rendering a PDF", async () => {
+        mocks.loadActiveVersion.mockResolvedValue(
+            version({
+                storage_path: "stored/original.docx",
+                pdf_storage_path: "stored/rendition.pdf",
+                filename: "Smlouva.docx",
+                file_type: "docx",
+            }),
+        );
+        expect(await loadStoredPdf(db, wanted)).toEqual({
+            ok: true,
+            data: { version_id: "version-1", pdf: null },
+        });
+        mocks.loadActiveVersion.mockResolvedValue(version({ size_bytes: 200 * 1024 * 1024 }));
+        expect(await loadStoredPdf(db, wanted)).toMatchObject({ ok: true, data: { pdf: null } });
+        expect(mocks.downloadFile).not.toHaveBeenCalled();
+        expect(mocks.downloadFileIfAvailable).not.toHaveBeenCalled();
+        expect(mocks.docxToPdf).not.toHaveBeenCalled();
+    });
+
+    it("goes by the extension when the version records no type", async () => {
+        mocks.loadActiveVersion.mockResolvedValue(
+            version({ file_type: null, filename: "Plná moc.PDF" }),
+        );
+        const result = await loadStoredPdf(db, wanted);
+        expect(result.ok && result.data.pdf).not.toBeNull();
+    });
+
+    it("hides a document the caller cannot read, and a version that is not its own", async () => {
+        mocks.ensureDocumentAccess.mockResolvedValue({ ok: false, kind: "forbidden" });
+        expect(await loadStoredPdf(db, wanted)).toEqual({
+            ok: false,
+            kind: "not_found",
+            detail: "Document not found",
+        });
+        expect(mocks.loadActiveVersion).not.toHaveBeenCalled();
+
+        mocks.ensureDocumentAccess.mockResolvedValue(access());
+        mocks.loadActiveVersion.mockResolvedValue(null);
+        expect(await loadStoredPdf(db, wanted)).toMatchObject({ ok: false, kind: "not_found" });
+    });
+
+    it("reports storage that does not have the file", async () => {
+        mocks.downloadFile.mockResolvedValue(null);
+        expect(await loadStoredPdf(db, wanted)).toMatchObject({
+            ok: false,
+            kind: "unavailable",
+        });
     });
 });

@@ -554,8 +554,26 @@ function readCms(contents: Buffer): {
     return result;
 }
 
-/** The signatures and document timestamps a PDF already carries. */
-export async function listPdfSignatures(pdf: Uint8Array): Promise<PdfSignatureInfo[]> {
+/** One signature field as the file holds it, before anything is checked. */
+export type PdfSignatureField = {
+    kind: "signature" | "timestamp";
+    fieldName: string | null;
+    subFilter: string | null;
+    /** /Name, /M, /Reason and /Location: what the signer wrote, unverified. */
+    name: string | null;
+    claimedTime: string | null;
+    reason: string | null;
+    location: string | null;
+    /** The CMS or timestamp token in /Contents. */
+    cms: Buffer | null;
+    /** The two spans of the file the signature covers. */
+    byteRange: [number, number, number, number] | null;
+};
+
+/** Every signature and document timestamp field of a PDF, in file order. */
+export async function readPdfSignatureFields(
+    pdf: Uint8Array,
+): Promise<PdfSignatureField[]> {
     let doc: PDFDocument;
     try {
         doc = await PDFDocument.load(pdf, {
@@ -565,43 +583,42 @@ export async function listPdfSignatures(pdf: Uint8Array): Promise<PdfSignatureIn
     } catch (cause) {
         throw new PdfSigningError("unreadable", { cause });
     }
-    const found: PdfSignatureInfo[] = [];
+    const found: PdfSignatureField[] = [];
     const visit = (field: PDFDict, depth: number) => {
         const value = entryOf(field, "V", PDFDict);
         const type = field.get(PDFName.of("FT"));
         if (value && (type === PDFName.of("Sig") || value.has(PDFName.of("ByteRange")))) {
             const subFilter = value.get(PDFName.of("SubFilter"));
-            const kind = subFilter === PDFName.of("ETSI.RFC3161") ? "timestamp" : "signature";
             const contents = value.get(PDFName.of("Contents"));
-            const cmsBytes =
-                contents instanceof PDFHexString || contents instanceof PDFString
-                    ? Buffer.from(contents.asBytes())
-                    : null;
-            let signerName = textOf(value.get(PDFName.of("Name")));
-            let signedAt = parsePdfDate(textOf(value.get(PDFName.of("M"))));
-            let timestampedAt: string | null = null;
-            if (cmsBytes) {
-                if (kind === "timestamp") {
-                    try {
-                        timestampedAt = readTimestampToken(cmsBytes).time.toISOString();
-                        signedAt = timestampedAt;
-                    } catch {
-                        // Listed without a time.
-                    }
-                } else {
-                    const cms = readCms(cmsBytes);
-                    signerName = cms.signerName ?? signerName;
-                    timestampedAt = cms.timestampedAt;
+            const range = entryOf(value, "ByteRange", PDFArray);
+            const numbers: number[] = [];
+            if (range) {
+                for (let i = 0; i < range.size(); i += 1) {
+                    const entry = range.lookup(i);
+                    if (entry instanceof PDFNumber) numbers.push(entry.asNumber());
                 }
             }
             found.push({
-                kind,
-                field_name: textOf(field.get(PDFName.of("T"))),
-                signer_name: kind === "timestamp" ? null : signerName,
-                signed_at: signedAt,
-                timestamped_at: timestampedAt,
+                kind:
+                    subFilter === PDFName.of("ETSI.RFC3161")
+                        ? "timestamp"
+                        : "signature",
+                fieldName: textOf(field.get(PDFName.of("T"))),
+                subFilter:
+                    subFilter instanceof PDFName ? subFilter.decodeText() : null,
+                name: textOf(value.get(PDFName.of("Name"))),
+                claimedTime: parsePdfDate(textOf(value.get(PDFName.of("M")))),
                 reason: textOf(value.get(PDFName.of("Reason"))),
                 location: textOf(value.get(PDFName.of("Location"))),
+                cms:
+                    contents instanceof PDFHexString || contents instanceof PDFString
+                        ? Buffer.from(contents.asBytes())
+                        : null,
+                byteRange:
+                    numbers.length === 4 &&
+                    numbers.every((n) => Number.isSafeInteger(n) && n >= 0)
+                        ? (numbers as [number, number, number, number])
+                        : null,
             });
         }
         if (depth >= 8) return;
@@ -613,5 +630,39 @@ export async function listPdfSignatures(pdf: Uint8Array): Promise<PdfSignatureIn
         }
     };
     for (const field of topLevelFields(doc)) visit(field, 0);
+    return found;
+}
+
+/** The signatures and document timestamps a PDF already carries. */
+export async function listPdfSignatures(pdf: Uint8Array): Promise<PdfSignatureInfo[]> {
+    const found: PdfSignatureInfo[] = [];
+    for (const field of await readPdfSignatureFields(pdf)) {
+        let signerName = field.name;
+        let signedAt = field.claimedTime;
+        let timestampedAt: string | null = null;
+        if (field.cms) {
+            if (field.kind === "timestamp") {
+                try {
+                    timestampedAt = readTimestampToken(field.cms).time.toISOString();
+                    signedAt = timestampedAt;
+                } catch {
+                    // Listed without a time.
+                }
+            } else {
+                const cms = readCms(field.cms);
+                signerName = cms.signerName ?? signerName;
+                timestampedAt = cms.timestampedAt;
+            }
+        }
+        found.push({
+            kind: field.kind,
+            field_name: field.fieldName,
+            signer_name: field.kind === "timestamp" ? null : signerName,
+            signed_at: signedAt,
+            timestamped_at: timestampedAt,
+            reason: field.reason,
+            location: field.location,
+        });
+    }
     return found.sort((a, b) => (a.signed_at ?? "").localeCompare(b.signed_at ?? ""));
 }

@@ -57,8 +57,8 @@ export {
     loadCurrentVersionBytes,
 } from "./documents.trackedEdits";
 
-export { loadPdfForSigning, saveSignedPdfVersion } from "./documents.signing";
-export type { PdfForSigning, SignedVersion } from "./documents.signing";
+export { loadPdfForSigning, loadStoredPdf, saveSignedPdfVersion } from "./documents.signing";
+export type { PdfForSigning, SignedVersion, StoredPdf } from "./documents.signing";
 
 export { renameDocument } from "./documents.rename";
 export { getEmailLinks } from "./documents.emailLinks";

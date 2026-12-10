@@ -125,6 +125,61 @@ export async function loadPdfForSigning(
     });
 }
 
+export type StoredPdf = {
+    /** The version that was read: the one asked for, or the current one. */
+    version_id: string;
+    /** The stored file, or null when it is not a PDF or too large to check. */
+    pdf: Buffer | null;
+};
+
+const MAX_READABLE_PDF_BYTES = 100 * 1024 * 1024;
+
+/**
+ * The stored bytes of a version, for reading the signatures they carry.
+ * Unlike `loadPdfForSigning` this never renders a PDF from another format:
+ * a rendition made here carries no signatures.
+ */
+export async function loadStoredPdf(
+    db: Db,
+    params: {
+        documentId: string;
+        userId: string;
+        userEmail: string | undefined;
+        /** Null for the document's current version. */
+        versionId: string | null;
+    },
+): Promise<ServiceResult<StoredPdf>> {
+    const access = await ensureDocumentAccess(
+        params.documentId,
+        params.userId,
+        params.userEmail,
+        db,
+    );
+    if (!access.ok) {
+        if (access.kind === "error") return internalFailure(access.error);
+        return failure("not_found", "Document not found");
+    }
+    const version = await loadActiveVersion(params.documentId, db, params.versionId);
+    if (!version) return failure("not_found", "Document not found");
+    const fileType = (
+        version.file_type ??
+        /\.([^./\\]+)$/.exec(version.filename ?? "")?.[1] ??
+        ""
+    ).toLowerCase();
+    if (
+        fileType !== "pdf" ||
+        (version.size_bytes ?? 0) > MAX_READABLE_PDF_BYTES
+    )
+        return ok({ version_id: version.id, pdf: null });
+    const raw = await downloadFile(version.storage_path);
+    if (!raw)
+        return failure("unavailable", "The document could not be read from storage.");
+    return ok({
+        version_id: version.id,
+        pdf: raw.byteLength > MAX_READABLE_PDF_BYTES ? null : Buffer.from(raw),
+    });
+}
+
 export type SignedVersion = {
     id: string;
     version_number: number;
