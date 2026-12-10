@@ -29,6 +29,7 @@ import {
     timestampDocument,
     timestampUnsavedPdf,
     updateCertificate,
+    validateDocumentSignatures,
 } from "./signing.service";
 
 export const signingRouter = Router();
@@ -38,6 +39,7 @@ const base64 = z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/);
 const password = z.string().min(1).max(1024);
 const idParams = z.object({ id: z.string().uuid() });
 const output = z.enum(["version", "copy"]);
+const validationQuery = z.object({ version_id: z.string().uuid().optional() });
 
 const certificateBodySchema = z
     .object({
@@ -318,6 +320,31 @@ signingRouter.get(
         res.setHeader("Cache-Control", "private, no-store");
         res.setHeader("X-Content-Type-Options", "nosniff");
         res.send(result.data.pdf);
+    }),
+);
+
+// GET /signing/documents/:id/validation — are the signatures on a stored
+// version valid, who made them and of what kind they are. `version_id`
+// picks a version; without it the current one is checked.
+signingRouter.get(
+    "/documents/:id/validation",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+        const params = idParams.safeParse(req.params);
+        const query = validationQuery.safeParse(req.query);
+        if (!params.success || !query.success)
+            return void res.status(400).json({ detail: INVALID });
+        const result = await validateDocumentSignatures(
+            createServerSupabase(),
+            caller(res),
+            {
+                documentId: params.data.id,
+                versionId: query.data.version_id ?? null,
+            },
+        );
+        if (!result.ok) return void sendServiceFailure(res, result);
+        res.setHeader("Cache-Control", "private, no-store");
+        res.json(result.data);
     }),
 );
 

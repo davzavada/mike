@@ -19,6 +19,7 @@ import {
     decodeOid,
     der,
     derNull,
+    derTrue,
     octetString,
     oid,
     readNode,
@@ -61,6 +62,17 @@ export function makeCertificate(options: {
     publicKey: KeyObject;
     signerKey: KeyObject;
     qualified?: boolean;
+    /** With `qualified`: leave out the statement that the key is in a qualified device. */
+    noQscd?: boolean;
+    /** With `qualified`: what the certificate is for, e.g. "esign" or "eseal". */
+    qcTypes?: ("esign" | "eseal" | "web")[];
+    /** A certification authority's certificate. */
+    ca?: boolean;
+    extendedKeyUsage?: string[];
+    /** The OCSP responder the certificate names. */
+    ocspUrl?: string;
+    /** Where the issuer publishes its list of revoked certificates. */
+    crlUrl?: string;
     notBefore?: Date;
     notAfter?: Date;
 }): Buffer {
@@ -69,15 +81,83 @@ export function makeCertificate(options: {
         ? sequence(oid("1.2.840.10045.4.3.2"))
         : sequence(oid("1.2.840.113549.1.1.11"), derNull);
     serialCounter += 1;
+    const qcTypeOids = { esign: "1", eseal: "2", web: "3" };
     const qcStatements = sequence(
         oid("1.3.6.1.5.5.7.1.3"),
         octetString(
             sequence(
                 sequence(oid("0.4.0.1862.1.1")),
-                sequence(oid("0.4.0.1862.1.4")),
+                ...(options.noQscd ? [] : [sequence(oid("0.4.0.1862.1.4"))]),
+                ...(options.qcTypes
+                    ? [
+                          sequence(
+                              oid("0.4.0.1862.1.6"),
+                              sequence(
+                                  ...options.qcTypes.map((type) =>
+                                      oid(`0.4.0.1862.1.6.${qcTypeOids[type]}`),
+                                  ),
+                              ),
+                          ),
+                      ]
+                    : []),
             ),
         ),
     );
+    const extensions = [
+        ...(options.ca
+            ? [
+                  sequence(
+                      oid("2.5.29.19"),
+                      derTrue,
+                      octetString(sequence(derTrue)),
+                  ),
+              ]
+            : []),
+        ...(options.extendedKeyUsage
+            ? [
+                  sequence(
+                      oid("2.5.29.37"),
+                      octetString(sequence(...options.extendedKeyUsage.map(oid))),
+                  ),
+              ]
+            : []),
+        ...(options.ocspUrl
+            ? [
+                  sequence(
+                      oid("1.3.6.1.5.5.7.1.1"),
+                      octetString(
+                          sequence(
+                              sequence(
+                                  oid("1.3.6.1.5.5.7.48.1"),
+                                  der(0x86, Buffer.from(options.ocspUrl, "latin1")),
+                              ),
+                          ),
+                      ),
+                  ),
+              ]
+            : []),
+        ...(options.crlUrl
+            ? [
+                  sequence(
+                      oid("2.5.29.31"),
+                      octetString(
+                          sequence(
+                              sequence(
+                                  contextConstructed(
+                                      0,
+                                      contextConstructed(
+                                          0,
+                                          der(0x86, Buffer.from(options.crlUrl, "latin1")),
+                                      ),
+                                  ),
+                              ),
+                          ),
+                      ),
+                  ),
+              ]
+            : []),
+        ...(options.qualified ? [qcStatements] : []),
+    ];
     const tbs = sequence(
         contextConstructed(0, smallInteger(2)),
         unsignedInteger(Buffer.from([serialCounter >> 8, serialCounter & 0xff])),
@@ -89,8 +169,8 @@ export function makeCertificate(options: {
         ),
         name(options.subject, options.organization),
         options.publicKey.export({ type: "spki", format: "der" }),
-        ...(options.qualified
-            ? [contextConstructed(3, sequence(qcStatements))]
+        ...(extensions.length > 0
+            ? [contextConstructed(3, sequence(...extensions))]
             : []),
     );
     const signature = sign(

@@ -8,6 +8,7 @@ import { recordAudit } from "../../lib/audit";
 import { isBlockedDestinationError } from "../../lib/blockedDestination";
 import { guardedFetch } from "../../lib/mcp/client";
 import { reportError } from "../../lib/observability/sentry";
+import { countPdfSignatures } from "../../lib/pdfSignatures";
 import {
     failure,
     internalFailure,
@@ -19,6 +20,7 @@ import type { Db } from "../../lib/supabase";
 import { normalizeTimeZone } from "../../lib/userTime";
 import {
     loadPdfForSigning,
+    loadStoredPdf,
     saveSignedPdfVersion,
     type PdfForSigning,
 } from "../documents/documents.service";
@@ -39,6 +41,11 @@ import {
     openStoredCertificate,
     type CertificateView,
 } from "./signing.settings";
+import {
+    validatePdfSignatures,
+    type PdfValidation,
+    type ValidationNetwork,
+} from "./signing.validation";
 import {
     TimestampError,
     requestTimestampForDigest,
@@ -479,6 +486,98 @@ export async function getDocumentPdfForSigning(
     const loaded = await loadPdfForSigning(db, { documentId, ...caller });
     if (!loaded.ok) return loaded;
     return ok({ pdf: Buffer.from(loaded.data.pdf) });
+}
+
+const MAX_TRUSTED_LIST_BYTES = 40 * 1024 * 1024;
+const MAX_OCSP_RESPONSE_BYTES = 256 * 1024;
+const MAX_CRL_BYTES = 20 * 1024 * 1024;
+
+async function bodyWithin(response: Response, limit: number): Promise<Buffer> {
+    if (!response.ok) throw new Error("The request was refused.");
+    if (Number(response.headers.get("content-length") ?? 0) > limit)
+        throw new Error("The answer is too large.");
+    const body = Buffer.from(await response.arrayBuffer());
+    if (body.length > limit) throw new Error("The answer is too large.");
+    return body;
+}
+
+/**
+ * What validation asks the outside world: the EU trusted lists, and the
+ * issuer of a certificate about its revocation. A responder's or a
+ * revocation list's address comes from a certificate inside an uploaded
+ * file, so it goes through the guarded egress; both are served over plain
+ * HTTP by design (the answers are signed), the trusted lists are only read
+ * over TLS.
+ */
+const validationNetwork: ValidationNetwork = {
+    fetchList: async (url) => {
+        const response = await guardedFetch(
+            url,
+            { signal: AbortSignal.timeout(12_000) },
+            { label: "Trusted list URL" },
+        );
+        return new TextDecoder("utf-8").decode(
+            await bodyWithin(response, MAX_TRUSTED_LIST_BYTES),
+        );
+    },
+    fetchOcsp: async (url, request) => {
+        const response = await guardedFetch(
+            url,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/ocsp-request",
+                    Accept: "application/ocsp-response",
+                },
+                body: Buffer.from(request),
+                signal: AbortSignal.timeout(10_000),
+            },
+            { label: "Revocation responder URL", allowHttp: true },
+        );
+        return bodyWithin(response, MAX_OCSP_RESPONSE_BYTES);
+    },
+    fetchCrl: async (url) => {
+        const response = await guardedFetch(
+            url,
+            { signal: AbortSignal.timeout(15_000) },
+            { label: "Revocation list URL", allowHttp: true },
+        );
+        return bodyWithin(response, MAX_CRL_BYTES);
+    },
+};
+
+export type DocumentSignatureValidation = PdfValidation & {
+    /** The version whose file was checked. */
+    version_id: string;
+};
+
+/**
+ * Validates the signatures and timestamps a stored version carries. A file
+ * that is not a PDF, or a PDF nobody signed, has none.
+ */
+export async function validateDocumentSignatures(
+    db: Db,
+    caller: Caller,
+    input: { documentId: string; versionId: string | null },
+): Promise<ServiceResult<DocumentSignatureValidation>> {
+    const loaded = await loadStoredPdf(db, { ...caller, ...input });
+    if (!loaded.ok) return loaded;
+    const { version_id, pdf } = loaded.data;
+    const unsigned = { version_id, signatures: [], modified_after_signing: false };
+    if (!pdf) return ok(unsigned);
+    const counts = countPdfSignatures(pdf);
+    if (counts.signatures + counts.timestamps === 0) return ok(unsigned);
+    try {
+        return ok({
+            version_id,
+            ...(await validatePdfSignatures(pdf, validationNetwork)),
+        });
+    } catch (error) {
+        // A file whose structure cannot be read shows no signatures here,
+        // as it shows none in the Sign dialog.
+        if (error instanceof PdfSigningError) return ok(unsigned);
+        return internalFailure(error);
+    }
 }
 
 /** Asks the configured authority for a timestamp, to prove the setup works. */
