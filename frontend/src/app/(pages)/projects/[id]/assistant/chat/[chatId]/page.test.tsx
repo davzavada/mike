@@ -390,6 +390,25 @@ describe("file popup", () => {
         expect(viewer()).toBeNull();
     });
 
+    it("opens a file beside the chat, not in the popup, when the project was opened as the IDE", async () => {
+        window.history.replaceState(
+            null,
+            "",
+            "/projects/p1/assistant/chat?ide=1",
+        );
+        await renderWorkspace();
+
+        await openViewer();
+
+        expect(
+            screen.getByRole("region", { name: "Document viewer" }),
+        ).not.toHaveAttribute("data-popup");
+        expect(screen.queryByTestId("document-popup-backdrop")).toBeNull();
+        expect(
+            screen.queryByRole("button", { name: "Open beside chat" }),
+        ).toBeNull();
+    });
+
     it("opens files beside the chat once the viewer is docked there", async () => {
         await renderWorkspace();
         await openViewer();

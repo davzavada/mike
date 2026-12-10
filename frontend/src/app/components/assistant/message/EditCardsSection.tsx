@@ -155,8 +155,8 @@ function BulkEditActions({
 /**
  * Wraps the bulk accept/reject card and the per-edit EditCards in a single
  * minimisable container. The bulk actions and summary stay visible in the
- * header; the individual cards collapse via the chevron toggle. Viewing a
- * change is each card's own action.
+ * header; the individual cards start collapsed and open via the chevron
+ * toggle. Viewing a change is each card's own action.
  */
 export function EditCardsSection({
     pending,
@@ -208,6 +208,9 @@ export function EditCardsSection({
     return (
         <EditCardsSectionUI
             summary={summary}
+            // Collapsed until asked for: a long list of changes otherwise
+            // pushes the answer it belongs to off the screen.
+            defaultOpen={false}
             className={`${RESPONSE_GLASS_SURFACE} overflow-hidden`}
             actions={
                 pending.length > 0 ? (

@@ -186,6 +186,10 @@ describe("AssistantMessage document events", () => {
             />,
         );
 
+        // The changes start collapsed under their summary and bulk actions.
+        expect(screen.queryByRole("button", { name: "View" })).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Expand edits" }));
+
         // The wrapper's own actions are Accept all and Reject all; there is
         // one View per edit and none for the wrapper.
         const viewButtons = screen.getAllByRole("button", { name: "View" });
