@@ -191,6 +191,12 @@ export function RowActionMenuItems({
                     Edit
                 </DropdownItem>
             )}
+            {onUploadNewVersion && (
+                <DropdownItem onSelect={run(onUploadNewVersion)}>
+                    <Upload className="h-3.5 w-3.5" />
+                    {uploadNewVersionLabel}
+                </DropdownItem>
+            )}
             {onAdd && (
                 <DropdownItem
                     disabled={addDisabled || addStatus === "pending" || addStatus === "complete"}
@@ -257,12 +263,6 @@ export function RowActionMenuItems({
                 <DropdownItem onSelect={run(onShowAllVersions)}>
                     <History className="h-3.5 w-3.5" />
                     Show all versions
-                </DropdownItem>
-            )}
-            {onUploadNewVersion && (
-                <DropdownItem onSelect={run(onUploadNewVersion)}>
-                    <Upload className="h-3.5 w-3.5" />
-                    {uploadNewVersionLabel}
                 </DropdownItem>
             )}
             {onRemoveFromFolder && (
