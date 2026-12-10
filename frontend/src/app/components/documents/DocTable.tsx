@@ -4500,7 +4500,10 @@ export function DocTable({
             />
             <UploadOverlay
                 open={isDraggingCollectionFiles}
-                label="Drop files or folders here to upload"
+                // The page stays sharp: files are often dropped straight on
+                // a folder in the list.
+                variant="hint"
+                label="Drop on a folder, or anywhere else to upload here"
                 warning={documentUploadWarning}
                 onWarningClose={() => setDocumentUploadWarning(null)}
             />
@@ -4616,7 +4619,7 @@ export function DocTable({
                         {dragOverRoot && dragOverFolderId === null && (
                             <div className="absolute inset-0 z-[80] rounded-b-2xl border-2 border-blue-400 pointer-events-none" />
                         )}
-                        {dragOverFileRoot && (
+                        {dragOverFileRoot && dragOverFolderId === null && (
                             <div className="absolute inset-0 z-[90] rounded-b-2xl border-2 border-blue-400 bg-blue-50/40 pointer-events-none" />
                         )}
                     </>
