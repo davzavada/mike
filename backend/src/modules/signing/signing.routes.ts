@@ -68,6 +68,7 @@ const settingsBodySchema = z
             })
             .strict()
             .optional(),
+        add_timestamp: z.boolean().optional(),
         // Unknown or odd style values fall back to their defaults in the
         // service, so a newer client never breaks an older server.
         style: z.record(z.string(), z.unknown()).optional(),
@@ -89,6 +90,7 @@ const fraction = z.number().min(0).max(1);
 const signOptionsShape = {
     certificate_id: z.string().uuid(),
     password: password.nullable().optional(),
+    // Absent follows the person's signing settings.
     timestamp: z.boolean().optional(),
     placement: z
         .object({
@@ -362,7 +364,7 @@ signingRouter.post(
             documentId: params.data.id,
             certificateId: parsed.data.certificate_id,
             password: parsed.data.password ?? null,
-            timestamp: parsed.data.timestamp === true,
+            timestamp: parsed.data.timestamp ?? null,
             placement: servicePlacement(parsed.data.placement),
             reason: parsed.data.reason?.trim() || null,
             location: parsed.data.location?.trim() || null,
@@ -407,7 +409,7 @@ signingRouter.post(
             pdf: Buffer.from(parsed.data.file_base64, "base64"),
             certificateId: parsed.data.certificate_id,
             password: parsed.data.password ?? null,
-            timestamp: parsed.data.timestamp === true,
+            timestamp: parsed.data.timestamp ?? null,
             placement: servicePlacement(parsed.data.placement),
             reason: parsed.data.reason?.trim() || null,
             location: parsed.data.location?.trim() || null,

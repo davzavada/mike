@@ -152,7 +152,6 @@ export function SignDocumentModal(props: SignDocumentModalProps) {
 
     const [certificateId, setCertificateId] = useState("");
     const [password, setPassword] = useState("");
-    const [withTimestamp, setWithTimestamp] = useState(false);
     const [visible, setVisible] = useState(true);
     const [placement, setPlacement] = useState<SignaturePlacement | null>(null);
     const [reason, setReason] = useState("");
@@ -177,8 +176,6 @@ export function SignDocumentModal(props: SignDocumentModalProps) {
                     settings.certificates.find((item) => !certificateIsExpired(item)) ??
                     settings.certificates[0];
                 setCertificateId(usable?.id ?? "");
-                // There is always an authority: the person's own or the default.
-                setWithTimestamp(true);
                 setOutput(state.can_add_version ? "version" : "copy");
             })
             .catch((cause) => {
@@ -273,7 +270,6 @@ export function SignDocumentModal(props: SignDocumentModalProps) {
             const options = {
                 certificateId: certificate.id,
                 password: needsPassword ? password : null,
-                timestamp: withTimestamp,
                 placement: visible && !pdfFailed ? placement : null,
                 reason,
                 location,
@@ -496,23 +492,6 @@ export function SignDocumentModal(props: SignDocumentModalProps) {
                         ) : null}
 
                         <Disclosure label="Advanced" contentClassName="space-y-5">
-                            <div className="flex items-start justify-between gap-3">
-                                <div className="min-w-0 space-y-1">
-                                    <p className="text-sm font-medium text-gray-700">
-                                        Add a timestamp
-                                    </p>
-                                    <p className="text-sm text-gray-500">
-                                        Proves when you signed and keeps the signature verifiable after the certificate expires.
-                                    </p>
-                                </div>
-                                <ToggleSwitchUI
-                                    checked={withTimestamp}
-                                    disabled={busy !== null}
-                                    aria-label="Add a timestamp"
-                                    onCheckedChange={setWithTimestamp}
-                                />
-                            </div>
-
                             {state.can_add_version && state.can_save_copy ? (
                                 <div>
                                     <FieldLabel as="p">Save the signed document as</FieldLabel>

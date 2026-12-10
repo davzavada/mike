@@ -63,7 +63,7 @@ export async function signUnsavedPdf(
     const { pdf, ...options } = input;
     const produced = await signPdfBytes(db, caller.userId, pdf, options);
     if (!produced.ok) return produced;
-    const { signed, certificate } = produced.data;
+    const { signed, certificate, timestamped } = produced.data;
     await recordAudit(db, {
         userId: caller.userId,
         userEmail: caller.userEmail,
@@ -73,7 +73,7 @@ export async function signUnsavedPdf(
             certificate_subject: certificate.subject_name,
             certificate_serial: certificate.serial_number,
             qualified_certificate: certificate.qualified,
-            timestamped: input.timestamp,
+            timestamped,
             stored: false,
         },
     });
