@@ -9,6 +9,8 @@ import {
 import { makePdf } from "./signingTestKit";
 import {
     OID_TIME_STAMPING,
+    crlNetwork,
+    fakeCrl,
     fakeLists,
     fakeResponder,
     identityOf,
@@ -57,6 +59,7 @@ function network(
         lists?: ReturnType<typeof fakeLists>;
         ca?: ReturnType<typeof fakeResponder>;
         tsa?: ReturnType<typeof fakeResponder>;
+        crls?: Record<string, ReturnType<typeof fakeCrl>>;
     } = {},
 ): ValidationNetwork & {
     ca: ReturnType<typeof fakeResponder>;
@@ -67,6 +70,7 @@ function network(
     return {
         fetchList: (options.lists ?? fakeLists({ CZ: LISTED })).fetch,
         fetchOcsp: ocspNetwork({ [CA_OCSP]: ca, [TSA_OCSP]: tsa }),
+        fetchCrl: crlNetwork(options.crls ?? {}),
         ca,
         tsa,
     };
@@ -377,17 +381,41 @@ describe("validatePdfSignatures", () => {
             notAfter: new Date("2026-01-01T00:00:00Z"),
         });
         const whileValid = new Date("2025-06-01T08:00:00Z");
+        /** An issuer that still answers for certificates expired since 2020. */
+        const keeping = () =>
+            network({
+                ca: fakeResponder(qualifiedCa, {
+                    keptSince: new Date("2020-01-01T00:00:00Z"),
+                }),
+            });
 
         it("stay valid when a timestamp proves the signature is older", async () => {
             const pdf = await signed(expired, {
                 signingTime: whileValid,
                 stamp: [stampingUnit, { time: whileValid, carried: [timestampCa] }],
             });
-            const result = await validatePdfSignatures(pdf, network(), { now: NOW });
+            const result = await validatePdfSignatures(pdf, keeping(), { now: NOW });
             expect(result.signatures[0]).toMatchObject({
                 status: "valid",
+                reasons: [],
                 signed_at: whileValid.toISOString(),
                 time_source: "timestamp",
+            });
+        });
+
+        it("are left open when the issuer no longer answers for them", async () => {
+            // Signed in time, but an issuer that drops expired certificates
+            // cannot say today whether this one was revoked before.
+            const pdf = await signed(expired, {
+                signingTime: whileValid,
+                stamp: [stampingUnit, { time: whileValid, carried: [timestampCa] }],
+            });
+            const result = await validatePdfSignatures(pdf, network(), { now: NOW });
+            expect(result.signatures[0]).toMatchObject({
+                status: "indeterminate",
+                reasons: ["revocation_not_kept"],
+                time_source: "timestamp",
+                timestamp: { status: "valid" },
             });
         });
 
@@ -419,7 +447,7 @@ describe("validatePdfSignatures", () => {
                     carried: [timestampCa],
                 }),
             );
-            const result = await validatePdfSignatures(pdf, network(), { now: NOW });
+            const result = await validatePdfSignatures(pdf, keeping(), { now: NOW });
             expect(result.signatures.map((entry) => [entry.kind, entry.status])).toEqual([
                 ["signature", "valid"],
                 ["timestamp", "valid"],
@@ -459,6 +487,40 @@ describe("validatePdfSignatures", () => {
                     issuer_name: "Public Time Stamping CA R41",
                     qualified: false,
                 },
+            });
+        });
+
+        it("are checked against the revocation list when the authority runs no responder", async () => {
+            const TSA_CRL = "http://crl.tsa.example/tsa.crl";
+            const unit = issue(timestampCa, "Test Qualified TSA Unit 2", {
+                extendedKeyUsage: [OID_TIME_STAMPING],
+                crlUrl: TSA_CRL,
+            });
+            const pdf = await signed(signer, {
+                stamp: [unit, { time: SIGNED_AT, carried: [timestampCa] }],
+            });
+            const list = fakeCrl(timestampCa);
+            const result = await validatePdfSignatures(
+                pdf,
+                network({ crls: { [TSA_CRL]: list } }),
+                { now: NOW },
+            );
+            expect(result.signatures[0]).toMatchObject({
+                status: "valid",
+                timestamp: { status: "valid", reasons: [], qualified: true },
+            });
+            expect(list.requests).toEqual([TSA_CRL]);
+
+            resetRevocationCache();
+            list.revoked.set(unit, new Date("2026-01-01T00:00:00Z"));
+            const revoked = await validatePdfSignatures(
+                pdf,
+                network({ crls: { [TSA_CRL]: list } }),
+                { now: NOW },
+            );
+            expect(revoked.signatures[0].timestamp).toMatchObject({
+                status: "invalid",
+                reasons: ["certificate_revoked"],
             });
         });
 
@@ -555,6 +617,7 @@ describe("validatePdfSignatures", () => {
         const never: ValidationNetwork = {
             fetchList: () => new Promise(() => undefined),
             fetchOcsp: network().fetchOcsp,
+            fetchCrl: network().fetchCrl,
         };
         const result = await validatePdfSignatures(await signed(signer, { stamp: null }), never, {
             now: NOW,

@@ -199,9 +199,19 @@ server and no Java service runs beside it:
    `CA/QC` or `CA/PKC` for signatures, `TSA/…` for timestamps. An issuer must
    be a certification authority, and a timestamp's certificate must be one
    issued for timestamping.
-4. **Revocation.** The issuer's OCSP responder is asked; the answer must be
-   signed by the issuer or a responder it delegated. A certificate revoked
-   after the proven time of signing does not invalidate the signature.
+4. **Revocation.** The issuer's OCSP responder is asked; when the
+   certificate names none or it gives no answer, the revocation list (CRL)
+   the certificate points at is read. An OCSP answer must be signed by the
+   issuer or a responder it delegated, a list by the issuer, and both must be
+   current. A certificate revoked after the proven time of signing does not
+   invalidate the signature.
+
+   Issuers drop expired certificates from what they publish. For a
+   certificate that has expired since the signature was made, "not revoked"
+   therefore counts only when the issuer says since when it keeps expired
+   certificates (OCSP archive cutoff, `ExpiredCertsOnCRL`). Otherwise the
+   signature could not be verified, as with other validators that find no
+   revocation data in the file.
 
 A failed check makes the signature **invalid**; a check that could not be
 made (lists out of reach, an unknown issuer, no answer about revocation, an
@@ -236,9 +246,12 @@ What this does not do, and a full validator does:
   because they are read over TLS from the addresses the Commission publishes;
   a list published over plain HTTP (Slovakia's) is not read at all, so
   certificates from there show as not trusted.
-- Revocation is asked over OCSP only, of the signer's and the timestamp
-  unit's certificate. CRLs, the certificates above them and revocation data
-  embedded in the file (PAdES B-LT) are not read.
+- Revocation is asked of the signer's and the timestamp unit's certificate
+  only, not of the certificates above them, and always from the issuer
+  today. Revocation data embedded in the file (PAdES B-LT) is not read, so a
+  signature whose certificate has expired mostly shows as could not be
+  verified even when the file carries the proof. A list larger than 20 MB or
+  signed by a key other than the issuer's is not read.
 - The qualifiers a trusted list can attach to a service (for example that
   its certificates are in a qualified device although they do not say so) are
   not applied, so such a signature shows as recognized, not qualified.

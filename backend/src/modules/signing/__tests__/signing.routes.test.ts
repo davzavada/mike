@@ -62,6 +62,7 @@ import { LIST_OF_TRUSTED_LISTS_URL, resetTrustedLists } from "../signing.trust";
 import { resetTimestampPacing } from "../signing.tsa";
 import { signingRouter } from "../signing.routes";
 import {
+    fakeCrl,
     fakeLists,
     fakeResponder,
     identityOf,
@@ -478,6 +479,7 @@ describe("signing routes", () => {
     describe("GET /documents/:id/validation", () => {
         const VERSION = "44444444-4444-4444-8444-444444444444";
         const OCSP = "http://ocsp.ca.example/";
+        const CRL = "http://crl.ca.example/route.crl";
         const authority = makeAuthority("Route Qualified CA");
         const holder = issue(authority, "Mgr. Petr Svoboda", {
             qualified: true,
@@ -490,6 +492,7 @@ describe("signing routes", () => {
                 CZ: [{ type: "CA/QC", provider: "Route CA a.s.", certificates: [authority] }],
             });
             const responder = fakeResponder(authority);
+            const revocationList = fakeCrl(authority);
             const calls: { url: string; method: string; options: unknown }[] = [];
             mocks.guardedFetch.mockImplementation(
                 async (url: string, init: RequestInit = {}, options: unknown) => {
@@ -497,6 +500,10 @@ describe("signing routes", () => {
                     if (init.method === "POST")
                         return new Response(
                             new Uint8Array(await responder.fetch(url, init.body as Buffer)),
+                        );
+                    if (url === CRL)
+                        return new Response(
+                            new Uint8Array(await revocationList.fetch(url)),
                         );
                     return new Response(await lists.fetch(url));
                 },
@@ -564,6 +571,37 @@ describe("signing routes", () => {
                 },
             ]);
             expect(mocks.mfaChecks).toEqual([]);
+        });
+
+        it("reads the issuer's revocation list when the certificate names no responder", async () => {
+            const calls = serveNetwork();
+            const listed = issue(authority, "Mgr. Jana Dvořáková", {
+                qualified: true,
+                crlUrl: CRL,
+            });
+            mocks.loadStoredPdf.mockResolvedValue({
+                ok: true,
+                data: {
+                    version_id: VERSION,
+                    pdf: await signPdf(await makePdf(), {
+                        identity: identityOf(listed, [authority]),
+                        signingTime: new Date("2026-12-09T13:05:12Z"),
+                    }),
+                },
+            });
+
+            const response = await request(testApp()).get(
+                `/signing/documents/${DOCUMENT}/validation?version_id=${VERSION}`,
+            );
+
+            expect(response.body.signatures).toEqual([
+                expect.objectContaining({ status: "valid", reasons: [] }),
+            ]);
+            expect(calls.at(-1)).toEqual({
+                url: CRL,
+                method: "GET",
+                options: { label: "Revocation list URL", allowHttp: true },
+            });
         });
 
         it("says a signature cannot be confirmed when the lists are out of reach", async () => {

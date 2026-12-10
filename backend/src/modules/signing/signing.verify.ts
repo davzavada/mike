@@ -53,6 +53,7 @@ const OID_MESSAGE_DIGEST = "1.2.840.113549.1.9.4";
 const OID_SIGNING_TIME = "1.2.840.113549.1.9.5";
 const OID_SIGNATURE_TIMESTAMP = "1.2.840.113549.1.9.16.2.14";
 const OID_SUBJECT_KEY_IDENTIFIER = "2.5.29.14";
+const OID_CRL_DISTRIBUTION_POINTS = "2.5.29.31";
 const OID_QC_STATEMENTS = "1.3.6.1.5.5.7.1.3";
 const OID_QC_COMPLIANCE = "0.4.0.1862.1.1";
 const OID_QC_QSCD = "0.4.0.1862.1.4";
@@ -102,7 +103,8 @@ function certificatesIn(node: DerNode | undefined): X509Certificate[] {
 }
 
 /** UTCTime "YYMMDDHHMMSSZ" or GeneralizedTime "YYYYMMDDHHMMSSZ". */
-function parseTime(node: DerNode): Date | null {
+export function readTime(node: DerNode | undefined): Date | null {
+    if (!node || (node.tag !== 0x17 && node.tag !== 0x18)) return null;
     const text = node.value.toString("latin1");
     const match =
         node.tag === 0x17
@@ -220,7 +222,7 @@ export function parseCms(cms: Uint8Array): ParsedCms {
             if (!first) continue;
             const name = decodeOid(type.value);
             if (name === OID_MESSAGE_DIGEST) messageDigest = Buffer.from(first.value);
-            if (name === OID_SIGNING_TIME) signingTime = parseTime(first);
+            if (name === OID_SIGNING_TIME) signingTime = readTime(first);
         }
     }
     const afterSigned = signedNode ? 4 : 3;
@@ -428,6 +430,8 @@ export type CertificateFacts = {
     qcTypes: QcType[];
     ocspUrls: string[];
     issuerUrls: string[];
+    /** Where the issuer publishes its list of revoked certificates (HTTP only). */
+    crlUrls: string[];
 };
 
 function attributeOf(distinguishedName: string, key: string): string | null {
@@ -442,6 +446,25 @@ function accessUrls(certificate: X509Certificate, method: string): string[] {
         if (match && match[1] === method) urls.push(match[2]);
     }
     return urls;
+}
+
+/** Every URI inside a structure of general names, however deeply nested. */
+function urisWithin(bytes: Uint8Array, found: string[] = []): string[] {
+    for (const node of children(bytes)) {
+        if (node.tag === 0x86) found.push(node.value.toString("latin1"));
+        else if (node.tag & 0x20) urisWithin(node.value, found);
+    }
+    return found;
+}
+
+function crlUrls(certificate: X509Certificate): string[] {
+    const points = certificateExtension(certificate, OID_CRL_DISTRIBUTION_POINTS);
+    if (!points) return [];
+    try {
+        return urisWithin(points).filter((url) => /^https?:\/\//i.test(url));
+    } catch {
+        return [];
+    }
 }
 
 export function certificateFacts(certificate: X509Certificate): CertificateFacts {
@@ -485,6 +508,7 @@ export function certificateFacts(certificate: X509Certificate): CertificateFacts
         qcTypes,
         ocspUrls: accessUrls(certificate, "OCSP"),
         issuerUrls: accessUrls(certificate, "CA Issuers"),
+        crlUrls: crlUrls(certificate),
     };
 }
 

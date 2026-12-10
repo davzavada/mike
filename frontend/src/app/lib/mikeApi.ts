@@ -5074,7 +5074,8 @@ export type SignatureCheckReason =
     | "certificate_not_yet_valid"
     | "not_trusted"
     | "lists_unavailable"
-    | "revocation_unknown";
+    | "revocation_unknown"
+    | "revocation_not_kept";
 
 export interface TimestampValidation {
     status: SignatureCheckStatus;

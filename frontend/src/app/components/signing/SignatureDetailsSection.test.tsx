@@ -356,6 +356,7 @@ describe("reason sentences", () => {
             "not_trusted",
             "lists_unavailable",
             "revocation_unknown",
+            "revocation_not_kept",
         ] as const;
         for (const reason of reasons) {
             expect(signatureReasonText(reason, "indeterminate")).toMatch(/\.$/);

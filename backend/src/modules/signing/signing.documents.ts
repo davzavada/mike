@@ -490,6 +490,7 @@ export async function getDocumentPdfForSigning(
 
 const MAX_TRUSTED_LIST_BYTES = 40 * 1024 * 1024;
 const MAX_OCSP_RESPONSE_BYTES = 256 * 1024;
+const MAX_CRL_BYTES = 20 * 1024 * 1024;
 
 async function bodyWithin(response: Response, limit: number): Promise<Buffer> {
     if (!response.ok) throw new Error("The request was refused.");
@@ -502,10 +503,11 @@ async function bodyWithin(response: Response, limit: number): Promise<Buffer> {
 
 /**
  * What validation asks the outside world: the EU trusted lists, and the
- * issuer of a certificate about its revocation. A responder's address comes
- * from a certificate inside an uploaded file, so it goes through the guarded
- * egress; responders answer over plain HTTP by design (their answers are
- * signed), the lists are only read over TLS.
+ * issuer of a certificate about its revocation. A responder's or a
+ * revocation list's address comes from a certificate inside an uploaded
+ * file, so it goes through the guarded egress; both are served over plain
+ * HTTP by design (the answers are signed), the trusted lists are only read
+ * over TLS.
  */
 const validationNetwork: ValidationNetwork = {
     fetchList: async (url) => {
@@ -533,6 +535,14 @@ const validationNetwork: ValidationNetwork = {
             { label: "Revocation responder URL", allowHttp: true },
         );
         return bodyWithin(response, MAX_OCSP_RESPONSE_BYTES);
+    },
+    fetchCrl: async (url) => {
+        const response = await guardedFetch(
+            url,
+            { signal: AbortSignal.timeout(15_000) },
+            { label: "Revocation list URL", allowHttp: true },
+        );
+        return bodyWithin(response, MAX_CRL_BYTES);
     },
 };
 

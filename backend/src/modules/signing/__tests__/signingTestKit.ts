@@ -71,6 +71,8 @@ export function makeCertificate(options: {
     extendedKeyUsage?: string[];
     /** The OCSP responder the certificate names. */
     ocspUrl?: string;
+    /** Where the issuer publishes its list of revoked certificates. */
+    crlUrl?: string;
     notBefore?: Date;
     notAfter?: Date;
 }): Buffer {
@@ -128,6 +130,26 @@ export function makeCertificate(options: {
                               sequence(
                                   oid("1.3.6.1.5.5.7.48.1"),
                                   der(0x86, Buffer.from(options.ocspUrl, "latin1")),
+                              ),
+                          ),
+                      ),
+                  ),
+              ]
+            : []),
+        ...(options.crlUrl
+            ? [
+                  sequence(
+                      oid("2.5.29.31"),
+                      octetString(
+                          sequence(
+                              sequence(
+                                  contextConstructed(
+                                      0,
+                                      contextConstructed(
+                                          0,
+                                          der(0x86, Buffer.from(options.crlUrl, "latin1")),
+                                      ),
+                                  ),
                               ),
                           ),
                       ),

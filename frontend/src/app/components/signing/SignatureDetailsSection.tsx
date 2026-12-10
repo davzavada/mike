@@ -88,6 +88,8 @@ export function signatureReasonText(
             return "The EU trusted lists could not be loaded. Try again later.";
         case "revocation_unknown":
             return "The issuer did not confirm that the certificate has not been revoked.";
+        case "revocation_not_kept":
+            return "The certificate has since expired, and its issuer no longer says whether it had been revoked.";
     }
 }
 
@@ -111,6 +113,8 @@ export function timestampReasonText(reason: SignatureCheckReason): string {
             return "The EU trusted lists could not be loaded. Try again later.";
         case "revocation_unknown":
             return "The issuer did not confirm that the timestamp authority's certificate has not been revoked.";
+        case "revocation_not_kept":
+            return "The timestamp authority's certificate has since expired, and its issuer no longer says whether it had been revoked.";
     }
 }
 

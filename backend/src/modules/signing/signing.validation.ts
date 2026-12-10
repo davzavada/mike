@@ -8,7 +8,7 @@
 
 import { createHash, type X509Certificate } from "node:crypto";
 import { readPdfSignatureFields, type PdfSignatureField } from "./signing.pdf";
-import { checkRevocation, type OcspFetch } from "./signing.revocation";
+import { checkRevocation, type RevocationNetwork } from "./signing.revocation";
 import {
     issuerOf,
     listedServicesFor,
@@ -51,7 +51,9 @@ export type ValidationReason =
     /** The trusted lists could not be loaded. */
     | "lists_unavailable"
     /** The issuer did not say whether the certificate is revoked. */
-    | "revocation_unknown";
+    | "revocation_unknown"
+    /** Expired since, and the issuer no longer answers for expired certificates. */
+    | "revocation_not_kept";
 
 /**
  * The kind of signature under Czech law (Act No. 297/2016): a qualified
@@ -99,9 +101,8 @@ export type PdfValidation = {
     modified_after_signing: boolean;
 };
 
-export type ValidationNetwork = {
+export type ValidationNetwork = RevocationNetwork & {
     fetchList: TrustedListFetch;
-    fetchOcsp: OcspFetch;
 };
 
 type Problem = {
@@ -170,7 +171,7 @@ function digester(parts: readonly Uint8Array[]): (digest: VerifiedDigest) => Buf
 
 type Context = {
     lists: TrustedLists | null;
-    fetchOcsp: OcspFetch;
+    network: RevocationNetwork;
     now: Date;
 };
 
@@ -226,10 +227,18 @@ async function assessCertificate(
     const revocation = await checkRevocation(
         certificate,
         issuerOf(certificate, pool, lists),
-        context.fetchOcsp,
+        context.network,
     );
     if (revocation.status === "unknown") {
-        problems.push({ status: "indeterminate", reason: "revocation_unknown" });
+        // An expiry already reported explains the issuer's silence.
+        if (!problems.some((problem) => problem.reason === "certificate_expired"))
+            problems.push({
+                status: "indeterminate",
+                reason:
+                    revocation.reason === "after_expiry"
+                        ? "revocation_not_kept"
+                        : "revocation_unknown",
+            });
     } else if (
         revocation.status === "revoked" &&
         !(proven && revocation.revokedAt.getTime() > at.getTime())
@@ -443,7 +452,7 @@ export async function validatePdfSignatures(
             network.fetchList,
             options.listsTimeoutMs ?? DEFAULT_LISTS_TIMEOUT_MS,
         ),
-        fetchOcsp: network.fetchOcsp,
+        network,
         now: options.now ?? new Date(),
     };
 

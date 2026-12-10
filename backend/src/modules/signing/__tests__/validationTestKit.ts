@@ -1,6 +1,6 @@
 // Fixtures for validating signatures: a small public key infrastructure with
-// a timestamp authority that signs its tokens, an OCSP responder, and the
-// trusted lists that name them.
+// a timestamp authority that signs its tokens, an OCSP responder, revocation
+// lists, and the trusted lists that name them.
 
 import {
     X509Certificate,
@@ -23,7 +23,7 @@ import {
 } from "../signing.der";
 import type { Timestamper } from "../signing.pdf";
 import type { SigningIdentity } from "../signing.pkcs12";
-import type { OcspFetch } from "../signing.revocation";
+import type { CrlFetch, OcspFetch } from "../signing.revocation";
 import type { TrustedListFetch } from "../signing.trust";
 import { LIST_OF_TRUSTED_LISTS_URL } from "../signing.trust";
 import { makeCertificate, makeKeyPair, type KeyKind } from "./signingTestKit";
@@ -217,6 +217,8 @@ export function fakeResponder(
         producedAt?: Date;
         /** When the answer says it stops being current; none when left out. */
         nextUpdate?: Date;
+        /** Since when the responder keeps the status of expired certificates. */
+        keptSince?: Date;
         /** Reply with an OCSP error status instead of an answer. */
         refuse?: boolean;
         down?: boolean;
@@ -258,6 +260,19 @@ export function fakeResponder(
                     ...(options.nextUpdate
                         ? [contextConstructed(0, generalizedTime(options.nextUpdate))]
                         : []),
+                    ...(options.keptSince
+                        ? [
+                              contextConstructed(
+                                  1,
+                                  sequence(
+                                      sequence(
+                                          oid("1.3.6.1.5.5.7.48.1.6"),
+                                          octetString(generalizedTime(options.keptSince)),
+                                      ),
+                                  ),
+                              ),
+                          ]
+                        : []),
                 ),
             ),
         );
@@ -286,6 +301,100 @@ export function ocspNetwork(responders: Record<string, FakeResponder>): OcspFetc
         const responder = responders[url];
         if (!responder) throw new Error(`no responder at ${url}`);
         return responder.fetch(url, request);
+    };
+}
+
+// ---------------------------------------------------------------------------
+// Revocation lists
+// ---------------------------------------------------------------------------
+
+export type FakeCrl = {
+    fetch: CrlFetch;
+    requests: string[];
+    /** The certificates the list names, with when each was revoked. */
+    revoked: Map<Holder, Date>;
+};
+
+/**
+ * The list of revoked certificates `authority` publishes, signed by `signer`
+ * (the authority itself unless given).
+ */
+export function fakeCrl(
+    authority: Holder,
+    options: {
+        signer?: Holder;
+        thisUpdate?: Date;
+        /** A day after `thisUpdate` unless given; null leaves it out. */
+        nextUpdate?: Date | null;
+        /** Since when the list keeps certificates that have expired. */
+        keptSince?: Date;
+        pem?: boolean;
+        down?: boolean;
+    } = {},
+): FakeCrl {
+    const requests: string[] = [];
+    const revoked = new Map<Holder, Date>();
+    const signer = options.signer ?? authority;
+    const fetch: CrlFetch = async (url) => {
+        requests.push(url);
+        if (options.down) throw new Error("connect ECONNREFUSED");
+        const thisUpdate = options.thisUpdate ?? new Date();
+        const nextUpdate =
+            options.nextUpdate === undefined
+                ? new Date(thisUpdate.getTime() + 86_400_000)
+                : options.nextUpdate;
+        const body = sequence(
+            smallInteger(1),
+            signatureAlgorithm(signer.privateKey),
+            bodyOf(authority.certificate)[4].raw,
+            generalizedTime(thisUpdate),
+            ...(nextUpdate ? [generalizedTime(nextUpdate)] : []),
+            ...(revoked.size > 0
+                ? [
+                      sequence(
+                          ...[...revoked].map(([holder, at]) =>
+                              sequence(
+                                  bodyOf(holder.certificate)[0].raw,
+                                  generalizedTime(at),
+                              ),
+                          ),
+                      ),
+                  ]
+                : []),
+            ...(options.keptSince
+                ? [
+                      contextConstructed(
+                          0,
+                          sequence(
+                              sequence(
+                                  oid("2.5.29.60"),
+                                  octetString(generalizedTime(options.keptSince)),
+                              ),
+                          ),
+                      ),
+                  ]
+                : []),
+        );
+        const list = sequence(
+            body,
+            signatureAlgorithm(signer.privateKey),
+            der(TAG.BIT_STRING, Buffer.from([0]), signWith(signer.privateKey, body)),
+        );
+        if (!options.pem) return list;
+        return Buffer.from(
+            `-----BEGIN X509 CRL-----\n${list.toString("base64")}\n-----END X509 CRL-----\n`,
+            "latin1",
+        );
+    };
+    return { fetch, requests, revoked };
+}
+
+/** Serves each revocation list at its address. */
+export function crlNetwork(lists: Record<string, FakeCrl>): CrlFetch {
+    return async (url) => {
+        const list = lists[url];
+        if (!list) throw new Error(`no list at ${url}`);
+        return list.fetch(url);
     };
 }
 
