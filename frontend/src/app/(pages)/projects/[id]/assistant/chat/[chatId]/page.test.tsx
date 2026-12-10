@@ -409,6 +409,21 @@ describe("file popup", () => {
         ).toBeNull();
     });
 
+    it("opens the file named by Edit beside the chat once, and drops it from the address", async () => {
+        window.history.replaceState(
+            null,
+            "",
+            "/projects/p1/assistant/chat?ide=1&open=doc1",
+        );
+        await renderWorkspace();
+
+        expect(
+            await screen.findByRole("region", { name: "Document viewer" }),
+        ).not.toHaveAttribute("data-popup");
+        expect(screen.queryByTestId("document-popup-backdrop")).toBeNull();
+        expect(window.location.search).toBe("?ide=1");
+    });
+
     it("opens files beside the chat once the viewer is docked there", async () => {
         await renderWorkspace();
         await openViewer();

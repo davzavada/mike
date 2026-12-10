@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { listDocumentVersions, replaceDocumentVersionFile } from "@/app/lib/mikeApi";
+import { listDocumentVersions, replaceDocumentVersionFile, uploadDocumentVersion } from "@/app/lib/mikeApi";
+import { docxEditSession, startDocxEditSession } from "@/app/lib/docxEditSession";
 import { userFacingApiError } from "@/app/lib/userFacingError";
 import { UploadBatchError } from "@mike/client";
 import { invalidateDocxBytes } from "./useFetchDocxBytes";
@@ -65,18 +66,33 @@ export function useDocxAutosave(options: Options) {
                     // Start serialization before awaiting network work, including on unmount.
                     const bytes = await exported;
                     expectedHash.current ??= sha256(current.bytes);
-                    targetVersion.current ??= current.versionId ?? null;
-                    if (!targetVersion.current) {
-                        targetVersion.current = (await listDocumentVersions(current.documentId)).current_version_id;
-                    }
-                    if (!targetVersion.current) throw new Error("Missing document version");
                     const name = current.filename || "document.docx";
                     const file = new File([bytes], /\.docx$/i.test(name) ? name : `${name}.docx`, { type: DOCX_MIME });
                     const nextHash = await sha256(bytes);
-                    await replaceDocumentVersionFile(current.documentId, targetVersion.current, file, undefined, {
-                        expectedContentSha256: await expectedHash.current,
-                        generatePdf: false,
-                    });
+                    let created = false;
+                    if (!targetVersion.current) {
+                        const base = current.versionId
+                            ?? (await listDocumentVersions(current.documentId)).current_version_id;
+                        if (!base) throw new Error("Missing document version");
+                        if (docxEditSession(current.documentId)?.version === base) {
+                            targetVersion.current = base;
+                        } else {
+                            // The first edit is saved as a new version, so the file as it
+                            // was opened stays in the history; later saves go into it.
+                            const version = await uploadDocumentVersion(current.documentId, file);
+                            targetVersion.current = version.id;
+                            startDocxEditSession(current.documentId, {
+                                base, version: version.id, versionNumber: version.version_number ?? null,
+                            });
+                            created = true;
+                        }
+                    }
+                    if (!created) {
+                        await replaceDocumentVersionFile(current.documentId, targetVersion.current, file, undefined, {
+                            expectedContentSha256: await expectedHash.current,
+                            generatePdf: false,
+                        });
+                    }
                     expectedHash.current = Promise.resolve(nextHash);
                     savedSequence.current = savingSequence;
                     conflicted.current = false;

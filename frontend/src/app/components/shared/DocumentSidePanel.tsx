@@ -113,6 +113,8 @@ interface DocumentSidePanelProps {
     onSign?: (doc: Document) => void;
     /** Opens a Word document with editing already on, as the row's Edit does. */
     startEditing?: boolean;
+    /** Edit the Word document somewhere else instead of in this popup. */
+    onEdit?: (doc: Document) => void;
 }
 
 export function DocumentSidePanel({
@@ -140,6 +142,7 @@ export function DocumentSidePanel({
     onOpenDocument,
     onSign,
     startEditing = false,
+    onEdit,
 }: DocumentSidePanelProps) {
     const [mounted, setMounted] = useState(false);
     const [uploading, setUploading] = useState(false);
@@ -1253,7 +1256,9 @@ export function DocumentSidePanel({
                                                         FOOTER_BUTTON_CLASS
                                                     }
                                                     onClick={() =>
-                                                        setEditing(true)
+                                                        onEdit
+                                                            ? onEdit(doc)
+                                                            : setEditing(true)
                                                     }
                                                     disabled={
                                                         selectedVersionId ==

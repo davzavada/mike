@@ -247,6 +247,19 @@ it("opens with editing on when the row's Edit asked for it", () => {
     ).toBeInTheDocument();
 });
 
+it("hands Edit to the host when the file is edited somewhere else", () => {
+    const onEdit = vi.fn();
+    renderPanel({ onEdit });
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+
+    expect(onEdit).toHaveBeenCalledExactlyOnceWith(doc);
+    expect(toolbar()).toBe("false");
+    expect(
+        screen.queryByRole("button", { name: "Save as new version" }),
+    ).toBeNull();
+});
+
 it("offers Edit only for a .docx that can be changed", () => {
     renderPanel({ readOnly: true });
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();

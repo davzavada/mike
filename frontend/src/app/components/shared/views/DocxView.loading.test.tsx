@@ -6,6 +6,7 @@ import type { DocxRendererProps } from "./DocxRenderer.types";
 import { useDocumentViewers } from "@/app/hooks/useDocumentViewers";
 import { DocxView } from "./DocxView";
 import { createHash, webcrypto } from "node:crypto";
+import { docxEditSession, endDocxEditSession, startDocxEditSession } from "@/app/lib/docxEditSession";
 
 const exportDocx = vi.hoisted(() => vi.fn());
 const activateRevision = vi.hoisted(() => vi.fn());
@@ -13,11 +14,15 @@ const clearRevisionHighlight = vi.hoisted(() => vi.fn());
 const selectText = vi.hoisted(() => vi.fn());
 const clearTextSelection = vi.hoisted(() => vi.fn());
 const replaceVersion = vi.hoisted(() => vi.fn());
+const createVersion = vi.hoisted(() => vi.fn());
+// Documents whose tests save into a version this page already created.
+const OWN_VERSION_DOCUMENTS = ["export", "clean-refresh", "own-save-refresh", "inflight-refresh", "late-refresh", "close-draft"];
 
 vi.mock("@/app/lib/authEvents", () => ({ authenticatedFetch: vi.fn() }));
 vi.mock("@/app/lib/mikeApi", () => ({
     getDocumentFileUrl: (id: string) => "/api/document/" + id,
     replaceDocumentVersionFile: replaceVersion,
+    uploadDocumentVersion: createVersion,
     listDocumentVersions: vi.fn().mockResolvedValue({ current_version_id: "v1", versions: [] }),
     MikeApiError: class extends Error {},
 }));
@@ -53,6 +58,8 @@ beforeEach(() => {
     vi.stubGlobal("crypto", { subtle: { digest: (algorithm: string, bytes: ArrayBuffer) =>
         webcrypto.subtle.digest(algorithm, Buffer.from(new Uint8Array(bytes))) } });
     replaceVersion.mockReset().mockResolvedValue({ id: "v1" });
+    createVersion.mockReset().mockResolvedValue({ id: "v2", version_number: 2 });
+    for (const id of OWN_VERSION_DOCUMENTS) startDocxEditSession(id, { base: "v0", version: "v1", versionNumber: 1 });
     exportDocx.mockReset().mockResolvedValue(new Uint8Array([42]).buffer);
     activateRevision.mockReset().mockReturnValue(false);
     clearRevisionHighlight.mockReset();
@@ -68,6 +75,7 @@ afterEach(async () => {
     cleanup();
     // Finish autosave initialization before restoring the WebCrypto realm.
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    for (const id of [...OWN_VERSION_DOCUMENTS, "first-edit"]) endDocxEditSession(id);
     HTMLElement.prototype.scrollTo = originalScrollTo;
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
@@ -343,6 +351,38 @@ it("retains the live editor and save baseline when a refresh contains its own sa
     expect(replaceVersion.mock.calls[1][4]).toEqual({
         expectedContentSha256: createHash("sha256").update(new Uint8Array([42])).digest("hex"), generatePdf: false,
     });
+});
+
+it("keeps the first edit as a new version and stays mounted when the host moves to it", async () => {
+    const saveState = vi.fn();
+    const view = (versionId: string) => <DocxView documentId="first-edit" versionId={versionId} cacheBytes={false}
+        defaultMode="edit" onSaveStateChange={saveState} />;
+    const { rerender } = render(view("v1"));
+    const originalEditor = await editorReady("Document revision 1");
+    fireEvent.click(screen.getByRole("button", { name: "Change document" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save document" }));
+    await waitFor(() => expect(saveState).toHaveBeenLastCalledWith("first-edit", expect.objectContaining({ dirty: false, status: "saved" })));
+    expect(createVersion).toHaveBeenCalledExactlyOnceWith("first-edit", expect.objectContaining({ size: 1 }));
+    expect(replaceVersion).not.toHaveBeenCalled();
+    expect(docxEditSession("first-edit")).toEqual({ base: "v1", version: "v2", versionNumber: 2 });
+    // The host catches up with the version the editor created.
+    vi.mocked(authenticatedFetch).mockResolvedValue(new Response(new Uint8Array([42])));
+    await act(async () => { rerender(view("v2")); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(screen.getByTestId("renderer-scroll")).toBe(originalEditor);
+    exportDocx.mockResolvedValue(new Uint8Array([43]).buffer);
+    fireEvent.click(screen.getByRole("button", { name: "Change document" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save document" }));
+    await waitFor(() => expect(replaceVersion).toHaveBeenCalledOnce());
+    expect(replaceVersion.mock.calls[0].slice(0, 2)).toEqual(["first-edit", "v2"]);
+    expect(replaceVersion.mock.calls[0][4]).toEqual({
+        expectedContentSha256: createHash("sha256").update(new Uint8Array([42])).digest("hex"), generatePdf: false,
+    });
+    expect(createVersion).toHaveBeenCalledOnce();
+    // Any other version is a different file to show: a new editor.
+    vi.mocked(authenticatedFetch).mockResolvedValue(new Response(new Uint8Array([1])));
+    rerender(view("v1"));
+    const reopened = await editorReady("Document revision 1");
+    expect(reopened).not.toBe(originalEditor);
 });
 
 it("does not replay a snapshot received during a save after that save completes", async () => {
