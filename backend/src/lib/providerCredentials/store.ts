@@ -30,6 +30,7 @@ import {
     claudeCodeUserDir,
     readClaudeCodeConnection,
 } from "../claudeCode/config";
+import { codexUserDir, readCodexConnection } from "../codex/config";
 import {
     type ConnectorOwner,
     personalConnectorOwner,
@@ -271,6 +272,7 @@ export async function getApiKeyStatusFor(
             await readCourtListenerConnection(personalConnectorOwner(owner.id), db),
         );
         overlayClaudeCodeStatus(status, owner.id);
+        overlayCodexStatus(status, owner.id);
     }
     return status;
 }
@@ -299,6 +301,7 @@ export async function getEffectiveApiKeyStatus(
         "org",
     );
     overlayClaudeCodeStatus(status, userId);
+    overlayCodexStatus(status, userId);
     return status;
 }
 
@@ -596,6 +599,23 @@ function overlayClaudeCodeStatus(status: ApiKeyStatus, userId: string): void {
     status.sources.claude = "env";
 }
 
+/**
+ * The acting user's own ChatGPT subscription (lib/codex): the OpenAI
+ * counterpart of overlayClaudeCode, with the same rules.
+ */
+function overlayCodex(apiKeys: UserApiKeys, userId: string): void {
+    if (readCodexConnection(userId))
+        apiKeys.codex = { homeDir: codexUserDir(userId) };
+}
+
+/** Status counterpart of overlayCodex; see overlayClaudeCodeStatus. */
+function overlayCodexStatus(status: ApiKeyStatus, userId: string): void {
+    if (status.openai || status.enabled.openai === false) return;
+    if (!readCodexConnection(userId)) return;
+    status.openai = true;
+    status.sources.openai = "env";
+}
+
 export async function getUserApiKeys(
     userId: string,
     db: Db = createServerSupabase(),
@@ -607,6 +627,7 @@ export async function getUserApiKeys(
         await readCourtListenerConnection(personalConnectorOwner(userId), db),
     );
     overlayClaudeCode(apiKeys, userId);
+    overlayCodex(apiKeys, userId);
     return apiKeys;
 }
 
@@ -645,6 +666,7 @@ export async function getEffectiveApiKeys(
     );
     overlayKeyRows(apiKeys, await loadKeyRows(orgKeyOwner(orgId), db), "org");
     overlayClaudeCode(apiKeys, userId);
+    overlayCodex(apiKeys, userId);
     return apiKeys;
 }
 

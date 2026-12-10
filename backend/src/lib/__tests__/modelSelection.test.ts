@@ -251,6 +251,27 @@ describe("resolveEffectiveChatModel", () => {
         ).toBe(false);
     });
 
+    it("runs an OpenAI model on the person's connected ChatGPT subscription, without a key", async () => {
+        const subscription = { codex: { homeDir: "/data/codex/user-1" } };
+        await expect(
+            resolveEffectiveChatModel({
+                requested: "gpt-6-luna",
+                apiKeys: subscription,
+                userId: "user-1",
+                db,
+            }),
+        ).resolves.toMatchObject({ ok: true, model: "gpt-6-luna" });
+        expect(hasApiKeyForModel("gpt-6-luna", subscription)).toBe(true);
+        // Only OpenAI, and never a provider the person switched off.
+        expect(hasApiKeyForModel("claude-opus-5-5", subscription)).toBe(false);
+        expect(
+            hasApiKeyForModel("gpt-6-luna", {
+                ...subscription,
+                disabledProviders: ["openai"],
+            }),
+        ).toBe(false);
+    });
+
     it("still asks for a key when no subscription is connected", async () => {
         await expect(
             resolveEffectiveChatModel({

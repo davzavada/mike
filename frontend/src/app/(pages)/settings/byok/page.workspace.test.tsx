@@ -36,6 +36,9 @@ vi.mock("@/app/components/settings/PersonalProviderKeys", () => ({
 vi.mock("@/app/components/settings/ClaudeSubscriptionSection", () => ({
     ClaudeSubscriptionSection: () => null,
 }));
+vi.mock("@/app/components/settings/ChatGptSubscriptionSection", () => ({
+    ChatGptSubscriptionSection: () => null,
+}));
 
 beforeEach(() => {
     state.scope = { kind: "personal" };

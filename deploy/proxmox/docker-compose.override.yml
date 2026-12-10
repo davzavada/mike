@@ -10,7 +10,8 @@
 #     browsers upload to, so the default pair would expose every file.
 #   - Only the web app and the storage API listen on the host's internal
 #     address; everything else stays on loopback.
-#   - The backend gets a persistent directory for per-user Claude Code logins.
+#   - The backend gets a persistent directory for per-user Claude Code logins,
+#     and another for per-user Codex (ChatGPT) logins.
 #   - The Word add-in runs as its own service on the internal address
 #     (WORD_ADDIN_URL, port 3200), proxying /api to the backend.
 #
@@ -61,9 +62,15 @@ services:
       CLAUDE_CODE_SUBSCRIPTION: ${CLAUDE_CODE_SUBSCRIPTION:-on}
       CLAUDE_CODE_DATA_DIR: /data/claude
       CLAUDE_CODE_MAX_CONCURRENCY: ${CLAUDE_CODE_MAX_CONCURRENCY:-3}
+      # Per-user ChatGPT subscription logins (docs/chatgpt-subscription.md).
+      # Off until CHATGPT_SUBSCRIPTION=on is set in .env.
+      CHATGPT_SUBSCRIPTION: ${CHATGPT_SUBSCRIPTION:-off}
+      CHATGPT_CODEX_DATA_DIR: /data/codex
+      CHATGPT_CODEX_MAX_CONCURRENCY: ${CHATGPT_CODEX_MAX_CONCURRENCY:-3}
       DISABLE_TELEMETRY: "1"
     volumes:
       - claude_data:/data/claude
+      - codex_data:/data/codex
 
   frontend:
     ports: !override
@@ -90,3 +97,4 @@ services:
 
 volumes:
   claude_data:
+  codex_data:

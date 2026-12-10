@@ -1406,6 +1406,76 @@ export async function disconnectClaudeSubscription(): Promise<ClaudeSubscription
     );
 }
 
+/** A person's own ChatGPT subscription, run through Codex on the server. */
+export interface ChatGptSubscriptionStatus {
+    /** False when the deployment has not enabled ChatGPT subscriptions. */
+    available: boolean;
+    connected: boolean;
+    account: string | null;
+    plan: string | null;
+    /** The page of a sign-in that is waiting for its code to be entered. */
+    loginUrl: string | null;
+    /** The one-time code to enter there. */
+    loginCode: string | null;
+    /** The last sign-in ended without a connection. */
+    loginFailed: boolean;
+}
+
+export async function getChatGptSubscription(): Promise<ChatGptSubscriptionStatus> {
+    return apiRequest<ChatGptSubscriptionStatus>(
+        "settings.keys",
+        "/user/chatgpt-subscription",
+    );
+}
+
+/** One of the plan's limits, as OpenAI reports it through Codex. */
+export interface ChatGptSubscriptionUsageWindow {
+    /** A window of hours (the rolling session) or of days (the week). */
+    kind: "session" | "week";
+    /** How long the window is, when OpenAI says. */
+    minutes: number | null;
+    /** 0–100. */
+    usedPercent: number;
+    resetsAt: string | null;
+}
+
+export interface ChatGptSubscriptionUsage {
+    checkedAt: string;
+    /** Empty when OpenAI reports no plan limits for the account. */
+    windows: ChatGptSubscriptionUsageWindow[];
+}
+
+export async function getChatGptSubscriptionUsage(): Promise<ChatGptSubscriptionUsage> {
+    return apiRequest<ChatGptSubscriptionUsage>(
+        "settings.keys",
+        "/user/chatgpt-subscription/usage",
+    );
+}
+
+export async function startChatGptSubscriptionLogin(): Promise<ChatGptSubscriptionStatus> {
+    return apiRequest<ChatGptSubscriptionStatus>(
+        "settings.keys",
+        "/user/chatgpt-subscription/login",
+        { method: "POST" },
+    );
+}
+
+export async function cancelChatGptSubscriptionLogin(): Promise<ChatGptSubscriptionStatus> {
+    return apiRequest<ChatGptSubscriptionStatus>(
+        "settings.keys",
+        "/user/chatgpt-subscription/login",
+        { method: "DELETE" },
+    );
+}
+
+export async function disconnectChatGptSubscription(): Promise<ChatGptSubscriptionStatus> {
+    return apiRequest<ChatGptSubscriptionStatus>(
+        "settings.keys",
+        "/user/chatgpt-subscription",
+        { method: "DELETE" },
+    );
+}
+
 interface McpToolSummary {
     id: string;
     toolName: string;

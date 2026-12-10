@@ -298,9 +298,9 @@ export type AiSdkAdapterConfig = {
   requestProviderOptions?: StreamTextProviderOptions;
   /**
    * Set by an adapter whose model runs the tool loop itself (Claude Code,
-   * claudeCode.ts): builds the model for one chat request, carrying that
-   * request's system prompt and tools. `model` then serves one-shot
-   * completions only.
+   * claudeCode.ts; Codex, codex.ts): builds the model for one chat request,
+   * carrying that request's system prompt and tools. `model` then serves
+   * one-shot completions only.
    */
   agentModel?: (
     request: ClaudeCodeRequest,

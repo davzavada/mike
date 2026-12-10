@@ -24,6 +24,8 @@
   optional bulk data
 - [Claude subscriptions](claude-subscription.md) — running Claude models on
   each person's own Claude plan through Claude Code, and its limits
+- [ChatGPT subscriptions](chatgpt-subscription.md) — running OpenAI models
+  on each person's own ChatGPT plan through Codex, and its limits
 - [Web search](web-search.md) — provider search and search services, page
   reading, keys, and safety
 - [Subagents](subagents.md) — delegated tasks, what they may do, approvals,
