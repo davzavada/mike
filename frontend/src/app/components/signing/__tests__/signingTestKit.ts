@@ -57,6 +57,7 @@ export function settings(overrides: Partial<SigningSettings> = {}): SigningSetti
             username: null,
             password_stored: false,
         },
+        add_timestamp: true,
         style: STYLE,
         image: null,
         ...overrides,

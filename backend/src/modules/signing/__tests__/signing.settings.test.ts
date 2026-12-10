@@ -259,6 +259,33 @@ describe("timestamp authority and style", () => {
         });
     });
 
+    it("adds timestamps unless the person turns them off", async () => {
+        const { db } = database();
+        expect(await getSigningSettings(db, USER)).toMatchObject({
+            ok: true,
+            data: { add_timestamp: true },
+        });
+        expect(await loadSigningPreferences(db, USER)).toMatchObject({
+            ok: true,
+            data: { addTimestamp: true },
+        });
+
+        const off = await saveSigningSettings(db, USER, { add_timestamp: false });
+        expect(off).toMatchObject({ ok: true, data: { add_timestamp: false } });
+        expect(await loadSigningPreferences(db, USER)).toMatchObject({
+            ok: true,
+            data: { addTimestamp: false },
+        });
+
+        // Saving something else leaves the choice as it is.
+        const later = await saveSigningSettings(db, USER, {
+            timestamp: { url: "https://tsa.example/", username: null },
+        });
+        expect(later).toMatchObject({ ok: true, data: { add_timestamp: false } });
+        const on = await saveSigningSettings(db, USER, { add_timestamp: true });
+        expect(on).toMatchObject({ ok: true, data: { add_timestamp: true } });
+    });
+
     it("stores the style and a PNG or JPEG image", async () => {
         const { db } = database();
         const saved = await saveSigningSettings(db, USER, {

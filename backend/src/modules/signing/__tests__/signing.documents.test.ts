@@ -259,6 +259,27 @@ describe("signDocument", () => {
         ).toMatchObject([{ signatureValid: true, hasSignatureTimestamp: true }]);
     });
 
+    it("follows the person's settings when the caller does not say", async () => {
+        const { db, input } = await setup();
+        const authority = useAuthority();
+
+        expect((await signDocument(db, caller, { ...input, timestamp: null })).ok).toBe(true);
+        expect(authority.requests).toHaveLength(1);
+        expect(mocks.recordAudit.mock.calls[0][1]).toMatchObject({
+            detail: { timestamped: true },
+        });
+
+        await saveSigningSettings(db, USER, { add_timestamp: false });
+        expect((await signDocument(db, caller, { ...input, timestamp: null })).ok).toBe(true);
+        expect(authority.requests).toHaveLength(1);
+        expect(mocks.recordAudit.mock.calls[1][1]).toMatchObject({
+            detail: { timestamped: false },
+        });
+        // Asked for outright, it is added whatever the setting.
+        expect((await signDocument(db, caller, { ...input, timestamp: true })).ok).toBe(true);
+        expect(authority.requests).toHaveLength(2);
+    });
+
     it("adds a timestamp from the person's own authority", async () => {
         const { db, input } = await setup();
         await saveSigningSettings(db, USER, {

@@ -33,6 +33,7 @@ tells the two apart; the settings page shows "Qualified certificate" from it.
 | PKCS#12 file | `user_signing_certificates.encrypted_pkcs12` | AES-256-GCM, key from `MCP_CONNECTORS_ENCRYPTION_SECRET` or `USER_API_KEYS_ENCRYPTION_SECRET` |
 | Certificate password | `user_signing_certificates.encrypted_password` | Same encryption; stored only when the person asks, otherwise typed for each signature |
 | Timestamp authority password | `user_signing_settings.encrypted_tsa_password` | Same encryption |
+| Whether signatures get a timestamp | `user_signing_settings.add_timestamp` | Not secret |
 | Signature style and image | `user_signing_settings.style`, `signature_image` | Not secret |
 
 Both tables are reachable by the service role only. The API never returns the
@@ -65,13 +66,17 @@ fractions of the page, and the server draws the signature into that rectangle.
 
 Signing asks for three things: where the signature goes, which certificate
 signs, and its password when none is saved. The dialog shows those. **Advanced**
-holds the rest: whether a timestamp is added (it is, unless switched off),
-whether the result is a new version or a copy, the reason and the place, and
-the document timestamp without a signature.
+holds the rest: whether the result is a new version or a copy, the reason and
+the place, and the document timestamp without a signature.
+
+The dialog does not ask about the timestamp. Every signature gets one unless
+the person turns **Add a timestamp to every signature** off in the settings.
+A sign request that leaves `timestamp` out follows that setting; the web app
+always leaves it out.
 
 The settings page follows the same rule. Certificates and the signature's
 look are open; the text lines, the border and the background sit under
-**More options**, and the timestamp authority under **Advanced**. A link to
+**More options**, and the timestamp switch and authority under **Advanced**. A link to
 `/settings/signing#timestamps`, as settings search produces, opens Advanced.
 
 ## Where the signed file goes

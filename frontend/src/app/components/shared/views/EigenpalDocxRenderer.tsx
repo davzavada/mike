@@ -188,7 +188,7 @@ export default function DocxRenderer({ bytes, mode, toolbarVisible = true, filen
             >
                 <DocxReviewPanel editor={reviewEditor} author={reviewAuthor} toolbar={toolbar} surface={reviewSurface} rail={reviewRail} />
             </DocxEditor>
-            {toolbar && <DocxNavigationMenu toolbar={toolbar} open={navigationOpen}
+            {toolbar && <DocxNavigationMenu toolbar={toolbar} open={navigationOpen} editor={reviewEditor}
                 onToggle={() => setNavigationOpen((open) => !open)} />}
         </div>
     );

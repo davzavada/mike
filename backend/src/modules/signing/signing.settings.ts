@@ -58,6 +58,8 @@ export type SigningSettingsView = {
         username: string | null;
         password_stored: boolean;
     };
+    /** Whether signatures get a timestamp without being asked each time. */
+    add_timestamp: boolean;
     style: SignatureStyle;
     /** PNG or JPEG data URL, or null. */
     image: string | null;
@@ -174,12 +176,13 @@ type SettingsRow = {
     encrypted_tsa_password: string | null;
     tsa_password_iv: string | null;
     tsa_password_tag: string | null;
+    add_timestamp: boolean | null;
     style: unknown;
     signature_image: string | null;
 };
 
 const SETTINGS_COLUMNS =
-    "tsa_url, tsa_username, encrypted_tsa_password, tsa_password_iv, tsa_password_tag, style, signature_image";
+    "tsa_url, tsa_username, encrypted_tsa_password, tsa_password_iv, tsa_password_tag, add_timestamp, style, signature_image";
 
 async function loadSettingsRow(
     db: Db,
@@ -213,6 +216,7 @@ export async function getSigningSettings(
             username: row?.tsa_username ?? null,
             password_stored: !!row?.encrypted_tsa_password,
         },
+        add_timestamp: row?.add_timestamp !== false,
         style: normalizeStyle(row?.style),
         image: row?.signature_image ?? null,
     });
@@ -222,6 +226,8 @@ export async function getSigningSettings(
 export type SigningPreferences = {
     /** The person's own authority, or the default one. */
     timestampAuthority: TimestampAuthority;
+    /** Whether a signature gets a timestamp when the caller does not say. */
+    addTimestamp: boolean;
     style: SignatureStyle;
     image: Buffer | null;
 };
@@ -247,6 +253,7 @@ export async function loadSigningPreferences(
                   ),
               }
             : { url: DEFAULT_TIMESTAMP_AUTHORITY_URL },
+        addTimestamp: row?.add_timestamp !== false,
         style: normalizeStyle(row?.style),
         image: imageMatch ? Buffer.from(imageMatch[1], "base64") : null,
     });
@@ -478,6 +485,7 @@ export type SigningSettingsPatch = {
         /** Absent keeps the stored password; null removes it. */
         password?: string | null;
     };
+    add_timestamp?: boolean;
     style?: SignatureStyle;
     /** A data URL, or null to remove the image. Absent keeps it. */
     image?: string | null;
@@ -529,6 +537,7 @@ export async function saveSigningSettings(
             }
         }
     }
+    if (patch.add_timestamp !== undefined) update.add_timestamp = patch.add_timestamp;
     if (patch.style) update.style = normalizeStyle(patch.style);
     if (patch.image !== undefined) {
         if (patch.image === null) {

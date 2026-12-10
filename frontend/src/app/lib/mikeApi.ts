@@ -5031,6 +5031,8 @@ export interface SigningSettings {
         username: string | null;
         password_stored: boolean;
     };
+    /** Whether signatures get a timestamp without being asked each time. */
+    add_timestamp: boolean;
     style: SignatureStyle;
     /** PNG or JPEG data URL, or null. */
     image: string | null;
@@ -5043,6 +5045,7 @@ export interface SigningSettingsUpdate {
         /** Absent keeps the stored password; null removes it. */
         password?: string | null;
     };
+    add_timestamp?: boolean;
     style?: SignatureStyle;
     /** A data URL, or null to remove the image. Absent keeps it. */
     image?: string | null;
@@ -5272,7 +5275,6 @@ export async function signDocument(
     input: {
         certificateId: string;
         password?: string | null;
-        timestamp: boolean;
         placement: SignaturePlacement | null;
         reason?: string | null;
         location?: string | null;
@@ -5289,7 +5291,6 @@ export async function signDocument(
             body: JSON.stringify({
                 certificate_id: input.certificateId,
                 password: input.password || null,
-                timestamp: input.timestamp,
                 placement: input.placement,
                 reason: input.reason?.trim() || null,
                 location: input.location?.trim() || null,
@@ -5340,7 +5341,6 @@ export async function signUnsavedPdf(input: {
     fileBase64: string;
     certificateId: string;
     password?: string | null;
-    timestamp: boolean;
     placement: SignaturePlacement | null;
     reason?: string | null;
     location?: string | null;
@@ -5350,7 +5350,6 @@ export async function signUnsavedPdf(input: {
         file_base64: input.fileBase64,
         certificate_id: input.certificateId,
         password: input.password || null,
-        timestamp: input.timestamp,
         placement: input.placement,
         reason: input.reason?.trim() || null,
         location: input.location?.trim() || null,

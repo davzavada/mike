@@ -3,7 +3,7 @@
 import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { SelectionCheckbox } from "@/app/components/ui/selection-checkbox";
 import { SearchBar } from "@/app/components/ui/search-bar";
-import { ClosedProjectSvgIcon } from "@/app/components/shared/FolderSvgIcon";
+import { ProjectIcon } from "@/app/components/shared/ProjectIcon";
 import type { Project } from "../shared/types";
 import { Modal } from "./Modal";
 import {
@@ -109,7 +109,10 @@ export function ProjectPickerModal({
                                             label={`Select ${project.name}`}
                                             onChange={() => onSelect(isSelected ? null : project.id)}
                                         />
-                                        <ClosedProjectSvgIcon className="h-3.5 w-3.5 shrink-0" />
+                                        <ProjectIcon
+                                            projectId={project.id}
+                                            className="h-3.5 w-3.5 shrink-0"
+                                        />
                                         <span
                                             className={`flex-1 truncate ${isSelected ? "text-gray-900" : "text-gray-700"}`}
                                         >

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { GlassCardUI, PillButtonUI } from "@mike/ui";
+import { GlassCardUI, PillButtonUI, ToggleSwitchUI } from "@mike/ui";
 import { ModalSegmentedToggle } from "@/app/components/modals/ModalSegmentedToggle";
 import { useMfaRetry } from "@/app/hooks/useMfaRetry";
 import {
@@ -23,15 +23,17 @@ const AUTHORITY_CHOICES: { value: AuthorityChoice; label: string }[] = [
 ];
 
 /**
- * The timestamp authority (RFC 3161) signatures get their timestamps from:
- * Sectigo's qualified service unless the person enters an authority of their
- * own, with the account's name and password for a paid one.
+ * Whether signatures get a timestamp, and the authority (RFC 3161) it comes
+ * from: Sectigo's qualified service unless the person enters an authority of
+ * their own, with the account's name and password for a paid one.
  */
 export function SigningTimestampSection({
     timestamp,
+    addTimestamp,
     onSaved,
 }: {
     timestamp: SigningSettings["timestamp"];
+    addTimestamp: boolean;
     onSaved: (settings: SigningSettings) => void;
 }) {
     const savedChoice: AuthorityChoice = timestamp.url ? "custom" : "default";
@@ -42,6 +44,10 @@ export function SigningTimestampSection({
     const [password, setPassword] = useState("");
     const [saving, setSaving] = useState(false);
     const [testing, setTesting] = useState(false);
+    // The switch shows the choice at once and goes back if saving fails.
+    const [adding, setAdding] = useState(addTimestamp);
+    const [switching, setSwitching] = useState(false);
+    const [switchError, setSwitchError] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [status, setStatus] = useState<string | null>(null);
     const mfa = useMfaRetry();
@@ -87,6 +93,26 @@ export function SigningTimestampSection({
         }
     }
 
+    async function setAutomatic(next: boolean) {
+        setAdding(next);
+        setSwitching(true);
+        setSwitchError(null);
+        try {
+            const saved = await updateSigningSettings({ add_timestamp: next });
+            setAdding(saved.add_timestamp);
+            onSaved(saved);
+        } catch (cause) {
+            if (!mfa.intercept(cause, () => void setAutomatic(next))) {
+                setAdding(!next);
+                setSwitchError(
+                    userFacingApiError(cause, "The timestamp settings could not be saved. Try again."),
+                );
+            }
+        } finally {
+            setSwitching(false);
+        }
+    }
+
     async function test() {
         setTesting(true);
         setError(null);
@@ -111,6 +137,25 @@ export function SigningTimestampSection({
                 A timestamp proves when a document was signed and keeps the signature verifiable after the certificate expires.
             </SettingsDescription>
             <GlassCardUI>
+                <SettingsRow>
+                    <div className="min-w-0 space-y-1">
+                        <SettingsLabel>Add a timestamp to every signature</SettingsLabel>
+                        <SettingsDescription>
+                            You are not asked when you sign. Turn this off to sign without a timestamp.
+                        </SettingsDescription>
+                        {switchError ? (
+                            <p role="alert" className="text-xs text-red-600">
+                                {switchError}
+                            </p>
+                        ) : null}
+                    </div>
+                    <ToggleSwitchUI
+                        checked={adding}
+                        disabled={switching}
+                        aria-label="Add a timestamp to every signature"
+                        onCheckedChange={(next) => void setAutomatic(next)}
+                    />
+                </SettingsRow>
                 <SettingsRow layout="stacked">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <SettingsLabel>Timestamp authority</SettingsLabel>

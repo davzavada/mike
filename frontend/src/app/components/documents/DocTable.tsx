@@ -281,6 +281,8 @@ interface DocTableProps {
     onOwnerOnlyAction?: Dispatch<SetStateAction<OwnerGate | null>>;
     /** Opens the project's agent with these documents attached. */
     onAddToAgent?: (documentIds: string[]) => void;
+    /** Edit a Word file somewhere other than the popup, such as the project workspace. */
+    onEditDocument?: (doc: Document) => void;
     /** Starts a tabular review with these documents preselected. */
     onAddToReview?: (documentIds: string[]) => void;
     /**
@@ -473,6 +475,7 @@ export function DocTable({
     onSelectionActionsChange,
     onOwnerOnlyAction,
     onAddToAgent,
+    onEditDocument,
     onAddToReview,
     canDo,
     enableHeaderFilters = false,
@@ -803,6 +806,10 @@ export function DocTable({
     }
 
     function editDocument(doc: Document) {
+        if (onEditDocument) {
+            onEditDocument(doc);
+            return;
+        }
         setViewingDocVersion(null);
         setEditingDocId(doc.id);
         setViewingDoc(doc);
@@ -5112,6 +5119,7 @@ export function DocTable({
                 startEditing={
                     sidePanelDoc != null && editingDocId === sidePanelDoc.id
                 }
+                onEdit={onEditDocument}
                 onClose={() => {
                     setViewingDoc(null);
                     setViewingDocVersion(null);

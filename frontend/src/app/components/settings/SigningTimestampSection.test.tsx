@@ -28,11 +28,23 @@ const SAVED: SigningSettings["timestamp"] = {
     password_stored: true,
 };
 
-function setup(timestamp: SigningSettings["timestamp"] = settings().timestamp) {
+function setup(
+    timestamp: SigningSettings["timestamp"] = settings().timestamp,
+    addTimestamp = true,
+) {
     const onSaved = vi.fn();
-    render(<SigningTimestampSection timestamp={timestamp} onSaved={onSaved} />);
+    render(
+        <SigningTimestampSection
+            timestamp={timestamp}
+            addTimestamp={addTimestamp}
+            onSaved={onSaved}
+        />,
+    );
     return onSaved;
 }
+
+const automatic = () =>
+    screen.getByRole("switch", { name: "Add a timestamp to every signature" });
 
 const url = () => screen.getByLabelText("Address of the timestamp authority");
 const choice = (name: string) =>
@@ -67,6 +79,34 @@ describe("SigningTimestampSection", () => {
         expect(
             screen.queryByRole("button", { name: "Remove saved password" }),
         ).not.toBeInTheDocument();
+    });
+
+    it("adds a timestamp to every signature until the person turns it off", async () => {
+        const saved = settings({ add_timestamp: false });
+        vi.mocked(updateSigningSettings).mockResolvedValue(saved);
+        const onSaved = setup();
+        expect(automatic()).toBeChecked();
+
+        fireEvent.click(automatic());
+
+        await waitFor(() => expect(onSaved).toHaveBeenCalledWith(saved));
+        // Only the choice is sent; the authority stays as it is.
+        expect(updateSigningSettings).toHaveBeenCalledWith({ add_timestamp: false });
+        expect(automatic()).not.toBeChecked();
+    });
+
+    it("shows the saved choice and goes back when saving fails", async () => {
+        vi.mocked(updateSigningSettings).mockRejectedValue(new Error("offline"));
+        const onSaved = setup(settings().timestamp, false);
+        expect(automatic()).not.toBeChecked();
+
+        fireEvent.click(automatic());
+
+        expect(await screen.findByRole("alert")).toHaveTextContent(
+            "The timestamp settings could not be saved. Try again.",
+        );
+        expect(automatic()).not.toBeChecked();
+        expect(onSaved).not.toHaveBeenCalled();
     });
 
     it("opens on the person's own authority when one is saved", () => {

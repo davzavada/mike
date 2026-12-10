@@ -34,6 +34,7 @@ function fixture(kind = "comment", readOnly = false) {
         deleteReviewItem: vi.fn().mockReturnValue({ ok: true }),
         acceptReviewItem: vi.fn().mockReturnValue({ ok: true }),
         rejectReviewItem: vi.fn().mockReturnValue({ ok: true }),
+        exec: vi.fn().mockReturnValue({ ok: true, changed: true }),
     };
     return editor;
 }
@@ -141,6 +142,71 @@ it("offers Accept and Reject when a tracked change is left-clicked", () => {
         screen.getByRole("menuitem", { name: "Accept tracked change" }),
     );
     expect(editor.acceptReviewItem).toHaveBeenCalledWith("change-2");
+});
+it("accepts or rejects every tracked change from a change's menu", () => {
+    const editor = fixture("revision");
+    render(
+        <DocxReviewActions
+            editor={editor as unknown as Editor}
+            surface={surface}
+            onReply={vi.fn()}
+        />,
+    );
+    fireEvent.click(surface.firstElementChild!, { detail: 1 });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Accept all changes" }));
+    expect(editor.exec).toHaveBeenCalledWith({
+        type: "resolveAllReviewChanges",
+        action: "accept",
+        scope: "document",
+    });
+    expect(editor.acceptReviewItem).not.toHaveBeenCalled();
+
+    fireEvent.click(surface.firstElementChild!, { detail: 1 });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Reject all changes" }));
+    expect(editor.exec).toHaveBeenLastCalledWith({
+        type: "resolveAllReviewChanges",
+        action: "reject",
+        scope: "document",
+    });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+it("says so when some changes stay after accepting all, and when the engine refuses", () => {
+    const editor = fixture("revision");
+    editor.exec.mockReturnValueOnce({
+        ok: true,
+        changed: true,
+        revisions: { resolved: [], skipped: [{ key: "change-9" }], remaining: 1 },
+    });
+    render(
+        <DocxReviewActions
+            editor={editor as unknown as Editor}
+            surface={surface}
+            onReply={vi.fn()}
+        />,
+    );
+    fireEvent.click(surface.firstElementChild!, { detail: 1 });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Accept all changes" }));
+    expect(
+        screen.getByText("Some changes could not be accepted and stay in the document."),
+    ).toBeVisible();
+});
+it("does not offer to decide all changes while the document is only viewed", () => {
+    const editor = fixture("revision");
+    editor.snapshot = () => ({ editable: true, editingMode: "viewing" });
+    render(
+        <DocxReviewActions
+            editor={editor as unknown as Editor}
+            surface={surface}
+            onReply={vi.fn()}
+        />,
+    );
+    fireEvent.click(surface.firstElementChild!, { detail: 1 });
+    expect(screen.getByRole("menuitem", { name: "Accept all changes" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+    );
+    fireEvent.click(screen.getByRole("menuitem", { name: "Accept all changes" }));
+    expect(editor.exec).not.toHaveBeenCalled();
 });
 it("leaves a left click on a comment to the editor", () => {
     const editor = fixture("comment");

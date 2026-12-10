@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
     DEFAULT_SIDEBAR_PREFERENCE,
     MAX_PINNED_PROJECTS,
+    MAX_PROJECT_COLORS,
     getSidebarPreference,
     loadSidebarPreference,
     normaliseSidebarPreference,
@@ -10,6 +11,7 @@ import {
     subscribeSidebarPreference,
     withSidebarItemMoved,
     withSidebarItemVisible,
+    withProjectColor,
     withProjectPinned,
     withSidebarSectionFirst,
 } from "./sidebarPreference";
@@ -105,6 +107,7 @@ describe("sidebar preference", () => {
             recentProjects: 5,
             recentChats: 3,
             pinnedProjects: [],
+            projectColors: {},
         });
     });
 
@@ -177,6 +180,54 @@ describe("sidebar preference", () => {
             ),
         });
         expect(withProjectPinned(full, "extra", true)).toBe(full);
+    });
+
+    it("keeps only known colours for well-formed project ids", () => {
+        expect(
+            normaliseSidebarPreference({
+                projectColors: {
+                    "p-1": "green",
+                    "p-2": "tan",
+                    "p-3": "chartreuse",
+                    "../x": "red",
+                    "p-4": 7,
+                },
+            }).projectColors,
+        ).toEqual({ "p-1": "green" });
+        for (const bad of ["green", ["p-1"], null, 3]) {
+            expect(
+                normaliseSidebarPreference({ projectColors: bad }).projectColors,
+            ).toEqual({});
+        }
+    });
+
+    it("colours a project's icon, and forgets the entry for the usual colour", () => {
+        const green = withProjectColor(DEFAULT_SIDEBAR_PREFERENCE, "a", "green");
+        expect(green.projectColors).toEqual({ a: "green" });
+        expect(withProjectColor(green, "a", "green")).toBe(green);
+        expect(withProjectColor(green, "a", "blue").projectColors).toEqual({
+            a: "blue",
+        });
+        expect(withProjectColor(green, "a", "tan").projectColors).toEqual({});
+        expect(withProjectColor(green, "b", "tan")).toBe(green);
+        expect(withProjectColor(green, "../x", "red")).toBe(green);
+    });
+
+    it("refuses a new colour beyond the limit the account keeps", () => {
+        const full = normaliseSidebarPreference({
+            projectColors: Object.fromEntries(
+                Array.from({ length: MAX_PROJECT_COLORS }, (_, index) => [
+                    `p${index}`,
+                    "red",
+                ]),
+            ),
+        });
+        expect(Object.keys(full.projectColors)).toHaveLength(MAX_PROJECT_COLORS);
+        expect(withProjectColor(full, "extra", "blue")).toBe(full);
+        // One that already has a colour can still change it.
+        expect(withProjectColor(full, "p0", "blue").projectColors.p0).toBe(
+            "blue",
+        );
     });
 
     it("remembers pinned projects across reloads", () => {

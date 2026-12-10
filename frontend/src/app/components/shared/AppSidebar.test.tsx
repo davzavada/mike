@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from "@testing-library/react";
+import { resetSidebarWidthCache } from "@/app/lib/sidebarWidth";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listProjectsPage } from "@/app/lib/mikeApi";
@@ -54,6 +55,29 @@ function renderSidebar() {
         </>,
     );
 }
+
+describe("AppSidebar width", () => {
+    afterEach(() => {
+        window.localStorage.removeItem("mike.sidebarWidth");
+        resetSidebarWidthCache();
+    });
+
+    it("is as wide as the person left it, with an edge to drag while open", () => {
+        window.localStorage.setItem("mike.sidebarWidth", "320");
+        resetSidebarWidthCache();
+        vi.mocked(listProjectsPage).mockResolvedValue([]);
+        const { rerender } = render(<AppSidebar isOpen onToggle={vi.fn()} />);
+        const edge = screen.getByRole("separator", { name: "Resize sidebar" });
+        expect(edge).toHaveAttribute("aria-valuenow", "320");
+        expect(
+            edge.parentElement!.style.getPropertyValue("--sidebar-width"),
+        ).toBe("320px");
+        rerender(<AppSidebar isOpen={false} onToggle={vi.fn()} />);
+        expect(
+            screen.queryByRole("separator", { name: "Resize sidebar" }),
+        ).toBeNull();
+    });
+});
 
 describe("AppSidebar failures", () => {
     beforeEach(() => {

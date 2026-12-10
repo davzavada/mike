@@ -152,6 +152,7 @@ describe("signing routes", () => {
                 username: null,
                 password_stored: false,
             },
+            add_timestamp: true,
             image: null,
         });
         expect(response.body.style.layout).toBe("text");

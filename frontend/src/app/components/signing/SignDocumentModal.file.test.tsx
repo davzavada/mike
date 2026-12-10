@@ -148,7 +148,6 @@ describe("SignDocumentModal with a file from the computer", () => {
             fileBase64: "JVBERi0=",
             certificateId: certificate().id,
             password: "heslo",
-            timestamp: true,
             placement: expect.objectContaining({ page: 3 }),
         });
         // The file's name is not part of the request.

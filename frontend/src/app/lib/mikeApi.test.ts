@@ -3683,7 +3683,6 @@ describe("thin endpoint wrappers", () => {
                 signDocument("doc/1", {
                     certificateId: "c1",
                     password: "secret",
-                    timestamp: true,
                     placement: { page: 2, x: 0.6, y: 0.8, width: 0.3, height: 0.1 },
                     reason: " Souhlasím ",
                     location: "",
@@ -3695,7 +3694,6 @@ describe("thin endpoint wrappers", () => {
             body: {
                 certificate_id: "c1",
                 password: "secret",
-                timestamp: true,
                 placement: { page: 2, x: 0.6, y: 0.8, width: 0.3, height: 0.1 },
                 reason: "Souhlasím",
                 location: null,
@@ -3709,7 +3707,6 @@ describe("thin endpoint wrappers", () => {
             call: () =>
                 signDocument("d1", {
                     certificateId: "c1",
-                    timestamp: false,
                     placement: null,
                     output: "copy",
                 }),
@@ -3718,7 +3715,6 @@ describe("thin endpoint wrappers", () => {
             body: {
                 certificate_id: "c1",
                 password: null,
-                timestamp: false,
                 placement: null,
                 reason: null,
                 location: null,
@@ -3780,7 +3776,6 @@ describe("unwrapping and blob wrappers", () => {
             fileBase64: "JVBERi0=",
             certificateId: "c1",
             password: "",
-            timestamp: true,
             placement: { page: 2, x: 0.5, y: 0.8, width: 0.4, height: 0.1 },
             reason: "  Souhlasím ",
             timeZone: "Europe/Prague",
@@ -3794,7 +3789,6 @@ describe("unwrapping and blob wrappers", () => {
             file_base64: "JVBERi0=",
             certificate_id: "c1",
             password: null,
-            timestamp: true,
             placement: { page: 2, x: 0.5, y: 0.8, width: 0.4, height: 0.1 },
             reason: "Souhlasím",
             location: null,
@@ -3825,7 +3819,6 @@ describe("unwrapping and blob wrappers", () => {
             signUnsavedPdf({
                 fileBase64: "UEs=",
                 certificateId: "c1",
-                timestamp: false,
                 placement: null,
             }),
         ).rejects.toMatchObject({

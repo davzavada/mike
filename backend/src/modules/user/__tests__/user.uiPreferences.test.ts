@@ -106,6 +106,35 @@ describe("validateUiPreferencesPayload", () => {
             ).toBe(false);
         }
     });
+    it("keeps project icon colours as a bounded map of tokens", () => {
+        const projectColors = {
+            "0b9f8e52-3c1d-4a8e-9f00-6d2c1b7a5e41": "green",
+            "5d7c2a10-8e4b-4f1a-b2c3-9a8b7c6d5e4f": "blue",
+        };
+        expect(
+            validateUiPreferencesPayload({ sidebar: { projectColors } }),
+        ).toEqual({ ok: true, patch: { sidebar: { projectColors } } });
+        expect(
+            validateUiPreferencesPayload({ sidebar: { projectColors: {} } }),
+        ).toEqual({ ok: true, patch: { sidebar: { projectColors: {} } } });
+        for (const bad of [
+            ["green"],
+            "green",
+            { "../projects": "green" },
+            { p1: "#00ff00" },
+            { p1: 7 },
+            { p1: "a".repeat(41) },
+            Object.fromEntries(
+                Array.from({ length: 201 }, (_, index) => [`p${index}`, "red"]),
+            ),
+        ]) {
+            expect(
+                validateUiPreferencesPayload({
+                    sidebar: { projectColors: bad },
+                }).ok,
+            ).toBe(false);
+        }
+    });
 });
 
 describe("getUiPreferences", () => {

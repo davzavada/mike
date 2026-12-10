@@ -20,6 +20,10 @@ import type { DocumentVersion } from "@/app/lib/mikeApi";
 import { DocumentTitleRow } from "./DocumentTitleRow";
 import { DocumentAnnotationLayer } from "./DocumentAnnotationLayer";
 import { resolveDocumentViewType } from "@/app/lib/documentViewType";
+import {
+    endDocxEditSession,
+    useDocxEditSession,
+} from "@/app/lib/docxEditSession";
 
 /**
  * Discriminated-union describing which header annotation the viewer is showing.
@@ -137,7 +141,36 @@ export function DocumentContent({
     } = useResolvedPanelDocument(document);
 
     const documentId = resolvedDocument.document_id;
-    const versionId = resolvedDocument.version_id ?? null;
+    // An edit here is saved as a new version. A host still naming the version
+    // it grew from keeps showing, and saving into, the edited one.
+    const editSession = useDocxEditSession(
+        documentId,
+        resolvedDocument.version_id ?? null,
+    );
+    const shownDocument = useMemo(
+        () =>
+            editSession
+                ? {
+                      ...resolvedDocument,
+                      version_id: editSession.version,
+                      version_number:
+                          editSession.versionNumber ??
+                          resolvedDocument.version_number,
+                  }
+                : resolvedDocument,
+        [resolvedDocument, editSession],
+    );
+    const versionId = shownDocument.version_id ?? null;
+    const handleVersionChange = useMemo(
+        () =>
+            onVersionChange
+                ? (version: DocumentVersion) => {
+                      endDocxEditSession(documentId);
+                      onVersionChange(version);
+                  }
+                : undefined,
+        [onVersionChange, documentId],
+    );
     // A provider-backed source renders as text in CaseView; the file viewers,
     // their quote highlighting and the edit card are for uploads.
     const isExternalSource = documentCapabilities(resolvedDocument).external;
@@ -231,10 +264,10 @@ export function DocumentContent({
             <DocumentAnnotationLayer
                 title={
                     <DocumentTitleRow
-                        document={resolvedDocument}
+                        document={shownDocument}
                         isReloading={isReloading}
                         saveState={saveState}
-                        onVersionChange={onVersionChange}
+                        onVersionChange={handleVersionChange}
                         canDeleteVersions={canDeleteVersions}
                         onDownload={() => localDownload.current?.()}
                         toolbarVisible={toolbarVisible}

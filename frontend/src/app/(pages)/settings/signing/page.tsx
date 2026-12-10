@@ -94,6 +94,7 @@ export default function SigningSettingsPage() {
             >
                 <SigningTimestampSection
                     timestamp={settings.timestamp}
+                    addTimestamp={settings.add_timestamp}
                     onSaved={setSettings}
                 />
             </Disclosure>

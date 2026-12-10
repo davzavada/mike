@@ -13,6 +13,11 @@ import {
   projectMenuEntries,
 } from "./SidebarProjectItem";
 import { listenForProjectFilesPanel } from "@/app/lib/projectFilesPanel";
+import { projectColor } from "@/app/lib/projectColors";
+import {
+  getSidebarPreference,
+  resetSidebarPreferenceCache,
+} from "@/app/lib/sidebarPreference";
 
 vi.mock("next/image", () => ({
   default: ({ className }: { className?: string }) => (
@@ -578,6 +583,65 @@ describe("project actions menu", () => {
       expect(onProjectAction).toHaveBeenLastCalledWith(action);
     }
     expect(onProjectAction).toHaveBeenCalledTimes(4);
+  });
+
+  it("gives the project's icon the colour chosen in the menu, and remembers it", async () => {
+    window.localStorage.removeItem("mike.sidebarPreference");
+    resetSidebarPreferenceCache();
+    const current = { ...project(), access_role: "viewer" } as Project;
+    const { container } = render(
+      <SidebarProjectItem
+        project={current}
+        pathname="/assistant"
+        expanded={false}
+        onExpandedChange={vi.fn()}
+        onOpenProject={vi.fn()}
+        showRecentItems={false}
+        onTogglePinned={vi.fn()}
+        onProjectAction={vi.fn()}
+      />,
+    );
+    const binder = () => container.querySelector("[data-icon^='project'] rect")!;
+    expect(binder()).toHaveAttribute("fill", projectColor("tan").fill);
+
+    openMenu("Atlas");
+    expect(
+      await screen.findByRole("menuitemradio", { name: "Default" }),
+    ).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Green" }));
+    expect(binder()).toHaveAttribute("fill", projectColor("green").fill);
+    expect(getSidebarPreference().projectColors).toEqual({
+      [current.id]: "green",
+    });
+
+    openMenu("Atlas");
+    expect(
+      await screen.findByRole("menuitemradio", { name: "Green" }),
+    ).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Default" }));
+    expect(binder()).toHaveAttribute("fill", projectColor("tan").fill);
+    expect(getSidebarPreference().projectColors).toEqual({});
+  });
+
+  it("opens the same actions on a right click", async () => {
+    const current = { ...project(), access_role: "owner" } as Project;
+    const { onProjectAction } = renderWithMenu(current);
+
+    fireEvent.contextMenu(screen.getByTitle("Atlas"), {
+      clientX: 40,
+      clientY: 120,
+    });
+    expect(
+      await screen.findByRole("menuitemradio", { name: "Blue" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit project" }));
+    expect(onProjectAction).toHaveBeenCalledExactlyOnceWith("edit");
+  });
+
+  it("has no right-click menu without its handlers", () => {
+    renderItem(project(), { expanded: false });
+    fireEvent.contextMenu(screen.getByTitle("Atlas"));
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 
   it("shows Leave disabled and offers a viewer only the details", async () => {
