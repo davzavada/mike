@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
     AlertCircle,
@@ -8,10 +8,13 @@ import {
     Check,
     Download,
     Eye,
+    FilePlus2,
     Loader2,
     Pencil,
     Plus,
+    Save,
     Signature,
+    SquarePen,
     Trash2,
     Upload,
 } from "lucide-react";
@@ -21,6 +24,8 @@ import { FileTypeIcon } from "@/app/components/shared/FileTypeIcon";
 import { DocumentPaneTitle } from "@/app/components/shared/DocumentPaneTitle";
 import { PdfView } from "@/app/components/shared/views/PdfView";
 import { DocxView } from "@/app/components/shared/views/DocxView";
+import type { DocxSaveState } from "@/app/components/shared/views/DocxRenderer.types";
+import { invalidateDocxBytes } from "@/app/hooks/useFetchDocxBytes";
 import { SpreadsheetView } from "@/app/components/shared/views/SpreadsheetView";
 import { CloseButton, PillButtonUI } from "@mike/ui";
 import type { Document } from "@/app/components/shared/types";
@@ -49,6 +54,12 @@ const MIN_DATA_COLUMN_WIDTH = 280;
 const DEFAULT_DATA_COLUMN_WIDTH = 340;
 const RESIZER_WIDTH = 0;
 const MAX_PANEL_WIDTH = 1180;
+/** A footer row whose buttons are equally wide, however many there are. */
+const FOOTER_ROW_CLASS = "grid auto-cols-fr grid-flow-col gap-2";
+/** A footer button that fills its share of the row. */
+const FOOTER_BUTTON_CLASS = "min-w-0 flex-1 whitespace-nowrap";
+const DOCX_MIME =
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 interface DocumentSidePanelProps {
     doc: Document | null;
@@ -73,17 +84,19 @@ interface DocumentSidePanelProps {
         filename: string,
     ) => Promise<void> | void;
     onDeleteVersion: (docId: string, versionId: string) => Promise<void> | void;
+    /** Resolves false when the host refused and has said why itself. */
     onUploadNewVersion: (
         doc: Document,
         file: File,
         filename: string,
-    ) => Promise<void>;
+    ) => Promise<boolean | void>;
+    /** Resolves false when the host refused and has said why itself. */
     onReplaceVersion: (
         docId: string,
         versionId: string,
         file: File,
         filename: string,
-    ) => Promise<void> | void;
+    ) => Promise<boolean | void> | void;
     canDelete?: boolean;
     onOwnerOnlyAction?: (action: string) => void;
     onDelete: (doc: Document) => Promise<void> | void;
@@ -97,6 +110,8 @@ interface DocumentSidePanelProps {
     onOpenDocument?: (documentId: string) => void;
     /** Opens the Sign dialog for the document. Without it Sign is not offered. */
     onSign?: (doc: Document) => void;
+    /** Opens a Word document with editing already on, as the row's Edit does. */
+    startEditing?: boolean;
 }
 
 export function DocumentSidePanel({
@@ -123,6 +138,7 @@ export function DocumentSidePanel({
     addLabel = "Add",
     onOpenDocument,
     onSign,
+    startEditing = false,
 }: DocumentSidePanelProps) {
     const [mounted, setMounted] = useState(false);
     const [uploading, setUploading] = useState(false);
@@ -156,6 +172,30 @@ export function DocumentSidePanel({
     const [mobilePane, setMobilePane] = useState<"document" | "details">(
         "document",
     );
+    // Editing a Word file here never saves on its own: the person chooses
+    // between this version and a new one, so nothing is overwritten unasked.
+    const [editing, setEditing] = useState(startEditing);
+    const [unsavedEdits, setUnsavedEdits] = useState(false);
+    const [savingEdits, setSavingEdits] = useState<
+        "version" | "replace" | null
+    >(null);
+    // Remounts the viewer, which is how edits are dropped or re-read.
+    const [viewerRevision, setViewerRevision] = useState(0);
+    // What to do once the person agrees to lose their unsaved edits.
+    const [discardThen, setDiscardThen] = useState<(() => void) | null>(null);
+    const exportDocx = useRef<(() => Promise<ArrayBuffer>) | null>(null);
+    const handleExportReady = useCallback(
+        (read: (() => Promise<ArrayBuffer>) | null) => {
+            exportDocx.current = read;
+        },
+        [],
+    );
+    const handleSaveState = useCallback(
+        (_documentId: string, state: DocxSaveState | null) =>
+            setUnsavedEdits(state?.dirty ?? false),
+        [],
+    );
+    const hasUnsavedEdits = editing && unsavedEdits;
     const panelRef = useRef<HTMLDivElement>(null);
     // Menus and popups opened from the panel portal outside its DOM, but their
     // events still propagate through the panel's React tree.
@@ -185,6 +225,14 @@ export function DocumentSidePanel({
         // an inline adapter for onLoadVersions.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [doc?.id, readOnly]);
+
+    useEffect(() => {
+        setEditing(startEditing);
+        setUnsavedEdits(false);
+        setDiscardThen(null);
+        // Opening another document decides this; `startEditing` is read then.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [doc?.id]);
 
     useEffect(() => {
         setEditingName(false);
@@ -233,11 +281,16 @@ export function DocumentSidePanel({
             if (
                 replaceConfirmOpen ||
                 confirmDeleteDocumentOpen ||
-                confirmDeleteVersion
+                confirmDeleteVersion ||
+                discardThen
             ) {
                 return;
             }
 
+            if (hasUnsavedEdits) {
+                setDiscardThen(() => onClose);
+                return;
+            }
             onClose();
         };
 
@@ -250,7 +303,9 @@ export function DocumentSidePanel({
     }, [
         confirmDeleteDocumentOpen,
         confirmDeleteVersion,
+        discardThen,
         doc,
+        hasUnsavedEdits,
         mounted,
         onClose,
         replaceConfirmOpen,
@@ -314,6 +369,70 @@ export function DocumentSidePanel({
         replaceFileType === "pdf" ? ".pdf" : ".docx,.doc";
     const ownerLabel =
         doc.owner_display_name?.trim() || doc.owner_email?.trim() || "—";
+    // Only a stored .docx can be edited; a .doc is shown through a conversion.
+    const canEditDocx =
+        !readOnly &&
+        !displayUrl &&
+        selectedViewType === "docx" &&
+        /\.docx$/i.test(selectedFilename);
+    // The viewer remounts once the version list names the version on screen,
+    // so editing waits for it rather than lose what was typed before.
+    const editingDocx = editing && canEditDocx && selectedVersionId != null;
+    const viewerKey = `${selectedVersionId ?? "current"}:${selectedUploadedAt ?? ""}:${selectedSizeBytes ?? ""}:${viewerRevision}`;
+
+    /** Runs `action` now, or after the person agrees to lose unsaved edits. */
+    function leaveEdits(action: () => void) {
+        if (hasUnsavedEdits) setDiscardThen(() => action);
+        else action();
+    }
+
+    function stopEditing() {
+        setEditing(false);
+        setUnsavedEdits(false);
+        // Put the stored file back on screen in place of the edited one.
+        setViewerRevision((revision) => revision + 1);
+    }
+
+    async function saveEdits(target: "version" | "replace") {
+        const read = exportDocx.current;
+        if (!read || savingEdits || !hasUnsavedEdits) return;
+        if (target === "replace" && !selectedVersionId) return;
+        setUploadError(null);
+        setSavingEdits(target);
+        try {
+            const file = new File([await read()], selectedFilename, {
+                type: DOCX_MIME,
+            });
+            const saved =
+                target === "version"
+                    ? await onUploadNewVersion(
+                          activeDoc,
+                          file,
+                          selectedFilename,
+                      )
+                    : await onReplaceVersion(
+                          documentId,
+                          selectedVersionId!,
+                          file,
+                          selectedFilename,
+                      );
+            // Refused, and the host said why: the edits stay open.
+            if (saved === false) return;
+            invalidateDocxBytes(documentId);
+            stopEditing();
+        } catch (err) {
+            setUploadError(
+                reportFault(err, {
+                    action: "save your changes",
+                    fallback:
+                        "Your changes could not be saved. They are still open; try again.",
+                    operation: "documents.upload",
+                }).message,
+            );
+        } finally {
+            setSavingEdits(null);
+        }
+    }
 
     async function handleSaveName() {
         if (!selectedVersionId) return;
@@ -580,7 +699,10 @@ export function DocumentSidePanel({
                             Details
                         </button>
                     </div>
-                    <CloseButton onClick={onClose} label="Close panel" />
+                    <CloseButton
+                        onClick={() => leaveEdits(onClose)}
+                        label="Close panel"
+                    />
                 </div>
             </div>
 
@@ -607,7 +729,7 @@ export function DocumentSidePanel({
                         {selectedViewType === "spreadsheet" ? (
                             <SpreadsheetView
                                 rounded="top-right"
-                                key={`${selectedVersionId ?? "current"}:${selectedUploadedAt ?? ""}:${selectedSizeBytes ?? ""}`}
+                                key={viewerKey}
                                 documentId={doc.id}
                                 versionId={selectedVersionId}
                                 displayUrl={displayUrl}
@@ -615,10 +737,17 @@ export function DocumentSidePanel({
                         ) : selectedViewType === "docx" ? (
                             <DocxView
                                 rounded="top-right"
-                                // A read-only preview: no EigenPal editing toolbar.
-                                toolbarVisible={false}
-                                filename={doc.filename}
-                                key={`${selectedVersionId ?? "current"}:${selectedUploadedAt ?? ""}:${selectedSizeBytes ?? ""}`}
+                                // A preview until Edit is chosen: the
+                                // EigenPal toolbar shows only while editing.
+                                toolbarVisible={editingDocx}
+                                canEdit={canEditDocx}
+                                defaultMode={canEditDocx ? "edit" : "view"}
+                                autosave={false}
+                                onExportReady={handleExportReady}
+                                onSaveStateChange={handleSaveState}
+                                onSaveRequest={() => void saveEdits("replace")}
+                                filename={selectedFilename}
+                                key={viewerKey}
                                 documentId={doc.id}
                                 versionId={selectedVersionId}
                                 displayUrl={displayUrl}
@@ -626,7 +755,7 @@ export function DocumentSidePanel({
                         ) : (
                             <PdfView
                                 rounded="top-right"
-                                key={`${selectedVersionId ?? "current"}:${selectedUploadedAt ?? ""}:${selectedSizeBytes ?? ""}`}
+                                key={viewerKey}
                                 doc={{
                                     document_id: doc.id,
                                     version_id: selectedVersionId,
@@ -755,14 +884,6 @@ export function DocumentSidePanel({
                                         : "—"
                                 }
                             />
-                            <DataRow
-                                label="Pages"
-                                value={
-                                    selectedPageCount != null
-                                        ? String(selectedPageCount)
-                                        : "—"
-                                }
-                            />
                             {selectedTextLayerWarning && (
                                 <p className="flex items-start gap-1.5 rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
                                     <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
@@ -826,10 +947,14 @@ export function DocumentSidePanel({
                                                 tabIndex={0}
                                                 onClick={() => {
                                                     if (deleted) return;
-                                                    onSelectVersion(
-                                                        version.id,
-                                                        filename,
-                                                    );
+                                                    leaveEdits(() => {
+                                                        setEditing(false);
+                                                        setUnsavedEdits(false);
+                                                        onSelectVersion(
+                                                            version.id,
+                                                            filename,
+                                                        );
+                                                    });
                                                 }}
                                                     onKeyDown={(event) => {
                                                         if (deleted) return;
@@ -840,10 +965,14 @@ export function DocumentSidePanel({
                                                         )
                                                             return;
                                                     event.preventDefault();
-                                                    onSelectVersion(
-                                                        version.id,
-                                                        filename,
-                                                    );
+                                                    leaveEdits(() => {
+                                                        setEditing(false);
+                                                        setUnsavedEdits(false);
+                                                        onSelectVersion(
+                                                            version.id,
+                                                            filename,
+                                                        );
+                                                    });
                                                 }}
                                                 aria-disabled={deleted}
                                                 className={cn(
@@ -1004,101 +1133,175 @@ export function DocumentSidePanel({
                         </div>
                     )}
 
-                    <div
-                        className={cn(
-                            "flex shrink-0 items-center justify-between gap-2 py-3",
-                            "bg-white/25",
-                            // No versions list fills the column, so the
-                            // actions are pinned to the bottom themselves.
-                            readOnly && "mt-auto",
-                        )}
-                    >
-                        {readOnly ? (
-                            <>
+                    {readOnly ? (
+                        // No versions list fills the column, so the actions
+                        // are pinned to the bottom themselves.
+                        <div className="mt-auto flex shrink-0 items-center justify-between gap-2 py-3">
+                            <PillButtonUI
+                                tone="white"
+                                size="normal"
+                                onClick={() => void onDownloadDocument(doc.id)}
+                                className={onAdd ? undefined : "ml-auto"}
+                            >
+                                <Download className="h-3.5 w-3.5 shrink-0" />
+                                Download
+                            </PillButtonUI>
+                            {onAdd && (
                                 <PillButtonUI
-                                    tone="white"
+                                    tone="blue"
                                     size="normal"
-                                    onClick={() =>
-                                        void onDownloadDocument(doc.id)
-                                    }
-                                    className={onAdd ? undefined : "ml-auto"}
+                                    onClick={() => onAdd(doc)}
                                 >
-                                    <Download className="h-3.5 w-3.5 shrink-0" />
-                                    Download
+                                    <Plus className="h-3.5 w-3.5 shrink-0" />
+                                    {addLabel}
                                 </PillButtonUI>
-                                {onAdd && (
-                                    <PillButtonUI
-                                        tone="blue"
-                                        size="normal"
-                                        onClick={() => onAdd(doc)}
-                                    >
-                                        <Plus className="h-3.5 w-3.5 shrink-0" />
-                                        {addLabel}
-                                    </PillButtonUI>
-                                )}
-                            </>
-                        ) : (
-                            <>
-                                <input
-                                    ref={fileInputRef}
-                                    type="file"
-                            accept={newVersionAccept}
-                            className="hidden"
-                            onChange={handleUpload}
-                        />
-                        <input
-                            ref={replaceFileInputRef}
-                            type="file"
-                            accept={replaceVersionAccept}
-                            className="hidden"
-                            onChange={handleReplaceFileInputChange}
-                        />
-                        <PillButtonUI
-                            tone="danger"
-                            size="normal"
-                            onClick={requestDeleteDocument}
-                            disabled={deletingDocument}
-                            loading={deletingDocument}
-                            className={cn(
-                                !canDelete &&
-                                    "cursor-not-allowed opacity-45 active:scale-100",
                             )}
-                            title={
-                                canDelete
-                                    ? "Delete document"
-                                    : "Only the person who uploaded this document can delete it"
-                            }
-                        >
-                            <Trash2 className="h-3.5 w-3.5 shrink-0" />
-                            Delete
-                        </PillButtonUI>
-                                <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-                                    {onSign && (
+                        </div>
+                    ) : (
+                        // Two rows of full-width buttons: the column is too
+                        // narrow for every action side by side, and a row
+                        // that wraps on its own leaves them misaligned.
+                        <div className="flex shrink-0 flex-col gap-2 py-3">
+                            <input
+                                ref={fileInputRef}
+                                type="file"
+                                accept={newVersionAccept}
+                                className="hidden"
+                                onChange={handleUpload}
+                            />
+                            <input
+                                ref={replaceFileInputRef}
+                                type="file"
+                                accept={replaceVersionAccept}
+                                className="hidden"
+                                onChange={handleReplaceFileInputChange}
+                            />
+                            {editingDocx ? (
+                                <>
+                                    <div className={FOOTER_ROW_CLASS}>
                                         <PillButtonUI
                                             tone="white"
                                             size="normal"
-                                            onClick={() => onSign(doc)}
+                                            className={FOOTER_BUTTON_CLASS}
+                                            onClick={() =>
+                                                leaveEdits(stopEditing)
+                                            }
+                                            disabled={savingEdits != null}
                                         >
-                                            <Signature className="h-3.5 w-3.5 shrink-0" />
-                                            Sign
+                                            Cancel
                                         </PillButtonUI>
-                                    )}
+                                        <PillButtonUI
+                                            tone="white"
+                                            size="normal"
+                                            className={FOOTER_BUTTON_CLASS}
+                                            onClick={() =>
+                                                void saveEdits("replace")
+                                            }
+                                            disabled={
+                                                !unsavedEdits ||
+                                                savingEdits != null
+                                            }
+                                            loading={savingEdits === "replace"}
+                                            title="Save the changes to this version"
+                                        >
+                                            <Save className="h-3.5 w-3.5 shrink-0" />
+                                            Save
+                                        </PillButtonUI>
+                                    </div>
                                     <PillButtonUI
                                         tone="blue"
                                         size="normal"
-                                        onClick={() =>
-                                            fileInputRef.current?.click()
+                                        className="w-full"
+                                        onClick={() => void saveEdits("version")}
+                                        disabled={
+                                            !unsavedEdits || savingEdits != null
                                         }
-                                        disabled={uploading}
-                                        loading={uploading}
+                                        loading={savingEdits === "version"}
                                     >
-                                        <Upload className="h-3.5 w-3.5 shrink-0" />
-                                        Upload new version
+                                        <FilePlus2 className="h-3.5 w-3.5 shrink-0" />
+                                        Save as new version
                                     </PillButtonUI>
-                                </div>
-                            </>
-                        )}
-                    </div>
+                                </>
+                            ) : (
+                                <>
+                                    {(canEditDocx || onSign) && (
+                                        <div className={FOOTER_ROW_CLASS}>
+                                            {canEditDocx && (
+                                                <PillButtonUI
+                                                    tone="white"
+                                                    size="normal"
+                                                    className={
+                                                        FOOTER_BUTTON_CLASS
+                                                    }
+                                                    onClick={() =>
+                                                        setEditing(true)
+                                                    }
+                                                    disabled={
+                                                        selectedVersionId ==
+                                                        null
+                                                    }
+                                                >
+                                                    <SquarePen className="h-3.5 w-3.5 shrink-0" />
+                                                    Edit
+                                                </PillButtonUI>
+                                            )}
+                                            {onSign && (
+                                                <PillButtonUI
+                                                    tone="white"
+                                                    size="normal"
+                                                    className={
+                                                        FOOTER_BUTTON_CLASS
+                                                    }
+                                                    onClick={() => onSign(doc)}
+                                                >
+                                                    <Signature className="h-3.5 w-3.5 shrink-0" />
+                                                    Sign
+                                                </PillButtonUI>
+                                            )}
+                                        </div>
+                                    )}
+                                    <div className="flex gap-2">
+                                        <PillButtonUI
+                                            tone="white"
+                                            size="normal"
+                                            aria-label="Delete"
+                                            onClick={requestDeleteDocument}
+                                            disabled={deletingDocument}
+                                            loading={deletingDocument}
+                                            className={cn(
+                                                "w-8 shrink-0 px-0 text-red-600 has-[svg]:pl-0",
+                                                !canDelete &&
+                                                    "cursor-not-allowed opacity-45 active:scale-100",
+                                            )}
+                                            title={
+                                                canDelete
+                                                    ? "Delete document"
+                                                    : "Only the person who uploaded this document can delete it"
+                                            }
+                                        >
+                                            <Trash2
+                                                aria-hidden="true"
+                                                className="h-3.5 w-3.5 shrink-0"
+                                            />
+                                        </PillButtonUI>
+                                        <PillButtonUI
+                                            tone="blue"
+                                            size="normal"
+                                            className={FOOTER_BUTTON_CLASS}
+                                            onClick={() =>
+                                                fileInputRef.current?.click()
+                                            }
+                                            disabled={uploading}
+                                            loading={uploading}
+                                        >
+                                            <Upload className="h-3.5 w-3.5 shrink-0" />
+                                            Upload new version
+                                        </PillButtonUI>
+                                    </div>
+                                </>
+                            )}
+                        </div>
+                    )}
                 </aside>
             </div>
             <ConfirmPopup
@@ -1115,6 +1318,20 @@ export function DocumentSidePanel({
                     setReplaceFile(null);
                 }}
                 onConfirm={() => void handleConfirmReplaceVersion()}
+            />
+            <ConfirmPopup
+                open={discardThen != null}
+                title="Discard changes?"
+                message="Your changes to this document have not been saved."
+                confirmLabel="Discard"
+                confirmVariant="danger"
+                cancelLabel="Keep editing"
+                onCancel={() => setDiscardThen(null)}
+                onConfirm={() => {
+                    const then = discardThen;
+                    setDiscardThen(null);
+                    then?.();
+                }}
             />
             <DeleteVersionConfirm
                 version={confirmDeleteVersion}

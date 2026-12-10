@@ -15,6 +15,7 @@ import {
     Pencil,
     Plus,
     Signature,
+    SquarePen,
     Table2,
     Trash2,
     Upload,
@@ -48,6 +49,8 @@ interface Props {
     addToReviewLabel?: string;
     onDeselect?: () => void;
     onView?: () => void;
+    /** Opens the row's Word document with editing on. */
+    onEdit?: () => void;
     /** Copies the row into the caller's own collection; `addLabel` names it. */
     onAdd?: () => void;
     addLabel?: string;
@@ -101,6 +104,7 @@ export function RowActionMenuItems({
     addToReviewLabel = "Add to Tabular Review",
     onDeselect,
     onView,
+    onEdit,
     onAdd,
     addLabel = "Add",
     addStatus,
@@ -179,6 +183,12 @@ export function RowActionMenuItems({
                 <DropdownItem onSelect={run(onView)}>
                     <Eye className="h-3.5 w-3.5" />
                     {viewLabel}
+                </DropdownItem>
+            )}
+            {onEdit && (
+                <DropdownItem onSelect={run(onEdit)}>
+                    <SquarePen className="h-3.5 w-3.5" />
+                    Edit
                 </DropdownItem>
             )}
             {onAdd && (

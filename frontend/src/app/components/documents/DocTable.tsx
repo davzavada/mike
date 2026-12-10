@@ -499,6 +499,8 @@ export function DocTable({
     const { user } = useAuth();
     const ownProfile = useOptionalUserProfile()?.profile;
     const [viewingDoc, setViewingDoc] = useState<Document | null>(null);
+    // The document a row's Edit opened: its panel starts with editing on.
+    const [editingDocId, setEditingDocId] = useState<string | null>(null);
     const [viewingDocVersion, setViewingDocVersion] = useState<{
         id: string;
         label: string;
@@ -776,7 +778,7 @@ export function DocTable({
     async function submitNewVersion(doc: Document, file: File, filename: string) {
         // Same tier as the server's POST /versions guard (content.edit).
         if (!requireCapability("content.edit", "upload a new version", "editor"))
-            return;
+            return false;
         try {
             await uploadDocumentVersion(doc.id, file, filename);
         } catch (e) {
@@ -787,9 +789,23 @@ export function DocTable({
                     void submitNewVersion(doc, file, filename);
                 },
             });
-            return;
+            return false;
         }
+        // The open panel moves on to the version that was just added.
+        if (viewingDoc?.id === doc.id) setViewingDocVersion(null);
         await refreshVersionsAfterChange(doc.id);
+        return true;
+    }
+
+    /** A stored .docx of the caller's own collection opens in the Word editor. */
+    function canEditDocument(doc: Document): boolean {
+        return !catalog && doc.status === "ready" && /\.docx$/i.test(doc.filename);
+    }
+
+    function editDocument(doc: Document) {
+        setViewingDocVersion(null);
+        setEditingDocId(doc.id);
+        setViewingDoc(doc);
     }
 
     /** A stored PDF or Word file of the caller's own collection can be signed. */
@@ -831,7 +847,7 @@ export function DocTable({
         if (
             !requireDocOwnerForVersions(docId, "replace this version's file")
         )
-            return;
+            return false;
         await replaceDocumentVersionFile(docId, versionId, file, filename);
         const res = await refreshDocumentVersionState(docId);
         const replaced = res.versions.find((version) => version.id === versionId);
@@ -3014,6 +3030,11 @@ export function DocTable({
                                                                 setViewingDocVersion(null);
                                                                 setViewingDoc(doc);
                                                             }}
+                                                            onEdit={
+                                                                canEditDocument(doc)
+                                                                    ? () => editDocument(doc)
+                                                                    : undefined
+                                                            }
                                                             onRename={() => {
                                                                 setRenameDocumentValue(docName);
                                                                 setRenamingDocumentId(doc.id);
@@ -4240,6 +4261,11 @@ export function DocTable({
                     setViewingDocVersion(null);
                     setViewingDoc(menuDoc);
                 }}
+                onEdit={
+                    canEditDocument(menuDoc)
+                        ? () => editDocument(menuDoc)
+                        : undefined
+                }
                 onRename={() => {
                     setRenameDocumentValue(menuDoc.filename);
                     setRenamingDocumentId(menuDoc.id);
@@ -4955,6 +4981,11 @@ export function DocTable({
                                                                                 setViewingDocVersion(null);
                                                                                 setViewingDoc(doc);
                                                                             }}
+                                                                            onEdit={
+                                                                                canEditDocument(doc)
+                                                                                    ? () => editDocument(doc)
+                                                                                    : undefined
+                                                                            }
                                                                             onRename={() => {
                                                                                 setRenameDocumentValue(docName);
                                                                                 setRenamingDocumentId(doc.id);
@@ -5078,9 +5109,13 @@ export function DocTable({
                 }
                 versions={sidePanelDoc ? (versionsByDocId.get(sidePanelDoc.id)?.versions ?? []) : []}
                 versionsLoading={sidePanelDoc ? loadingVersionDocIds.has(sidePanelDoc.id) : false}
+                startEditing={
+                    sidePanelDoc != null && editingDocId === sidePanelDoc.id
+                }
                 onClose={() => {
                     setViewingDoc(null);
                     setViewingDocVersion(null);
+                    setEditingDocId(null);
                 }}
                 onLoadVersions={(docId) => loadDocumentVersions(docId)}
                 onSelectVersion={(versionId, label) => setViewingDocVersion({ id: versionId, label })}

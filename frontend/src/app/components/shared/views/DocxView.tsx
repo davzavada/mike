@@ -42,6 +42,15 @@ interface Props {
     onCloseGuardReady?: (guard: DocxCloseGuard | null) => void;
     onDownloadReady?: (download: (() => Promise<void>) | null) => void;
     onSaveStateChange?: (documentId: string, state: DocxSaveState | null) => void;
+    /**
+     * False keeps edits in the editor until the host stores them itself: it
+     * reads the file through `onExportReady` and decides where it goes.
+     */
+    autosave?: boolean;
+    /** Reads the edited file; null while the editor cannot be read. */
+    onExportReady?: (exportDocx: (() => Promise<ArrayBuffer>) | null) => void;
+    /** Cmd/Ctrl+S in an editor whose host saves (`autosave` false). */
+    onSaveRequest?: () => void;
     highlightEdit?: {
         key: string;
         inserted_text?: string;
@@ -107,7 +116,7 @@ function DocxViewContent(props: Props) {
     const surfaceRef = useRef<DocxSurface | null>(null);
     const autosave = useDocxAutosave({
         documentId, versionId, filename: props.filename, bytes,
-        enabled: props.canEdit !== false && !displayUrl,
+        enabled: props.canEdit !== false && !displayUrl && props.autosave !== false,
         exportDocx: () => surfaceRef.current?.exportDocx?.(),
     });
     const { markChanged, adoptSnapshot, captureSnapshotRevision } = autosave;
@@ -191,6 +200,17 @@ function DocxViewContent(props: Props) {
         onDownloadReady?.(download);
         return () => onDownloadReady?.(null);
     }, [onDownloadReady, readyKey, renderKey, failedKey, download]);
+    const { onExportReady } = props;
+    useEffect(() => {
+        if (!onExportReady || readyKey !== renderKey || failedKey === renderKey) return;
+        onExportReady(async () => {
+            const exported = await surfaceRef.current?.exportDocx?.();
+            if (!exported) throw new Error("Editor is not ready");
+            return exported;
+        });
+        return () => onExportReady(null);
+    }, [onExportReady, readyKey, renderKey, failedKey]);
+    const requestSave = useCallback(() => propsRef.current.onSaveRequest?.(), []);
     const quoteKey = JSON.stringify(props.quotes ?? []);
     useEffect(() => {
         if (surfaceRef.current && readyKey === renderKey && bytes) {
@@ -232,7 +252,7 @@ function DocxViewContent(props: Props) {
                     {bytes && (
                         <DocxRenderBoundary key={renderKey} onError={onError}>
                             <Suspense fallback={null}>
-                                <DocxRenderer bytes={bytes} mode={initialMode} toolbarVisible={props.canEdit === false ? false : props.toolbarVisible} filename={props.filename} author={props.author} onChange={onChange} onSave={displayUrl ? download : autosave.save} onReady={onReady} onError={onError} />
+                                <DocxRenderer bytes={bytes} mode={initialMode} toolbarVisible={props.canEdit === false ? false : props.toolbarVisible} filename={props.filename} author={props.author} onChange={onChange} onSave={displayUrl ? download : props.autosave === false ? requestSave : autosave.save} onReady={onReady} onError={onError} />
                             </Suspense>
                         </DocxRenderBoundary>
                     )}
