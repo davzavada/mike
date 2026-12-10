@@ -350,6 +350,11 @@ export default function ProjectAssistantChatPage({ params }: Props) {
     // over the project's start page. Read once, so starting a chat there
     // keeps the layout. Elsewhere the panel starts closed, as in Legora,
     // and opens from the rail on the left.
+    // Opened from the IDE (`?ide=1`): a file opens in the viewer beside the
+    // chat, the drafting layout, instead of the popup the project's agent
+    // shows it in. Read once; the parameter stays in the address as chats
+    // change, so a reload keeps the layout.
+    const [ideLayout] = useState(() => searchParams.get("ide") === "1");
     const pathname = usePathname();
     const [filesHome] = useState(
         () => pathname === `/projects/${projectId}/files`,
@@ -684,9 +689,11 @@ export default function ProjectAssistantChatPage({ params }: Props) {
     };
 
     // A file picked to look at: in the viewer beside the chat when that is
-    // open, otherwise in the popup.
+    // open or the project was opened as the IDE, otherwise in the popup.
     const handlePreviewDoc = (doc: Document) => {
-        if (!showDocumentPanel) {
+        if (ideLayout) {
+            setViewerClosed(false);
+        } else if (!showDocumentPanel) {
             setViewerPopup(true);
             setViewerClosed(false);
         }
@@ -1117,7 +1124,9 @@ export default function ProjectAssistantChatPage({ params }: Props) {
 
     function selectProject() {
         if (!projectPicker.selectedId) return;
-        router.push(`/projects/${projectPicker.selectedId}/assistant/chat`);
+        router.push(
+            `/projects/${projectPicker.selectedId}/assistant/chat${ideLayout ? "?ide=1" : ""}`,
+        );
     }
 
     const handleExplorerFileDrop = async (e: React.DragEvent) => {

@@ -48,11 +48,11 @@ export default function IdePage() {
 
     function openSelectedProject() {
         if (!projectPicker.selectedId) return;
-        router.push(`/projects/${projectPicker.selectedId}/assistant/chat`);
+        router.push(`/projects/${projectPicker.selectedId}/assistant/chat?ide=1`);
     }
 
     function openCreatedProject(project: Project) {
-        router.push(`/projects/${project.id}/assistant/chat`);
+        router.push(`/projects/${project.id}/assistant/chat?ide=1`);
     }
 
     return (
@@ -110,7 +110,7 @@ export default function IdePage() {
                                                     type="button"
                                                     onClick={() =>
                                                         router.push(
-                                                            `/projects/${project.id}/assistant/chat`,
+                                                            `/projects/${project.id}/assistant/chat?ide=1`,
                                                         )
                                                     }
                                                     className={cn(

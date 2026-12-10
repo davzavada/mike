@@ -132,7 +132,7 @@ describe("IDE page", () => {
             within(recent).getByRole("button", { name: "Matter Recent" }),
         );
         expect(state.push).toHaveBeenCalledWith(
-            "/projects/project-9/assistant/chat",
+            "/projects/project-9/assistant/chat?ide=1",
         );
     });
 
@@ -175,7 +175,7 @@ describe("IDE page", () => {
         expect(listProjects).toHaveBeenCalledOnce();
         expect(listProjects).toHaveBeenCalledWith({ participatingOnly: true, workspace: "personal" });
         expect(state.push).toHaveBeenCalledWith(
-            "/projects/project-1/assistant/chat",
+            "/projects/project-1/assistant/chat?ide=1",
         );
     });
 
@@ -190,7 +190,7 @@ describe("IDE page", () => {
 
         await waitFor(() =>
             expect(state.push).toHaveBeenCalledWith(
-                "/projects/project-new/assistant/chat",
+                "/projects/project-new/assistant/chat?ide=1",
             ),
         );
     });
