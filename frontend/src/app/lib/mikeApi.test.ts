@@ -11,8 +11,10 @@ import {
     getSigningSettings,
     previewSignatureAppearance,
     signDocument,
+    signUnsavedPdf,
     testSigningTimestamp,
     timestampDocument,
+    timestampUnsavedPdf,
     updateSigningCertificate,
     updateSigningSettings,
 } from "./mikeApi";
@@ -3767,6 +3769,67 @@ describe("unwrapping and blob wrappers", () => {
 
         expect(new TextDecoder().decode(bytes)).toBe("%PDF-1.7");
         expect(lastFetchCall().url).toBe("/api/signing/documents/doc%2F1/pdf");
+    });
+
+    it("signUnsavedPdf sends the file's content, not its name, and returns the signed PDF", async () => {
+        fetchMock.mockResolvedValue(new Response("%PDF-1.7 signed", { status: 200 }));
+
+        const blob = await signUnsavedPdf({
+            fileBase64: "JVBERi0=",
+            certificateId: "c1",
+            password: "",
+            timestamp: true,
+            placement: { page: 2, x: 0.5, y: 0.8, width: 0.4, height: 0.1 },
+            reason: "  Souhlasím ",
+            timeZone: "Europe/Prague",
+        });
+
+        expect(await blob.text()).toBe("%PDF-1.7 signed");
+        const { url, init } = lastFetchCall();
+        expect(url).toBe("/api/signing/files/sign");
+        expect(init.method).toBe("POST");
+        expect(JSON.parse(init.body as string)).toEqual({
+            file_base64: "JVBERi0=",
+            certificate_id: "c1",
+            password: null,
+            timestamp: true,
+            placement: { page: 2, x: 0.5, y: 0.8, width: 0.4, height: 0.1 },
+            reason: "Souhlasím",
+            location: null,
+            time_zone: "Europe/Prague",
+        });
+    });
+
+    it("timestampUnsavedPdf returns the timestamped PDF", async () => {
+        fetchMock.mockResolvedValue(new Response("%PDF-1.7 stamped", { status: 200 }));
+
+        const blob = await timestampUnsavedPdf("JVBERi0=");
+
+        expect(await blob.text()).toBe("%PDF-1.7 stamped");
+        const { url, init } = lastFetchCall();
+        expect(url).toBe("/api/signing/files/timestamp");
+        expect(JSON.parse(init.body as string)).toEqual({ file_base64: "JVBERi0=" });
+    });
+
+    it("signUnsavedPdf reports the server's reason for a refusal", async () => {
+        fetchMock.mockResolvedValue(
+            jsonResponse(
+                { detail: "This file is not a PDF, so it cannot be signed." },
+                { status: 400 },
+            ),
+        );
+
+        await expect(
+            signUnsavedPdf({
+                fileBase64: "UEs=",
+                certificateId: "c1",
+                timestamp: false,
+                placement: null,
+            }),
+        ).rejects.toMatchObject({
+            status: 400,
+            message: "This file is not a PDF, so it cannot be signed.",
+        });
     });
 
     it("builds an encoded workflow add-on asset display URL", () => {

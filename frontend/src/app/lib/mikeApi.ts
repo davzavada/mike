@@ -5238,3 +5238,54 @@ export async function timestampDocument(
         { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ output }) },
     );
 }
+
+/** Mirrors MAX_UNSAVED_PDF_BYTES in the backend signing module. */
+export const MAX_UNSAVED_PDF_BYTES = 30 * 1024 * 1024;
+
+/**
+ * Sends a PDF from this computer to be signed or timestamped and answers
+ * with the result. The server keeps neither file, and the file's name is
+ * not sent at all.
+ */
+async function unsavedPdfRequest(path: string, body: unknown): Promise<Blob> {
+    const response = await apiFetch(
+        `${API_BASE}${path}`,
+        {
+            method: "POST",
+            cache: "no-store",
+            headers: { Accept: "application/pdf, application/json", ...JSON_HEADERS },
+            body: JSON.stringify(body),
+        },
+        "documents.sign",
+    );
+    if (!response.ok) throw await toApiError(response, path, "POST", "documents.sign");
+    return response.blob();
+}
+
+/** Signs a PDF that is not stored in Mike; `fileBase64` is its content. */
+export async function signUnsavedPdf(input: {
+    fileBase64: string;
+    certificateId: string;
+    password?: string | null;
+    timestamp: boolean;
+    placement: SignaturePlacement | null;
+    reason?: string | null;
+    location?: string | null;
+    timeZone?: string | null;
+}): Promise<Blob> {
+    return unsavedPdfRequest("/signing/files/sign", {
+        file_base64: input.fileBase64,
+        certificate_id: input.certificateId,
+        password: input.password || null,
+        timestamp: input.timestamp,
+        placement: input.placement,
+        reason: input.reason?.trim() || null,
+        location: input.location?.trim() || null,
+        time_zone: input.timeZone ?? null,
+    });
+}
+
+/** Adds a document timestamp to a PDF that is not stored in Mike. */
+export async function timestampUnsavedPdf(fileBase64: string): Promise<Blob> {
+    return unsavedPdfRequest("/signing/files/timestamp", { file_base64: fileBase64 });
+}

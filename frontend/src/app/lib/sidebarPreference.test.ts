@@ -88,14 +88,16 @@ describe("sidebar preference", () => {
                 recentChats: 3,
             }),
         ).toEqual({
+            // Each missing entry follows the one it follows by default.
             nav: [
                 "library",
-                "assistant",
-                "ide",
-                "projects",
                 "tabular-reviews",
                 "workflows",
                 "playbooks",
+                "assistant",
+                "ide",
+                "projects",
+                "signing",
             ],
             sections: ["recent-projects", "history"],
             hidden: ["ide"],
@@ -104,6 +106,35 @@ describe("sidebar preference", () => {
             recentChats: 3,
             pinnedProjects: [],
         });
+    });
+
+    it("puts a link added in a later release where the default order has it", () => {
+        // An order saved before Signing existed, with Projects moved to the top.
+        expect(
+            normaliseSidebarPreference({
+                nav: [
+                    "projects",
+                    "assistant",
+                    "ide",
+                    "library",
+                    "tabular-reviews",
+                    "workflows",
+                    "playbooks",
+                ],
+            }).nav,
+        ).toEqual([
+            "projects",
+            "signing",
+            "assistant",
+            "ide",
+            "library",
+            "tabular-reviews",
+            "workflows",
+            "playbooks",
+        ]);
+        expect(DEFAULT_SIDEBAR_PREFERENCE.nav.indexOf("signing")).toBe(
+            DEFAULT_SIDEBAR_PREFERENCE.nav.indexOf("projects") + 1,
+        );
     });
 
     it("keeps pinned project ids once each, and only id-shaped ones", () => {

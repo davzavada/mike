@@ -7,6 +7,7 @@ export const SIDEBAR_NAV_IDS = [
     "assistant",
     "ide",
     "projects",
+    "signing",
     "library",
     "tabular-reviews",
     "workflows",
@@ -22,6 +23,7 @@ export const SIDEBAR_ITEM_LABELS: Record<SidebarItemId, string> = {
     assistant: "Assistant",
     ide: "IDE",
     projects: "Projects",
+    signing: "Signing",
     library: "Library",
     "tabular-reviews": "Tabular Review",
     workflows: "Workflows",
@@ -94,8 +96,10 @@ function normaliseCount(saved: unknown, fallback: number): number {
 const STORAGE_KEY = "mike.sidebarPreference";
 
 /**
- * A saved order, kept to known entries, each once, with any entry the saved
- * value lacks (one added in a later release) appended in its default place.
+ * A saved order, kept to known entries, each once. An entry the saved value
+ * lacks (one added in a later release) goes where the default order has it:
+ * right after the entry it follows there, wherever the person has moved that
+ * one, or first when it follows none.
  */
 function normaliseOrder<T extends string>(
     known: readonly T[],
@@ -109,7 +113,12 @@ function normaliseOrder<T extends string>(
             }
         }
     }
-    for (const id of known) if (!order.includes(id)) order.push(id);
+    known.forEach((id, index) => {
+        if (order.includes(id)) return;
+        // Every entry before this one in the default order is placed by now.
+        const after = index === 0 ? -1 : order.indexOf(known[index - 1]);
+        order.splice(after + 1, 0, id);
+    });
     return order;
 }
 

@@ -37,6 +37,7 @@ import {
     loadSigningPreferences,
     normalizeStyle,
     openStoredCertificate,
+    type CertificateView,
 } from "./signing.settings";
 import {
     TimestampError,
@@ -97,7 +98,7 @@ const PDF_DETAILS: Record<PdfSigningError["reason"], string> = {
         "The signature did not fit into the space reserved for it. Try again without a timestamp.",
 };
 
-function signingFailure(error: unknown): ServiceFailure {
+export function signingFailure(error: unknown): ServiceFailure {
     if (error instanceof TimestampError) {
         // A refusal or an outage at the authority is the user's to fix in
         // Settings, but which one it was is worth knowing here.
@@ -115,7 +116,7 @@ function signingFailure(error: unknown): ServiceFailure {
     return internalFailure(error);
 }
 
-function timestamperFor(authority: TimestampAuthority): Timestamper {
+export function timestamperFor(authority: TimestampAuthority): Timestamper {
     return async (digest) =>
         (
             await requestTimestampForDigest(
@@ -266,22 +267,33 @@ export type SignDocumentInput = {
     timeZone: string | null;
 };
 
-export async function signDocument(
-    db: Db,
-    caller: Caller,
-    input: SignDocumentInput,
-): Promise<ServiceResult<SignedDocumentResult>> {
-    const loaded = await loadSignable(db, caller, input.documentId, input.output);
-    if (!loaded.ok) return loaded;
-    const source = loaded.data;
+/** What a signature needs besides the PDF and where the result goes. */
+export type SignPdfInput = Omit<SignDocumentInput, "documentId" | "output">;
 
-    const preferences = await loadSigningPreferences(db, caller.userId);
+/**
+ * Signs PDF bytes with one of the person's stored certificates, in their
+ * signature style and with their timestamp authority. Stores nothing: the
+ * caller decides what becomes of the signed bytes.
+ */
+export async function signPdfBytes(
+    db: Db,
+    userId: string,
+    pdf: Uint8Array,
+    input: SignPdfInput,
+): Promise<
+    ServiceResult<{
+        signed: Buffer;
+        certificate: CertificateView;
+        language: SignatureStyle["language"];
+    }>
+> {
+    const preferences = await loadSigningPreferences(db, userId);
     if (!preferences.ok) return preferences;
     const { style, image, timestampAuthority } = preferences.data;
 
     const opened = await openStoredCertificate(
         db,
-        caller.userId,
+        userId,
         input.certificateId,
         input.password,
     );
@@ -297,9 +309,8 @@ export async function signDocument(
             "This certificate is not valid today, so a signature made with it would not be valid either.",
         );
 
-    let signed: Buffer;
     try {
-        signed = await signPdf(source.pdf, {
+        const signed = await signPdf(pdf, {
             identity,
             signingTime,
             signerName: view.subject_name,
@@ -331,9 +342,24 @@ export async function signDocument(
                 ? timestamperFor(timestampAuthority)
                 : null,
         });
+        return ok({ signed, certificate: view, language: style.language });
     } catch (error) {
         return signingFailure(error);
     }
+}
+
+export async function signDocument(
+    db: Db,
+    caller: Caller,
+    input: SignDocumentInput,
+): Promise<ServiceResult<SignedDocumentResult>> {
+    const loaded = await loadSignable(db, caller, input.documentId, input.output);
+    if (!loaded.ok) return loaded;
+    const source = loaded.data;
+
+    const produced = await signPdfBytes(db, caller.userId, source.pdf, input);
+    if (!produced.ok) return produced;
+    const { signed, certificate: view, language } = produced.data;
 
     const stored = await store(
         db,
@@ -342,7 +368,7 @@ export async function signDocument(
         signed,
         input.output,
         "signed",
-        style.language,
+        language,
     );
     if (!stored.ok) return stored;
     await recordAudit(db, {

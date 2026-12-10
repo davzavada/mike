@@ -3,7 +3,8 @@
 A person uploads their signing certificate once, in **Settings > Signing**,
 and then signs PDFs from the files table, a document's panel or the viewer's
 header. A signature can carry a timestamp, and a document can get a timestamp
-without a signature.
+without a signature. The **Signing** page in the sidebar signs a PDF from the
+person's computer without storing it.
 
 ## What a signature is
 
@@ -82,6 +83,28 @@ look are open; the text lines, the border and the background sit under
 - A document with an open draft is refused until the draft is saved or
   discarded.
 
+## Signing a file that is not stored
+
+**Signing** in the sidebar (`/signing`, under Projects) takes a PDF from the
+person's computer, chosen or dropped on the page, and opens the same Sign
+dialog on it. The pages are drawn from the file in the browser. On **Sign**
+the file is sent to `POST /signing/files/sign`, signed in memory with the
+stored certificate, the person's signature style and their timestamp
+authority, and the answer is the signed PDF, which the browser downloads as
+"Name (signed).pdf". **Timestamp only** does the same through
+`POST /signing/files/timestamp`.
+
+Nothing of the file is kept: no document or version row, nothing in storage,
+and the responses are `no-store`. The file's name is not sent to the server
+at all; the browser names the download. The audit log gets one event
+(`file.signed` or `file.timestamped`) that names the certificate and
+says `stored: false`, and has no title and no document.
+
+The file travels base64-encoded in a JSON body, so a PDF signed this way can
+be at most 30 MB (`MAX_UNSAVED_PDF_BYTES`). A larger one is uploaded to a
+project and signed there. Only PDFs are taken: turning a Word file into a PDF
+needs the stored document.
+
 Signing is not offered to the assistant as a tool. A signature is the
 person's legal act, so only the person starts it.
 
@@ -156,8 +179,8 @@ npm run backfill:document-signatures --prefix backend
 - No long-term validation data (PAdES B-LT): the signature embeds no OCSP
   responses or CRLs. A validator fetches revocation data itself.
 - An encrypted PDF is refused. Remove its password first.
-- PDFs up to 80 MB, certificate files up to 100 KB, ten certificates per
-  person.
+- PDFs up to 80 MB, or 30 MB for a file that is not stored. Certificate
+  files up to 100 KB, ten certificates per person.
 
 ## Code
 
@@ -165,5 +188,6 @@ npm run backfill:document-signatures --prefix backend
 (`signing.service.ts`) lists the topic files. Document access and version
 writes stay in `modules/documents/` (`documents.signing.ts`, and
 `documents.signatures.ts` for the mark). The web client
-is `frontend/src/app/components/signing/` and the three sections under
+is `frontend/src/app/components/signing/` (`SignLocalFile.tsx` is the
+Signing page) and the three sections under
 `frontend/src/app/components/settings/Signing*.tsx`.

@@ -7,6 +7,7 @@ import {
   MessageSquare,
   Plug,
   Settings,
+  Signature,
   Table2,
   Workflow,
   BookOpenCheck,
@@ -36,6 +37,7 @@ export function ChatSkeuoIcon({
 
 export const IdeSkeuoIcon = lineIcon(FilePenLine, { name: "ide", tone: ICON_TONES.violet });
 export const FolderSkeuoIcon = lineIcon(FolderClosed, { name: "project", tone: ICON_TONES.amber });
+export const SigningSkeuoIcon = lineIcon(Signature, { name: "signing", tone: ICON_TONES.indigo });
 export const LibrarySkeuoIcon = lineIcon(Library, { name: "library", tone: ICON_TONES.emerald });
 export const TabularReviewSkeuoIcon = lineIcon(Table2, { name: "tabular-review", tone: ICON_TONES.teal });
 export const TabularReviewCompleteIcon = lineIcon(Table2, { name: "tabular-review-complete", tone: "text-emerald-600" });

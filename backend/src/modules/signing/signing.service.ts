@@ -5,6 +5,7 @@
 //
 //   signing.settings.ts   — stored certificates, timestamp authority, style
 //   signing.documents.ts  — sign or timestamp a stored document
+//   signing.files.ts      — sign or timestamp a PDF that is not stored
 //   signing.pdf.ts        — the signature field as an incremental PDF update
 //   signing.cms.ts        — the CMS SignedData a PAdES signature carries
 //   signing.tsa.ts        — RFC 3161 timestamp requests
@@ -40,3 +41,10 @@ export type {
     SignedDocumentResult,
     SigningOutput,
 } from "./signing.documents";
+
+export {
+    MAX_UNSAVED_PDF_BYTES,
+    signUnsavedPdf,
+    timestampUnsavedPdf,
+} from "./signing.files";
+export type { SignedFileResult } from "./signing.files";

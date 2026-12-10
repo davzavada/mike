@@ -140,6 +140,29 @@ describe("audit event presentation", () => {
       "Document upload was cancelled.",
     );
   });
+  it("describes a PDF signed without saving it, which has no name to show", () => {
+    const signed: AuditEvent = {
+      ...event,
+      action: "file.signed",
+      title: null,
+      surface: "signing",
+      detail: { certificate_subject: "Jana Nováková", stored: false },
+    };
+    expect(auditAction(signed)).toBe("PDF signed without saving");
+    expect(auditSubject(signed)).toEqual({
+      type: "File",
+      name: "-",
+      context: "Signing",
+    });
+    expect(auditSummary(signed, true)).toBe(
+      "You signed a PDF without saving it.",
+    );
+    expect(
+      auditSummary({ ...signed, action: "file.timestamped" }, false),
+    ).toBe("Alex Chen added a timestamp to a PDF without saving it.");
+    expect(auditDestination(signed)).toBeNull();
+  });
+
   it("keeps zero counts and false values but leaves unknown metadata out of primary details", () => {
     expect(
       auditDetailFields({
