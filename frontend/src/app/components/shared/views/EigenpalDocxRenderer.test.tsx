@@ -9,7 +9,7 @@ const state = vi.hoisted(() => ({
     user: { id: "user-1", email: "reviewer@example.test" } as { id: string; email: string } | null,
     name: "Signed-in reviewer" as string | null,
 }));
-vi.mock("@docx-editor.dev/react", () => ({ DocxEditor: (props: Record<string, unknown>) => { state.props = props; return <div><div className="docx-toolbar" role="toolbar" /><div className="docx-paginated-surface" /><div className="docx-editor__scroll-container" /></div>; } }));
+vi.mock("@docx-editor.dev/react", () => ({ useEditorSnapshot: vi.fn(), DocxEditor: (props: Record<string, unknown>) => { state.props = props; return <div><div className="docx-toolbar" role="toolbar" /><div className="docx-paginated-surface" /><div className="docx-editor__scroll-container" /></div>; } }));
 vi.mock("@docx-editor.dev/fonts", () => ({ packagedFonts: () => ({}) }));
 vi.mock("./DocxReviewPanel", () => ({ DocxReviewPanel: () => null }));
 vi.mock("@/app/contexts/AuthContext", () => ({ useOptionalAuth: () => ({ user: state.user }) }));
