@@ -433,6 +433,13 @@ export function ProjectDocumentsView({ projectId, folderId = null }: Props) {
                 }
                 onOwnerOnlyAction={setOwnerOnlyAction}
                 onAddToAgent={(ids) => workspace.createChat(ids)}
+                // A project file is edited in the workspace, beside the
+                // assistant, where every edit is saved as it is made.
+                onEditDocument={(doc) =>
+                    router.push(
+                        `/projects/${projectId}/assistant/chat?ide=1&open=${encodeURIComponent(doc.id)}`,
+                    )
+                }
                 onAddToReview={(ids) => workspace.openNewReview(ids)}
                 canDo={canDo}
             />

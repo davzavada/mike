@@ -2,6 +2,7 @@
 
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useFetchDocxBytes } from "@/app/hooks/useFetchDocxBytes";
+import { docxEditSession } from "@/app/lib/docxEditSession";
 import { useDocxAutosave } from "@/app/hooks/useDocxAutosave";
 import { DocxRenderBoundary } from "./DocxRenderBoundary";
 import { DocxSaveErrorPopup } from "./DocxSaveErrorPopup";
@@ -90,8 +91,16 @@ function focusHighlights(surface: DocxSurface, props: Props): boolean {
 
 /** DOCX view/edit surface shared by the assistant panel and project IDE. */
 export function DocxView(props: Props) {
+    const [shown, setShown] = useState({ versionId: props.versionId, generation: 0 });
+    if (shown.versionId !== props.versionId) {
+        // The editor's first save moved the document to a new version. A host
+        // catching up with it must not replace the editor and its undo history.
+        const session = props.autosave === false ? null : docxEditSession(props.documentId);
+        const ownSave = !!session && session.version === props.versionId && session.base === shown.versionId;
+        setShown({ versionId: props.versionId, generation: shown.generation + (ownSave ? 0 : 1) });
+    }
     // A different document/version must never briefly display the previous file.
-    return <DocxViewContent key={JSON.stringify([props.documentId, props.versionId, props.displayUrl])} {...props} />;
+    return <DocxViewContent key={JSON.stringify([props.documentId, shown.generation, props.displayUrl])} {...props} />;
 }
 
 /** Manage the mounted document editor and its unsaved-change close guard. */

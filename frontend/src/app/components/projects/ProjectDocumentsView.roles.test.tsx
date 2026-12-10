@@ -21,8 +21,9 @@ vi.mock("@/app/components/documents/DocTable", () => ({
 vi.mock("@/app/components/modals/AddDocumentsModal", () => ({
     AddDocumentsModal: () => null,
 }));
+const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
-    useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+    useRouter: () => ({ push, replace: vi.fn() }),
 }));
 vi.mock("@/app/lib/mikeApi", () => ({
     createProjectFolder: vi.fn(),
@@ -72,6 +73,17 @@ function renderAs(next: ProjectRole | null) {
     role.current = next;
     return render(<ProjectDocumentsView projectId="p1" />);
 }
+
+it("sends Edit on a project file to the workspace with that file open", () => {
+    renderAs("editor");
+    const onEditDocument = docTableProps.current?.onEditDocument as (
+        doc: { id: string },
+    ) => void;
+    onEditDocument({ id: "doc 1" });
+    expect(push).toHaveBeenCalledExactlyOnceWith(
+        "/projects/p1/assistant/chat?ide=1&open=doc%201",
+    );
+});
 
 describe("ProjectDocumentsView folder affordances", () => {
     it("offers folder operations to members", () => {

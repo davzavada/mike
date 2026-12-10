@@ -2,12 +2,13 @@ import { webcrypto, createHash } from "node:crypto";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DOCX_AUTOSAVE_DELAY, useDocxAutosave } from "./useDocxAutosave";
-import { listDocumentVersions, replaceDocumentVersionFile } from "@/app/lib/mikeApi";
+import { listDocumentVersions, replaceDocumentVersionFile, uploadDocumentVersion } from "@/app/lib/mikeApi";
+import { docxEditSession, endDocxEditSession, startDocxEditSession } from "@/app/lib/docxEditSession";
 import { UploadBatchError } from "@mike/client";
 import { invalidateDocxBytes } from "./useFetchDocxBytes";
 
 vi.mock("@/app/lib/mikeApi", () => ({
-    listDocumentVersions: vi.fn(), replaceDocumentVersionFile: vi.fn(),
+    listDocumentVersions: vi.fn(), replaceDocumentVersionFile: vi.fn(), uploadDocumentVersion: vi.fn(),
     MikeApiError: class extends Error {},
 }));
 vi.mock("./useFetchDocxBytes", () => ({ invalidateDocxBytes: vi.fn() }));
@@ -24,9 +25,54 @@ beforeEach(() => {
     vi.clearAllMocks();
     exportDocx.mockResolvedValue(edited);
     vi.mocked(replaceDocumentVersionFile).mockResolvedValue({ id: "v1", version_number: 1, source: "user_upload", created_at: "", filename: "Agreement.docx" });
+    vi.mocked(uploadDocumentVersion).mockResolvedValue({ id: "v2", version_number: 2, source: "user_upload", created_at: "", filename: "Agreement.docx" });
     vi.mocked(listDocumentVersions).mockResolvedValue({ current_version_id: "v1", versions: [] });
+    // Most cases below save into a version this page already created.
+    startDocxEditSession("doc", { base: "v0", version: "v1", versionNumber: 1 });
 });
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); endDocxEditSession("doc"); });
+
+it("saves the first edit of a version as a new version and later edits into that one", async () => {
+    endDocxEditSession("doc");
+    const { result } = renderHook(() => useDocxAutosave(options()));
+    act(() => result.current.markChanged());
+    await act(() => result.current.save());
+    expect(uploadDocumentVersion).toHaveBeenCalledExactlyOnceWith("doc", expect.objectContaining({ name: "Agreement.docx", size: 1 }));
+    expect(replaceDocumentVersionFile).not.toHaveBeenCalled();
+    expect(docxEditSession("doc")).toEqual({ base: "v1", version: "v2", versionNumber: 2 });
+    expect(result.current).toMatchObject({ dirty: false, status: "saved", error: null });
+    expect(invalidateDocxBytes).toHaveBeenCalledWith("doc");
+
+    exportDocx.mockResolvedValue(new Uint8Array([3]).buffer);
+    act(() => result.current.markChanged());
+    await act(() => result.current.save());
+    expect(uploadDocumentVersion).toHaveBeenCalledOnce();
+    expect(replaceDocumentVersionFile).toHaveBeenCalledExactlyOnceWith("doc", "v2", expect.anything(), undefined, { expectedContentSha256: hash(edited), generatePdf: false });
+});
+
+it("resolves an unpinned version before keeping it, and tries the new version again after a failure", async () => {
+    endDocxEditSession("doc");
+    vi.mocked(uploadDocumentVersion).mockRejectedValueOnce(new Error("network"));
+    const { result } = renderHook(() => useDocxAutosave({ ...options(), versionId: null }));
+    act(() => result.current.markChanged());
+    await act(() => result.current.save());
+    expect(result.current).toMatchObject({ dirty: true, status: "error" });
+    expect(docxEditSession("doc")).toBeNull();
+    await act(() => result.current.save());
+    expect(uploadDocumentVersion).toHaveBeenCalledTimes(2);
+    expect(replaceDocumentVersionFile).not.toHaveBeenCalled();
+    expect(docxEditSession("doc")).toMatchObject({ base: "v1", version: "v2" });
+    expect(result.current.dirty).toBe(false);
+});
+
+it("creates the new version when the first edit is flushed by a closing viewer", async () => {
+    endDocxEditSession("doc");
+    const { result, unmount } = renderHook(() => useDocxAutosave(options()));
+    act(() => result.current.markChanged());
+    unmount();
+    await vi.waitFor(() => expect(uploadDocumentVersion).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(docxEditSession("doc")?.version).toBe("v2"));
+});
 
 it("debounces edits, saves the open version with a hash precondition, and evicts cached bytes", async () => {
     const { result } = renderHook(() => useDocxAutosave(options()));

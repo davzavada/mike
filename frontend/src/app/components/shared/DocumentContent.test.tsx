@@ -2,6 +2,7 @@ import { AssistantSidePanel } from "../assistant/AssistantSidePanel";
 import { ProjectDocumentTabs } from "../projects/ProjectDocumentTabs";
 import type { DocumentVersion } from "@/app/lib/mikeApi";
 import {
+    act,
     fireEvent,
     render,
     screen,
@@ -15,12 +16,31 @@ import {
     type EditAnnotation,
 } from "./types";
 import { DocumentContent, type DocumentContentMode } from "./DocumentContent";
+import {
+    docxEditSession,
+    endDocxEditSession,
+    startDocxEditSession,
+} from "@/app/lib/docxEditSession";
 
-const { viewer, resolveEdit, loadVersions } = vi.hoisted(() => ({
+const { viewer, resolveEdit, loadVersions, titleRow } = vi.hoisted(() => ({
     viewer: vi.fn(),
     resolveEdit: vi.fn(),
     loadVersions: vi.fn(),
+    titleRow: vi.fn(),
 }));
+// The real title row, with its props recorded.
+vi.mock("./DocumentTitleRow", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("./DocumentTitleRow")>();
+    return {
+        ...actual,
+        DocumentTitleRow: (
+            props: Parameters<typeof actual.DocumentTitleRow>[0],
+        ) => {
+            titleRow(props);
+            return <actual.DocumentTitleRow {...props} />;
+        },
+    };
+});
 vi.mock("./views/DocxView", () => ({
     DocxView: (props: unknown) => {
         viewer(props);
@@ -122,7 +142,31 @@ beforeEach(() => {
     vi.clearAllMocks();
     Element.prototype.scrollIntoView = vi.fn();
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+    vi.unstubAllGlobals();
+    endDocxEditSession("doc");
+});
+
+it("follows a version the editor created from the one the host still names, until a version is chosen", async () => {
+    const onVersionChange = vi.fn();
+    const view = (
+        <DocumentContent
+            canEdit
+            document={{ ...panelDocumentFromCitation(citation), version_id: "v1", version_number: 1 }}
+            mode={{ kind: "document" }}
+            onVersionChange={onVersionChange}
+        />
+    );
+    render(view);
+    expect(viewerProps().versionId).toBe("v1");
+    act(() => startDocxEditSession("doc", { base: "v1", version: "v2", versionNumber: 2 }));
+    expect(viewerProps().versionId).toBe("v2");
+    const picked = { id: "v1", version_number: 1 } as DocumentVersion;
+    act(() => titleRow.mock.calls.at(-1)![0].onVersionChange(picked));
+    expect(onVersionChange).toHaveBeenCalledExactlyOnceWith(picked);
+    expect(viewerProps().versionId).toBe("v1");
+    expect(docxEditSession("doc")).toBeNull();
+});
 
 describe.each(["assistant", "project"] as const)(
     "%s shared content",

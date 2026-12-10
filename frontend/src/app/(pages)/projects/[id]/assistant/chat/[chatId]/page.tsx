@@ -87,6 +87,7 @@ import {
     type ProjectDocumentAnnotation,
 } from "@/app/components/projects/ProjectDocumentPanels";
 import { useProjectDocumentRefresh } from "@/app/hooks/useProjectDocumentRefresh";
+import { subscribeDocxEditSessions } from "@/app/lib/docxEditSession";
 import { invalidateDocxBytes } from "@/app/hooks/useFetchDocxBytes";
 import { reorderTabs } from "@/app/lib/reorderTabs";
 import { AddDocumentsModal } from "@/app/components/modals/AddDocumentsModal";
@@ -593,6 +594,12 @@ export default function ProjectAssistantChatPage({ params }: Props) {
         };
     }, [projectId]);
     useProjectDocumentRefresh(refreshProject, activeTabId);
+    // An edit saved as a new version changes the file list and the version
+    // the open tab is on; pick both up without waiting for the next check.
+    useEffect(
+        () => subscribeDocxEditSessions(() => void refreshProject()),
+        [refreshProject],
+    );
 
     useEffect(() => {
         let cancelled = false;
@@ -699,6 +706,36 @@ export default function ProjectAssistantChatPage({ params }: Props) {
         }
         handleDocClick(doc);
     };
+
+    // "Edit" on a project file opens this page with `?open=<id>`: show that
+    // document in the viewer once, then drop the parameter so a reload or the
+    // back button does not open it again.
+    const handledOpenParamRef = useRef(false);
+    useEffect(() => {
+        if (!projectLoaded || handledOpenParamRef.current) return;
+        handledOpenParamRef.current = true;
+        const url = new URL(window.location.href);
+        const id = url.searchParams.get("open");
+        if (!id) return;
+        url.searchParams.delete("open");
+        window.history.replaceState(
+            window.history.state,
+            "",
+            `${url.pathname}${url.search}${url.hash}`,
+        );
+        const known = project?.documents?.find((document) => document.id === id);
+        void (known ? Promise.resolve(known) : getDocument(id)).then(
+            handlePreviewDoc,
+            () =>
+                setChatActionError({
+                    title: "File could not be opened",
+                    message:
+                        "The file could not be opened. Open it again from the file list.",
+                }),
+        );
+        // Runs once, when the project has loaded; `project` is read then.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [projectLoaded]);
 
     const closeViewerPopup = () => {
         documentViewers.requestClose(
