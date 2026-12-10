@@ -1944,7 +1944,6 @@
  "Only the chat's creator or a project editor can stop this response.": "Tuto odpověď může zastavit jen autor chatu nebo editor projektu.",
  "Only the people you share this {1} with can open it.": "Tuto položku ({1}) mohou otevřít jen lidé, se kterými ji sdílíte.",
  "Only the person who created this review can move it to another project.": "Tuto revizi může přesunout do jiného projektu jen ten, kdo ji vytvořil.",
- "Only the person who locked this document, the person who uploaded it or a project owner can unlock it.": "Dokument může odemknout jen ten, kdo ho zamkl, ten, kdo ho nahrál, nebo vlastník projektu.",
  "Only the person who started this chat can add it to a project.": "Do projektu může chat přidat jen ten, kdo ho založil.",
  "Only the person who uploaded this document can delete it": "Tento dokument může smazat jen ten, kdo ho nahrál",
  "Only the person who uploaded this document can delete its versions": "Verze tohoto dokumentu může smazat jen ten, kdo ho nahrál",

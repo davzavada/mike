@@ -15,7 +15,7 @@ vi.mock("../documents.access", () => ({
 }));
 vi.mock("../../../lib/audit", () => ({ recordAudit: mocks.recordAudit }));
 
-import { DOCUMENT_UNLOCK_FORBIDDEN, setDocumentLock } from "../documents.lock";
+import { setDocumentLock } from "../documents.lock";
 
 const LOCKED_AT = "2026-12-10T10:00:00.000Z";
 
@@ -121,28 +121,25 @@ describe("setDocumentLock", () => {
         );
     });
 
-    it("refuses another editor who wants to unlock it", async () => {
+    it("lets another editor unlock a document someone else locked", async () => {
         const { db, row } = setup({ locked_at: LOCKED_AT, locked_by: "someone" });
+        expect(await call(db, false)).toMatchObject({
+            ok: true,
+            data: { locked_at: null, locked_by: null },
+        });
+        expect(row.locked_at).toBeNull();
+    });
+
+    it("refuses a viewer who wants to unlock it", async () => {
+        const { db, row } = setup(
+            { locked_at: LOCKED_AT, locked_by: "someone" },
+            { projectRole: "viewer" },
+        );
         expect(await call(db, false)).toEqual({
             ok: false,
             kind: "forbidden",
-            detail: DOCUMENT_UNLOCK_FORBIDDEN,
+            detail: DOCUMENT_EDIT_FORBIDDEN,
         });
         expect(row.locked_at).toBe(LOCKED_AT);
-    });
-
-    it.each([
-        ["the uploader", { isCreator: true }],
-        ["a project owner", { projectRole: "owner" as const }],
-    ])("lets %s unlock a document someone else locked", async (_who, caller) => {
-        const { db, row } = setup(
-            { locked_at: LOCKED_AT, locked_by: "someone" },
-            caller,
-        );
-        expect(await call(db, false)).toMatchObject({
-            ok: true,
-            data: { locked_at: null },
-        });
-        expect(row.locked_at).toBeNull();
     });
 });

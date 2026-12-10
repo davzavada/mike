@@ -17,9 +17,6 @@ import {
 import { ensureDocumentAccess } from "./documents.access";
 import type { Db } from "./documents.shared";
 
-export const DOCUMENT_UNLOCK_FORBIDDEN =
-    "Only the person who locked this document, the person who uploaded it or a project owner can unlock it.";
-
 export type DocumentLock = {
     id: string;
     locked_at: string | null;
@@ -40,9 +37,9 @@ type LockRow = {
 /**
  * Lock or unlock a document.
  *
- * Anyone who may edit the document may lock it. Unlocking is narrower, so a
- * lock means something among colleagues with the same role: the person who
- * locked it, the person who uploaded it, or an Owner of where it lives.
+ * Anyone who may edit the document may lock it, and anyone who may edit it
+ * may unlock it again: the lock guards against a change nobody meant to
+ * make, not against a colleague. Who did either is in the audit history.
  * Setting the state it already has succeeds and changes nothing.
  */
 export async function setDocumentLock(
@@ -78,14 +75,6 @@ export async function setDocumentLock(
         locked_by: doc.locked_by ?? null,
     };
     if (!!doc.locked_at === args.locked) return ok(current);
-
-    if (
-        !args.locked &&
-        doc.locked_by !== args.userId &&
-        !access.isCreator &&
-        !can(access.projectRole, "access.manage")
-    )
-        return failure("forbidden", DOCUMENT_UNLOCK_FORBIDDEN);
 
     // `updated_at` stays as it is: locking is not a change to the document,
     // and the file list sorts by it.
