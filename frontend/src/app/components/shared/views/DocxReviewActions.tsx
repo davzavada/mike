@@ -5,17 +5,32 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, MessageSquare, Pencil, Reply, Trash2, X } from "lucide-react";
+import {
+    Check,
+    CheckCheck,
+    ListX,
+    MessageSquare,
+    Pencil,
+    Reply,
+    Trash2,
+    X,
+} from "lucide-react";
 import type { Editor } from "@docx-editor.dev/core/contracts/editor";
 import { useEditorSnapshot } from "@docx-editor.dev/react";
 import {
     Dropdown,
     DropdownContent,
     DropdownItem,
+    DropdownSeparator,
     DropdownTrigger,
 } from "@mike/ui";
 import { WarningPopup } from "@/app/components/popups/WarningPopup";
 import { docxCommentEditable } from "./docxCommentEditing";
+import {
+    docxCanResolveChanges,
+    resolveAllDocxChanges,
+    type ResolveAllAction,
+} from "./docxResolveAll";
 import {
     docxCommentBandAt,
     docxHighlightedComment,
@@ -182,6 +197,12 @@ export function DocxReviewActions({
             setError("This action could not be applied. Please try again.");
         }
     };
+    const cannotResolveAll = !docxCanResolveChanges(editor);
+    const runAll = (action: ResolveAllAction) => {
+        if (cannotResolveAll) return;
+        const problem = resolveAllDocxChanges(editor, action);
+        if (problem) setError(problem);
+    };
     return (
         <>
             <Dropdown
@@ -305,6 +326,21 @@ export function DocxReviewActions({
                             >
                                 <X className="h-3.5 w-3.5" />
                                 Reject tracked change
+                            </DropdownItem>
+                            <DropdownSeparator />
+                            <DropdownItem
+                                disabled={cannotResolveAll}
+                                onSelect={() => runAll("accept")}
+                            >
+                                <CheckCheck className="h-3.5 w-3.5" />
+                                Accept all changes
+                            </DropdownItem>
+                            <DropdownItem
+                                disabled={cannotResolveAll}
+                                onSelect={() => runAll("reject")}
+                            >
+                                <ListX className="h-3.5 w-3.5" />
+                                Reject all changes
                             </DropdownItem>
                         </>
                     )}
