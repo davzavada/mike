@@ -2524,6 +2524,8 @@ describe("thin endpoint wrappers", () => {
         show_reason: false,
         show_location: false,
         show_issuer: false,
+        default_reason: "",
+        default_location: "",
         custom_text: "",
         border: true,
         background: false,

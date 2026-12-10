@@ -16,6 +16,7 @@ import {
 import type { Db } from "../../lib/supabase";
 import {
     DEFAULT_SIGNATURE_STYLE,
+    MAX_SIGNATURE_NOTE_LENGTH,
     type SignatureLayout,
     type SignatureStyle,
 } from "./signing.appearance";
@@ -121,6 +122,15 @@ export function normalizeStyle(value: unknown): SignatureStyle {
         typeof input[key] === "boolean"
             ? (input[key] as boolean)
             : (DEFAULT_SIGNATURE_STYLE[key] as boolean);
+    // One line, cut to what a signature may carry, as the sign request is.
+    const note = (key: "default_reason" | "default_location") =>
+        typeof input[key] === "string"
+            ? (input[key] as string)
+                  .replace(/\s+/g, " ")
+                  .trim()
+                  .slice(0, MAX_SIGNATURE_NOTE_LENGTH)
+                  .trimEnd()
+            : "";
     const size = Number(input.font_size);
     return {
         layout: LAYOUTS.includes(input.layout as SignatureLayout)
@@ -133,6 +143,8 @@ export function normalizeStyle(value: unknown): SignatureStyle {
         show_reason: flag("show_reason"),
         show_location: flag("show_location"),
         show_issuer: flag("show_issuer"),
+        default_reason: note("default_reason"),
+        default_location: note("default_location"),
         custom_text:
             typeof input.custom_text === "string"
                 ? input.custom_text

@@ -5011,6 +5011,9 @@ export interface SignatureStyle {
     show_reason: boolean;
     show_location: boolean;
     show_issuer: boolean;
+    /** What the Sign dialog starts with while the line is shown; "" for none. */
+    default_reason: string;
+    default_location: string;
     custom_text: string;
     border: boolean;
     background: boolean;

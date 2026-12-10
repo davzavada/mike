@@ -650,8 +650,12 @@ export async function previewAppearance(
                     (certificate?.issuer_name as string | undefined) ?? SAMPLE_ISSUER,
                 signingTime: new Date(),
                 timeZone: normalizeTimeZone(input.timeZone) ?? "Europe/Prague",
-                reason: style.language === "cs" ? "Souhlasím s obsahem" : "I approve this document",
-                location: "Praha",
+                // The person's own defaults when there are any, so the
+                // preview shows the lines as they will usually read.
+                reason:
+                    style.default_reason ||
+                    (style.language === "cs" ? "Souhlasím s obsahem" : "I approve this document"),
+                location: style.default_location || "Praha",
                 image,
             },
             width,

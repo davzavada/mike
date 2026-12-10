@@ -12,7 +12,7 @@ import {
 } from "@/app/lib/mikeApi";
 import { showToast } from "@/app/components/ui/toast";
 import { SignDocumentModal } from "./SignDocumentModal";
-import { apiError, certificate, settings } from "./__tests__/signingTestKit";
+import { STYLE, apiError, certificate, settings } from "./__tests__/signingTestKit";
 
 // The Sign dialog given a file from the person's computer instead of a
 // stored document: it must not ask the server about any document, and the
@@ -99,6 +99,31 @@ describe("SignDocumentModal with a file from the computer", () => {
         );
         expect(getDocumentSigningState).not.toHaveBeenCalled();
         expect(getDocumentPdfForSigning).not.toHaveBeenCalled();
+    });
+
+    it("signs a file with the saved reason and place when nothing else is typed", async () => {
+        vi.mocked(signUnsavedPdf).mockResolvedValue(SIGNED);
+        setup({
+            settings: settings({
+                certificates: [certificate({ password_stored: true })],
+                style: {
+                    ...STYLE,
+                    show_reason: true,
+                    show_location: true,
+                    default_reason: "Souhlasím s obsahem",
+                    default_location: "Praha",
+                },
+            }),
+        });
+        await ready();
+
+        fireEvent.click(signButton());
+
+        await waitFor(() => expect(signUnsavedPdf).toHaveBeenCalled());
+        expect(vi.mocked(signUnsavedPdf).mock.calls[0][0]).toMatchObject({
+            reason: "Souhlasím s obsahem",
+            location: "Praha",
+        });
     });
 
     it("signs the file and hands the signed bytes back, storing nothing", async () => {

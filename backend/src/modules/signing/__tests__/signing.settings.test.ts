@@ -332,6 +332,21 @@ describe("normalizeStyle", () => {
         });
     });
 
+    it("keeps a default reason and place as one line, no longer than a signature carries", () => {
+        expect(
+            normalizeStyle({
+                default_reason: "  Souhlasím\ns obsahem  ",
+                default_location: `${"P".repeat(199)} raha`,
+            }),
+        ).toMatchObject({
+            default_reason: "Souhlasím s obsahem",
+            default_location: "P".repeat(199),
+        });
+        expect(
+            normalizeStyle({ default_reason: 7, default_location: null }),
+        ).toMatchObject({ default_reason: "", default_location: "" });
+    });
+
     it("keeps valid choices", () => {
         expect(
             normalizeStyle({

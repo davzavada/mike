@@ -15,6 +15,7 @@ import { requireAuth, requireMfaIfEnrolled } from "../../middleware/auth";
 import { asyncRoute, routerErrorHandler } from "../../middleware/asyncRoute";
 import {
     MAX_PKCS12_BYTES,
+    MAX_SIGNATURE_NOTE_LENGTH,
     MAX_UNSAVED_PDF_BYTES,
     addCertificate,
     getDocumentPdfForSigning,
@@ -103,8 +104,8 @@ const signOptionsShape = {
         .strict()
         .nullable()
         .optional(),
-    reason: z.string().max(200).nullable().optional(),
-    location: z.string().max(200).nullable().optional(),
+    reason: z.string().max(MAX_SIGNATURE_NOTE_LENGTH).nullable().optional(),
+    location: z.string().max(MAX_SIGNATURE_NOTE_LENGTH).nullable().optional(),
     time_zone: z.string().max(64).nullable().optional(),
 };
 const signBodySchema = z.object({ ...signOptionsShape, output }).strict();
