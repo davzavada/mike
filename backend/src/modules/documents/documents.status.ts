@@ -27,7 +27,9 @@ export async function getDocumentStatuses(db: Db, args: {
             const visible = rows.flatMap((doc, i) => {
                 const access = verdicts[i];
                 if (!access.ok) return [];
-                const editable = canManageDocument(access, doc);
+                const editable =
+                    canManageDocument(access, doc) &&
+                    !(doc as { locked_at?: string | null }).locked_at;
                 return [{ ...doc, can_edit: editable, can_delete: editable }];
             });
             await attachLatestVersionNumbers(db, visible);

@@ -28,6 +28,10 @@ import {
   updateDocumentVersion,
 } from "./documents.lifecycle";
 
+/** What the assistant is told about a locked document, with its way forward. */
+const DOCUMENT_LOCKED_FOR_ASSISTANT =
+  "This document is locked against changes and cannot be edited. Tell the user it is locked. If they want an edited version, use replicate_document to make an editable copy and edit the copy.";
+
 /**
  * Resolve the current .docx bytes for a document, preferring the active
  * tracked-changes version if one exists, else the original upload.
@@ -103,7 +107,7 @@ export async function applyTrackedEditsToDocument(params: {
 
   const { data: doc } = await db
     .from("documents")
-    .select("id, user_id, project_id, org_id, workflow_id")
+    .select("id, user_id, project_id, org_id, workflow_id, locked_at")
     .eq("id", documentId)
     .single();
   if (!doc) return { ok: false, error: "Document not found." };
@@ -133,6 +137,10 @@ export async function applyTrackedEditsToDocument(params: {
       error:
         "You do not have permission to edit this document. Use replicate_document to make an editable copy instead.",
     };
+  // A locked document takes no edits, not even into a draft: the lock is how
+  // a person says the file must stay exactly as it is.
+  if ((doc as { locked_at?: string | null }).locked_at)
+    return { ok: false, error: DOCUMENT_LOCKED_FOR_ASSISTANT };
 
   // With drafts, further edits build on the open draft's bytes, not on the
   // active version the draft started from.

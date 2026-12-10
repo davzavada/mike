@@ -90,3 +90,19 @@ export const DOCS_ORGANIZE_FORBIDDEN =
  */
 export const DOCUMENT_EDIT_FORBIDDEN =
   "You do not have permission to edit content in this project.";
+
+/**
+ * A locked document (documents.locked_at) is read-only for everybody until
+ * somebody unlocks it. Every write that would change it answers with this,
+ * after the role check: the caller may edit here, just not this file now.
+ */
+export const DOCUMENT_LOCKED =
+  "This document is locked. Unlock it before changing it.";
+
+/** Deleting a folder would delete the locked document inside it. */
+export const FOLDER_HAS_LOCKED_DOCUMENTS =
+  "This folder contains a locked document. Unlock it before deleting the folder.";
+
+/** A bulk delete with a locked document in it deletes nothing. */
+export const SELECTION_HAS_LOCKED_DOCUMENTS =
+  "The selection contains a locked document. Unlock it or leave it out, then delete again.";

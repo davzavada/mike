@@ -17,6 +17,7 @@ import {
   ensureDocAccess,
   resolveStandaloneOrgId,
 } from "../../lib/access";
+import { DOCUMENT_LOCKED } from "../../lib/permissions";
 import type { Db } from "../../lib/supabase";
 import type { ParsedUploadSessionRequest } from "./uploads.manifest";
 import {
@@ -147,7 +148,7 @@ export async function validateDestinationAccess(
     const documentId = destination.document_id as string;
     const { data: document, error } = await db
       .from("documents")
-      .select("id, user_id, project_id, org_id, workflow_id")
+      .select("id, user_id, project_id, org_id, workflow_id, locked_at")
       .eq("id", documentId)
       .maybeSingle();
     if (error) return internalFailure(error);
@@ -175,6 +176,8 @@ export async function validateDestinationAccess(
       return failure(403, {
         detail: "You do not have permission to replace this version.",
       });
+    // A locked document takes neither a new version nor a replaced one.
+    if (document.locked_at) return failure(403, { detail: DOCUMENT_LOCKED });
     if (manifest.purpose === "document_version_create") return { ok: true };
 
     const { data: version, error: versionError } = await db

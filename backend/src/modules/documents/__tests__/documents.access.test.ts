@@ -22,6 +22,21 @@ describe("document detail permissions", () => {
   });
 });
 
+describe("a locked document", () => {
+  it("reads as not editable and not deletable, even for its owner", async () => {
+    vi.mocked(ensureDocAccess).mockResolvedValue({ ok: true, projectRole: "owner", isCreator: true, orgRole: null });
+    const fake = scriptedDb([{ table: "documents", data: { id: "doc", user_id: "user", project_id: "project", workflow_id: null, locked_at: "2026-12-10T10:00:00.000Z" } }]);
+    expect(await getDocument("doc", "user", undefined, fake.db)).toMatchObject({ ok: true, doc: { can_edit: false, can_delete: false } });
+    fake.done();
+  });
+  it("is not deleted, even by its owner", async () => {
+    vi.mocked(ensureDocAccess).mockResolvedValue({ ok: true, projectRole: "owner", isCreator: true, orgRole: null });
+    const fake = scriptedDb([{ table: "documents", data: { id: "doc", user_id: "user", project_id: "project", workflow_id: null, locked_at: "2026-12-10T10:00:00.000Z" } }]);
+    expect(await deleteDocument("doc", "user", fake.db)).toEqual({ ok: false, kind: "forbidden", detail: "This document is locked. Unlock it before changing it." });
+    fake.done();
+  });
+});
+
 describe("document deletion permissions", () => {
   it("refuses a creator whose project role was reduced to viewer", async () => {
     vi.mocked(ensureDocAccess).mockResolvedValue({ ok: true, projectRole: "viewer", isCreator: true, orgRole: null });

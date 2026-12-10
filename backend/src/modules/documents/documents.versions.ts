@@ -22,7 +22,11 @@ import { convertedPdfKey, docxToPdf } from "../../lib/convert";
 import { enqueueConversion } from "../../lib/queue/conversionQueue";
 import { contentSha256, loadActiveVersion } from "../../lib/documentVersions";
 import { creatorScopedAllowed } from "../../lib/access";
-import { can, DOCUMENT_EDIT_FORBIDDEN } from "../../lib/permissions";
+import {
+    can,
+    DOCUMENT_EDIT_FORBIDDEN,
+    DOCUMENT_LOCKED,
+} from "../../lib/permissions";
 import {
     documentSuffix,
     shouldConvertToPdf,
@@ -139,6 +143,12 @@ export async function createVersionFromDocument(
             ok: false,
             kind: "target_forbidden",
             detail: DOCUMENT_EDIT_FORBIDDEN,
+        };
+    if (targetAccess.doc.locked_at)
+        return {
+            ok: false,
+            kind: "target_forbidden",
+            detail: DOCUMENT_LOCKED,
         };
     const targetDoc = targetAccess.doc;
 
@@ -374,6 +384,8 @@ export async function renameVersion(
     if (!access.ok) return { ok: false, detail: "Document not found" };
     if (!can(access.projectRole, "content.edit"))
         return { ok: false, status: 403, detail: DOCUMENT_EDIT_FORBIDDEN };
+    if (access.doc.locked_at)
+        return { ok: false, status: 403, detail: DOCUMENT_LOCKED };
 
     const filename =
         typeof rawFilename === "string" && rawFilename.trim()
@@ -427,7 +439,7 @@ export async function deleteVersion(
         userEmail,
         db,
         {
-            select: "id, user_id, project_id, org_id, workflow_id, current_version_id",
+            select: "id, user_id, project_id, org_id, workflow_id, current_version_id, locked_at",
         },
     );
     // Deleting a version is creator-scoped (with the admin heir once the
@@ -452,6 +464,12 @@ export async function deleteVersion(
             ok: false,
             kind: "version_forbidden",
             detail: "You do not have permission to delete this version.",
+        };
+    if (access.doc.locked_at)
+        return {
+            ok: false,
+            kind: "version_forbidden",
+            detail: DOCUMENT_LOCKED,
         };
     const keys = await captureInlineDocumentCleanup(db, {
         versionIds: [versionId],

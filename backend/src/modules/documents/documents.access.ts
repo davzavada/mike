@@ -6,8 +6,9 @@ import {
     attachLatestVersionNumbers,
 } from "../../lib/documentVersions";
 import { creatorScopedAllowed, ensureDocAccess } from "../../lib/access";
-import { can, type ProjectRole } from "../../lib/permissions";
+import { can, DOCUMENT_LOCKED, type ProjectRole } from "../../lib/permissions";
 import { deleteDocumentAndVersionFiles, type Db } from "./documents.shared";
+
 
 type DocRow = {
     id: string;
@@ -23,6 +24,8 @@ type DocRow = {
     workflow_id?: string | null;
     current_version_id?: string | null;
     archived_at?: string | null;
+    /** Set while the document is locked against changes (documents.lock). */
+    locked_at?: string | null;
 };
 
 /**
@@ -46,7 +49,7 @@ export async function ensureDocumentAccess(
 > {
     const { data: doc, error } = await db
         .from("documents")
-        .select(opts.select ?? "id, user_id, project_id, org_id, workflow_id")
+        .select(opts.select ?? "id, user_id, project_id, org_id, workflow_id, locked_at")
         .eq("id", documentId)
         .single();
     if (error && error.code !== "PGRST116")
@@ -110,7 +113,9 @@ export async function getDocument(
     }[];
     await attachLatestVersionNumbers(db, docs);
     await attachActiveVersionPaths(db, docs);
-    const canReplace = canManageDocument(access, access.doc);
+    // A locked document is read-only for everybody until it is unlocked.
+    const canReplace =
+        canManageDocument(access, access.doc) && !access.doc.locked_at;
     return { ok: true, doc: {
         ...docs[0],
         can_edit: canReplace,
@@ -140,7 +145,7 @@ export async function deleteDocument(
 > {
     const { data: doc } = await db
         .from("documents")
-        .select("id, user_id, project_id, org_id, workflow_id")
+        .select("id, user_id, project_id, org_id, workflow_id, locked_at")
         .eq("id", documentId)
         .single();
     if (!doc) return { ok: false };
@@ -152,6 +157,8 @@ export async function deleteDocument(
             kind: "forbidden",
             detail: "You do not have permission to delete this document.",
         };
+    if ((doc as DocRow).locked_at)
+        return { ok: false, kind: "forbidden", detail: DOCUMENT_LOCKED };
 
     const result = await deleteDocumentAndVersionFiles(db, documentId);
     if (result.error) return { ok: false, error: result.error };

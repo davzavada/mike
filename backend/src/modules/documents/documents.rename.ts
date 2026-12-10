@@ -2,7 +2,11 @@
 // to BOTH document queries; an id alone never authorizes a mutation.
 import type { Db } from "../../lib/supabase";
 import { checkProjectAccess } from "../../lib/access";
-import { can, DOCS_ORGANIZE_FORBIDDEN } from "../../lib/permissions";
+import {
+  can,
+  DOCS_ORGANIZE_FORBIDDEN,
+  DOCUMENT_LOCKED,
+} from "../../lib/permissions";
 import {
   failure,
   internalFailure,
@@ -35,7 +39,7 @@ function scopedDocumentQuery(db: Db, args: RenameArgs, touch = false) {
   let query = (
     touch
       ? db.from("documents").update({ updated_at: new Date().toISOString() })
-      : db.from("documents").select("id, current_version_id")
+      : db.from("documents").select("id, current_version_id, locked_at")
   ).eq("id", args.documentId);
   if (args.scope.kind === "project") {
     return query.eq("project_id", args.scope.projectId);
@@ -65,9 +69,14 @@ export async function renameDocument(
   }
   const { data } = await scopedDocumentQuery(db, args).single();
   // The query builder handles both select and update operations.
-  const doc = data as { id: string; current_version_id?: string | null } | null;
+  const doc = data as {
+    id: string;
+    current_version_id?: string | null;
+    locked_at?: string | null;
+  } | null;
   if (!doc?.current_version_id)
     return failure("not_found", "Document not found");
+  if (doc.locked_at) return failure("forbidden", DOCUMENT_LOCKED);
 
   const active = await db
     .from("document_versions")

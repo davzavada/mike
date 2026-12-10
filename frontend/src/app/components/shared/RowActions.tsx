@@ -11,6 +11,8 @@ import {
     Hash,
     History,
     Loader2,
+    Lock,
+    LockOpen,
     MessageSquare,
     Pencil,
     Plus,
@@ -68,6 +70,13 @@ interface Props {
     onRemoveFromFolder?: () => void;
     onShowAllVersions?: () => void;
     onUploadNewVersion?: () => void;
+    /**
+     * Locks the row's document against changes, or unlocks it when `locked`.
+     * A locked row still offers Edit, Upload new version, Rename and Delete,
+     * disabled: the menu keeps its shape and shows what the lock holds back.
+     */
+    onToggleLock?: () => void;
+    locked?: boolean;
     onNewSubfolder?: () => void;
     /**
      * Offered but refused: the caller's role cannot organize folders here.
@@ -119,6 +128,8 @@ export function RowActionMenuItems({
     onRemoveFromFolder,
     onShowAllVersions,
     onUploadNewVersion,
+    onToggleLock,
+    locked = false,
     onNewSubfolder,
     newSubfolderDisabled = false,
     deleting,
@@ -186,13 +197,13 @@ export function RowActionMenuItems({
                 </DropdownItem>
             )}
             {onEdit && (
-                <DropdownItem onSelect={run(onEdit)}>
+                <DropdownItem disabled={locked} onSelect={run(onEdit)}>
                     <SquarePen className="h-3.5 w-3.5" />
                     Edit
                 </DropdownItem>
             )}
             {onUploadNewVersion && (
-                <DropdownItem onSelect={run(onUploadNewVersion)}>
+                <DropdownItem disabled={locked} onSelect={run(onUploadNewVersion)}>
                     <Upload className="h-3.5 w-3.5" />
                     {uploadNewVersionLabel}
                 </DropdownItem>
@@ -230,7 +241,7 @@ export function RowActionMenuItems({
                 </DropdownItem>
             )}
             {onRename && (
-                <DropdownItem onSelect={run(onRename)}>
+                <DropdownItem disabled={locked} onSelect={run(onRename)}>
                     <Pencil className="h-3.5 w-3.5" />
                     {renameLabel}
                 </DropdownItem>
@@ -257,6 +268,16 @@ export function RowActionMenuItems({
                 <DropdownItem onSelect={run(onSign)}>
                     <Signature className="h-3.5 w-3.5" />
                     Sign
+                </DropdownItem>
+            )}
+            {onToggleLock && (
+                <DropdownItem onSelect={run(onToggleLock)}>
+                    {locked ? (
+                        <LockOpen className="h-3.5 w-3.5" />
+                    ) : (
+                        <Lock className="h-3.5 w-3.5" />
+                    )}
+                    {locked ? "Unlock" : "Lock"}
                 </DropdownItem>
             )}
             {onShowAllVersions && (
@@ -292,7 +313,7 @@ export function RowActionMenuItems({
             {onDelete && (
                 <DropdownItem
                     variant="destructive"
-                    disabled={deleting || deleteDisabled}
+                    disabled={deleting || deleteDisabled || locked}
                     onSelect={run(() => { void runDelete(); })}
                 >
                     <Trash2 className="h-3.5 w-3.5" />

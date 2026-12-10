@@ -10,6 +10,8 @@ import {
     Eye,
     FilePlus2,
     Loader2,
+    Lock,
+    LockOpen,
     Pencil,
     Plus,
     Save,
@@ -22,6 +24,7 @@ import { ConfirmPopup } from "@/app/components/popups/ConfirmPopup";
 import { DeleteVersionConfirm } from "./DeleteVersionConfirm";
 import { FileTypeIcon } from "@/app/components/shared/FileTypeIcon";
 import { DocumentPaneTitle } from "@/app/components/shared/DocumentPaneTitle";
+import { LockedMark } from "@/app/components/shared/LockedMark";
 import { PdfView } from "@/app/components/shared/views/PdfView";
 import { DocxView } from "@/app/components/shared/views/DocxView";
 import type { DocxSaveState } from "@/app/components/shared/views/DocxRenderer.types";
@@ -115,6 +118,12 @@ interface DocumentSidePanelProps {
     startEditing?: boolean;
     /** Edit the Word document somewhere else instead of in this popup. */
     onEdit?: (doc: Document) => void;
+    /**
+     * Locks the document against changes, or unlocks it. Without it the
+     * padlock button is not offered; a locked document is read-only here
+     * either way.
+     */
+    onToggleLock?: (doc: Document) => void;
 }
 
 export function DocumentSidePanel({
@@ -143,6 +152,7 @@ export function DocumentSidePanel({
     onSign,
     startEditing = false,
     onEdit,
+    onToggleLock,
 }: DocumentSidePanelProps) {
     const [mounted, setMounted] = useState(false);
     const [uploading, setUploading] = useState(false);
@@ -378,12 +388,15 @@ export function DocumentSidePanel({
         replaceFileType === "pdf" ? ".pdf" : ".docx,.doc";
     const ownerLabel =
         doc.owner_display_name?.trim() || doc.owner_email?.trim() || "—";
+    // A locked document is read-only here until somebody unlocks it.
+    const locked = !!doc.locked_at;
     // Only a stored .docx can be edited; a .doc is shown through a conversion.
-    const canEditDocx =
+    const editableDocx =
         !readOnly &&
         !displayUrl &&
         selectedViewType === "docx" &&
         /\.docx$/i.test(selectedFilename);
+    const canEditDocx = editableDocx && !locked;
     // The viewer remounts once the version list names the version on screen,
     // so editing waits for it rather than lose what was typed before.
     const editingDocx = editing && canEditDocx && selectedVersionId != null;
@@ -841,7 +854,8 @@ export function DocumentSidePanel({
                                 <div className="min-w-0 flex-1 truncate text-xs leading-6 text-gray-800">
                                     {selectedFilename}
                                 </div>
-                                {selectedVersionId && !readOnly && (
+                                <LockedMark lockedAt={doc.locked_at} />
+                                {selectedVersionId && !readOnly && !locked && (
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -1067,6 +1081,7 @@ export function DocumentSidePanel({
                                                                         );
                                                                     }}
                                                                     disabled={
+                                                                        locked ||
                                                                         replacingVersionId !=
                                                                             null ||
                                                                         deletingVersionId !=
@@ -1111,6 +1126,7 @@ export function DocumentSidePanel({
                                                                         );
                                                                     }}
                                                                     disabled={
+                                                                        locked ||
                                                                         (canDelete &&
                                                                             activeVersionCount <=
                                                                                 1) ||
@@ -1246,9 +1262,9 @@ export function DocumentSidePanel({
                                 </>
                             ) : (
                                 <>
-                                    {(canEditDocx || onSign) && (
+                                    {(editableDocx || onSign) && (
                                         <div className={FOOTER_ROW_CLASS}>
-                                            {canEditDocx && (
+                                            {editableDocx && (
                                                 <PillButtonUI
                                                     tone="white"
                                                     size="normal"
@@ -1261,8 +1277,9 @@ export function DocumentSidePanel({
                                                             : setEditing(true)
                                                     }
                                                     disabled={
+                                                        locked ||
                                                         selectedVersionId ==
-                                                        null
+                                                            null
                                                     }
                                                 >
                                                     <SquarePen className="h-3.5 w-3.5 shrink-0" />
@@ -1290,7 +1307,7 @@ export function DocumentSidePanel({
                                             size="normal"
                                             aria-label="Delete"
                                             onClick={requestDeleteDocument}
-                                            disabled={deletingDocument}
+                                            disabled={deletingDocument || locked}
                                             loading={deletingDocument}
                                             className={cn(
                                                 "w-8 shrink-0 px-0 text-red-600 has-[svg]:pl-0",
@@ -1298,9 +1315,11 @@ export function DocumentSidePanel({
                                                     "cursor-not-allowed opacity-45 active:scale-100",
                                             )}
                                             title={
-                                                canDelete
-                                                    ? "Delete document"
-                                                    : "Only the person who uploaded this document can delete it"
+                                                locked
+                                                    ? "Unlock the document to delete it"
+                                                    : canDelete
+                                                      ? "Delete document"
+                                                      : "Only the person who uploaded this document can delete it"
                                             }
                                         >
                                             <Trash2
@@ -1308,6 +1327,35 @@ export function DocumentSidePanel({
                                                 className="h-3.5 w-3.5 shrink-0"
                                             />
                                         </PillButtonUI>
+                                        {onToggleLock && (
+                                            <PillButtonUI
+                                                tone="white"
+                                                size="normal"
+                                                aria-label={
+                                                    locked ? "Unlock" : "Lock"
+                                                }
+                                                aria-pressed={locked}
+                                                onClick={() => onToggleLock(doc)}
+                                                className="w-8 shrink-0 px-0 has-[svg]:pl-0"
+                                                title={
+                                                    locked
+                                                        ? "Unlock the document"
+                                                        : "Lock the document against changes"
+                                                }
+                                            >
+                                                {locked ? (
+                                                    <Lock
+                                                        aria-hidden="true"
+                                                        className="h-3.5 w-3.5 shrink-0"
+                                                    />
+                                                ) : (
+                                                    <LockOpen
+                                                        aria-hidden="true"
+                                                        className="h-3.5 w-3.5 shrink-0"
+                                                    />
+                                                )}
+                                            </PillButtonUI>
+                                        )}
                                         <PillButtonUI
                                             tone="blue"
                                             size="normal"
@@ -1315,7 +1363,7 @@ export function DocumentSidePanel({
                                             onClick={() =>
                                                 fileInputRef.current?.click()
                                             }
-                                            disabled={uploading}
+                                            disabled={uploading || locked}
                                             loading={uploading}
                                         >
                                             <Upload className="h-3.5 w-3.5 shrink-0" />

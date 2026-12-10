@@ -2884,6 +2884,18 @@ export async function renameDocumentVersion(
     );
 }
 
+/** Lock a document against changes, or unlock it. */
+export async function setDocumentLock(
+    documentId: string,
+    locked: boolean,
+): Promise<{ id: string; locked_at: string | null; locked_by: string | null }> {
+    return apiRequest("documents.directory", `/single-documents/${documentId}/lock`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ locked }),
+    });
+}
+
 export async function deleteDocumentVersion(
     documentId: string,
     versionId: string,

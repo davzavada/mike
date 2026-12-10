@@ -80,6 +80,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "document.edited": "Document edited",
   "document.signed": "Document signed",
   "document.timestamped": "Document timestamped",
+  "document.locked": "Document locked",
+  "document.unlocked": "Document unlocked",
   "file.signed": "PDF signed without saving",
   "file.timestamped": "PDF timestamped without saving",
   "workflow.applied": "Workflow applied",
@@ -126,6 +128,8 @@ export function auditAction(event: AuditEvent): string {
     "document.edited": "Document edit",
     "document.signed": "Document signing",
     "document.timestamped": "Document timestamping",
+    "document.locked": "Document lock",
+    "document.unlocked": "Document unlock",
     "workflow.applied": "Workflow application",
     "tabular.created": "Review creation",
     "tabular.generated": "Review run",
@@ -310,6 +314,9 @@ export function auditSummary(event: AuditEvent, personal: boolean): string {
   if (event.action === "document.signed") return `${actor} signed ${name}.`;
   if (event.action === "document.timestamped")
     return `${actor} added a timestamp to ${name}.`;
+  if (event.action === "document.locked") return `${actor} locked ${name}.`;
+  if (event.action === "document.unlocked")
+    return `${actor} unlocked ${name}.`;
   // A file signed from the Signing page is not stored, and neither is its name.
   if (event.action === "file.signed")
     return `${actor} signed a PDF without saving it.`;

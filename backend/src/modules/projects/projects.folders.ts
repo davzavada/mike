@@ -6,7 +6,11 @@ import { readFolderSubtree } from "../../lib/folderSubtree";
 import { chunkArray } from "../../lib/arrays";
 import { ID_FILTER_BATCH_SIZE, queryFailureCause } from "../../lib/batchedQuery";
 import { checkProjectAccess, creatorScopedAllowed } from "../../lib/access";
-import { can, DOCS_ORGANIZE_FORBIDDEN } from "../../lib/permissions";
+import {
+  can,
+  DOCS_ORGANIZE_FORBIDDEN,
+  FOLDER_HAS_LOCKED_DOCUMENTS,
+} from "../../lib/permissions";
 import {
   type Db,
   type RoleForbidden,
@@ -164,9 +168,13 @@ export async function deleteProjectFolder(
   // an unpaged read stopped at max_rows, so past 1000 documents the rest
   // escaped both the permission check below and the delete (documents
   // .folder_id is ON DELETE SET NULL, so they silently moved to the root).
-  let docs: { id: string; user_id: string | null }[];
+  let docs: { id: string; user_id: string | null; locked_at?: string | null }[];
   try {
-    ({ documents: docs } = await readFolderSubtree<{ id: string; user_id: string | null }>({
+    ({ documents: docs } = await readFolderSubtree<{
+      id: string;
+      user_id: string | null;
+      locked_at?: string | null;
+    }>({
       label: "project folder subtree",
       rootId: folderId,
       childrenOf: (parents) =>
@@ -178,13 +186,21 @@ export async function deleteProjectFolder(
       documentsIn: (folders) =>
         db
           .from("documents")
-          .select("id, user_id")
+          .select("id, user_id, locked_at")
           .eq("project_id", projectId)
           .in("folder_id", folders),
     }));
   } catch (error) {
     return { ok: false, kind: "db_error", error: queryFailureCause(error) };
   }
+
+  // A locked document is not deleted with its folder, by anyone.
+  if (docs.some((d) => d.locked_at))
+    return {
+      ok: false,
+      kind: "role_forbidden",
+      detail: FOLDER_HAS_LOCKED_DOCUMENTS,
+    };
 
   if (!can(access.projectRole, "container.delete")) {
     const foreign = docs.some((d) => {

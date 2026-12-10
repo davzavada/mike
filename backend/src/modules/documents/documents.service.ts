@@ -18,6 +18,7 @@
 //   documents.emailLinks.ts — an email and its attachments stored as documents
 //   documents.drafts.ts    — assistant drafts: read, replace, save as new, discard
 //   documents.signing.ts   — a document's PDF for signing, and its signed version
+//   documents.lock.ts      — locking a document against changes
 //
 // Upload sessions own transport and destination authorization; version metadata
 // creation, activation, replacement, copying, and cleanup use this facade.
@@ -26,6 +27,9 @@ export {
     getDocument,
     deleteDocument,
 } from "./documents.access";
+
+export { setDocumentLock } from "./documents.lock";
+export type { DocumentLock } from "./documents.lock";
 
 export {
     getDisplayableVersion,

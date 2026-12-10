@@ -79,10 +79,12 @@ export async function prepareDocumentReviewEdits(db: Db, args: {
 }): Promise<PreparedReviewEdits | null> {
   if (!args.edits.length) return null;
   const { data: doc, error: docError } = await db.from("documents")
-    .select("id, user_id, project_id, org_id, workflow_id, current_version_id")
+    .select("id, user_id, project_id, org_id, workflow_id, current_version_id, locked_at")
     .eq("id", args.documentId).maybeSingle();
   if (docError) throw docError;
   if (!doc) return null;
+  // A locked document takes no review edits either.
+  if (doc.locked_at) return null;
   const access = await ensureDocAccess(doc, args.userId, args.userEmail, strictAccessReads(db));
   if (!access.ok || !can(access.projectRole, "content.edit")) return null;
   if (doc.current_version_id !== args.expectedVersion.id) return null;
