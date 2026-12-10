@@ -20,12 +20,11 @@ beforeEach(() => resetRevocationCache());
 
 describe("checkRevocation", () => {
     it("reports a certificate the issuer vouches for", async () => {
-        const responder = fakeResponder(authority, {
-            producedAt: new Date("2026-12-10T08:00:00Z"),
-        });
+        const producedAt = new Date(Math.floor(Date.now() / 1000) * 1000 - 3_600_000);
+        const responder = fakeResponder(authority, { producedAt });
         expect(await checkRevocation(holder.x509, authority.x509, responder.fetch)).toEqual({
             status: "good",
-            checkedAt: new Date("2026-12-10T08:00:00Z"),
+            checkedAt: producedAt,
         });
         expect(responder.requests).toEqual([URL]);
     });
@@ -122,6 +121,44 @@ describe("checkRevocation", () => {
                 Buffer.from("<html>busy</html>"),
             ),
         ).toEqual({ status: "unknown", reason: "bad_response" });
+    });
+
+    it("does not take an old answer for a current one", async () => {
+        // Past the time it says it is good until.
+        const expired = fakeResponder(authority, {
+            producedAt: new Date(Date.now() - 3 * 86_400_000),
+            nextUpdate: new Date(Date.now() - 86_400_000),
+        });
+        expect(await checkRevocation(holder.x509, authority.x509, expired.fetch)).toEqual({
+            status: "unknown",
+            reason: "bad_response",
+        });
+        resetRevocationCache();
+        // Names no expiry and is older than a week.
+        const stale = fakeResponder(authority, {
+            producedAt: new Date(Date.now() - 30 * 86_400_000),
+        });
+        expect(await checkRevocation(holder.x509, authority.x509, stale.fetch)).toEqual({
+            status: "unknown",
+            reason: "bad_response",
+        });
+        resetRevocationCache();
+        const current = fakeResponder(authority, {
+            producedAt: new Date(Date.now() - 3 * 86_400_000),
+            nextUpdate: new Date(Date.now() + 86_400_000),
+        });
+        expect(
+            (await checkRevocation(holder.x509, authority.x509, current.fetch)).status,
+        ).toBe("good");
+        resetRevocationCache();
+        // A revocation does not go stale.
+        const revoked = fakeResponder(authority, {
+            producedAt: new Date(Date.now() - 30 * 86_400_000),
+        });
+        revoked.answers.set(serial, { revokedAt: new Date("2026-01-05T00:00:00Z") });
+        expect(
+            (await checkRevocation(holder.x509, authority.x509, revoked.fetch)).status,
+        ).toBe("revoked");
     });
 
     it("remembers an answer instead of asking again", async () => {

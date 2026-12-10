@@ -48,6 +48,7 @@ import {
     EmailLinksSection,
     hasEmailLinks,
 } from "@/app/components/documents/EmailLinksSection";
+import { SignatureDetailsSection } from "@/app/components/signing/SignatureDetailsSection";
 
 const MIN_DOC_COLUMN_WIDTH = 420;
 const MIN_DATA_COLUMN_WIDTH = 280;
@@ -335,6 +336,11 @@ export function DocumentSidePanel({
         orderedVersions[0] ??
         null;
     const selectedVersionId = selectedVersion?.id ?? versionId ?? null;
+    // The document's signature counts describe its current version.
+    const selectedIsCurrent =
+        !selectedVersionId ||
+        !currentVersionId ||
+        selectedVersionId === currentVersionId;
     const selectedFilename = selectedVersion?.filename?.trim() || doc.filename;
     const selectedFileType =
         selectedVersion != null
@@ -899,12 +905,25 @@ export function DocumentSidePanel({
                         )}
                     </div>
 
+                    {selectedFileType?.toLowerCase() === "pdf" && (
+                        <SignatureDetailsSection
+                            documentId={doc.id}
+                            versionId={selectedVersionId}
+                            expectSignatures={
+                                selectedIsCurrent &&
+                                (doc.signature_count ?? 0) +
+                                    (doc.timestamp_count ?? 0) >
+                                    0
+                            }
+                        />
+                    )}
+
                     {!readOnly && (
                         <>
                             <div className="mb-2 mt-4 shrink-0 text-xs font-medium text-gray-900">
                                 Versions
                             </div>
-                    <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2 py-2">
+                    <div className="-mx-2 min-h-24 flex-1 overflow-y-auto px-2 py-2">
                             {versionsLoading && versions.length === 0 ? (
                                 <div className="space-y-1.5">
                                     {Array.from({

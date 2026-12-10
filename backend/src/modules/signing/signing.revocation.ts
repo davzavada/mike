@@ -75,11 +75,20 @@ function generalizedTime(node: DerNode | undefined): Date | null {
     return new Date(Date.UTC(year, month - 1, day, hour, minute, second));
 }
 
-/** Reads an OCSP response for `certificate` and checks who signed it. */
+/** An answer without an expiry of its own is good for this long. */
+const MAX_ANSWER_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Reads an OCSP response for `certificate` and checks who signed it. An
+ * answer that vouches for the certificate must also be current at `now`:
+ * responders are asked over plain HTTP, where an old "good" could be played
+ * back for a certificate revoked since.
+ */
 export function readOcspResponse(
     response: Uint8Array,
     certificate: X509Certificate,
     issuer: X509Certificate,
+    now: Date = new Date(),
 ): RevocationStatus {
     const bad: RevocationStatus = { status: "unknown", reason: "bad_response" };
     try {
@@ -129,12 +138,19 @@ export function readOcspResponse(
         const producedAt = generalizedTime(data[1]);
         const wanted = tbsFields(certificate)[0];
         for (const single of children(data[2].value)) {
-            const [certId, status, thisUpdate] = children(single.value);
+            const [certId, status, thisUpdate, ...rest] = children(single.value);
             const serial = children(certId.value)[3];
             if (!serial.value.equals(wanted.value)) continue;
             if (status.tag === 0x80) {
                 const checkedAt = generalizedTime(thisUpdate) ?? producedAt;
-                return checkedAt ? { status: "good", checkedAt } : bad;
+                if (!checkedAt) return bad;
+                const explicitEnd = rest.find((node) => node.tag === 0xa0);
+                const nextUpdate = explicitEnd
+                    ? generalizedTime(children(explicitEnd.value)[0])
+                    : null;
+                const goodUntil =
+                    nextUpdate?.getTime() ?? checkedAt.getTime() + MAX_ANSWER_AGE_MS;
+                return goodUntil < now.getTime() ? bad : { status: "good", checkedAt };
             }
             if (status.tag === 0xa1) {
                 const revokedAt = generalizedTime(children(status.value)[0]);

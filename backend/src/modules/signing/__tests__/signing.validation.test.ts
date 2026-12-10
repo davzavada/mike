@@ -46,7 +46,7 @@ const LISTED: ListedService[] = [
         provider: "Test Trust Services a.s.",
         name: "Qualified certificates for signatures",
         type: "CA/QC",
-        purposes: ["ForeSignatures"],
+        purposes: ["ForeSignatures", "ForeSeals"],
         certificates: [qualifiedCa],
     },
     { provider: "Test TSA s.r.o.", type: "TSA/QTST", certificates: [timestampCa] },
@@ -179,6 +179,22 @@ describe("validatePdfSignatures", () => {
             level: "qualified",
             seal: true,
         });
+
+        // The same certificate under an authority listed for signatures only.
+        resetTrustedLists();
+        const lists = fakeLists({
+            CZ: [{ ...LISTED[0], purposes: ["ForeSignatures"] }, LISTED[1]],
+        });
+        const narrower = await validatePdfSignatures(
+            await signed(holder),
+            network({ lists }),
+            { now: NOW },
+        );
+        expect(narrower.signatures[0]).toMatchObject({
+            status: "valid",
+            level: "advanced",
+            seal: true,
+        });
     });
 
     it("calls a signature advanced when its certificate is not qualified", async () => {
@@ -209,6 +225,25 @@ describe("validatePdfSignatures", () => {
         const result = await validatePdfSignatures(
             await signed(holder, { chain: [commercialCa], stamp: null }),
             network({ lists, ca: fakeResponder(commercialCa) }),
+            { now: NOW },
+        );
+        expect(result.signatures[0]).toMatchObject({ status: "valid", level: "advanced" });
+    });
+
+    it("does not count an authority listed for website certificates alone", async () => {
+        const lists = fakeLists({
+            CZ: [
+                {
+                    type: "CA/QC",
+                    purposes: ["ForWebSiteAuthentication"],
+                    certificates: [qualifiedCa],
+                },
+                LISTED[1],
+            ],
+        });
+        const result = await validatePdfSignatures(
+            await signed(signer),
+            network({ lists }),
             { now: NOW },
         );
         expect(result.signatures[0]).toMatchObject({ status: "valid", level: "advanced" });

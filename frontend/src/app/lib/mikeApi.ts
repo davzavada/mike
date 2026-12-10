@@ -5062,6 +5062,58 @@ export interface DocumentSigningState {
     signatures: DocumentSignature[];
 }
 
+export type SignatureCheckStatus = "valid" | "invalid" | "indeterminate";
+
+/** Why a signature or a timestamp is not simply valid. */
+export type SignatureCheckReason =
+    | "content_changed"
+    | "signature_invalid"
+    | "unreadable"
+    | "certificate_revoked"
+    | "certificate_expired"
+    | "certificate_not_yet_valid"
+    | "not_trusted"
+    | "lists_unavailable"
+    | "revocation_unknown";
+
+export interface TimestampValidation {
+    status: SignatureCheckStatus;
+    reasons: SignatureCheckReason[];
+    time: string | null;
+    authority_name: string | null;
+    authority_organization: string | null;
+    issuer_name: string | null;
+    /** A qualified timestamp: its authority is listed as one in the EU. */
+    qualified: boolean;
+}
+
+export interface SignatureValidation {
+    kind: "signature" | "timestamp";
+    field_name: string | null;
+    status: SignatureCheckStatus;
+    reasons: SignatureCheckReason[];
+    signer_name: string | null;
+    signer_organization: string | null;
+    /** The timestamp's time when there is a valid one, else the signer's own word. */
+    signed_at: string | null;
+    time_source: "timestamp" | "signer" | null;
+    /** Null when the signature does not verify or could not be classified. */
+    level: "qualified" | "recognized" | "advanced" | null;
+    /** Made with a certificate for seals: it names an organization. */
+    seal: boolean;
+    issuer_name: string | null;
+    issuer_organization: string | null;
+    /** The signature's own timestamp; for a document timestamp, the timestamp. */
+    timestamp: TimestampValidation | null;
+}
+
+export interface DocumentSignatureValidation {
+    version_id: string;
+    signatures: SignatureValidation[];
+    /** Bytes were added to the file after the last signature or timestamp. */
+    modified_after_signing: boolean;
+}
+
 export type SigningOutput = "version" | "copy";
 
 /** Where the visible signature goes: fractions of the page as displayed. */
@@ -5178,6 +5230,23 @@ export async function getDocumentSigningState(
     return apiRequest<DocumentSigningState>(
         "documents.sign",
         `/signing/documents/${encodeURIComponent(documentId)}`,
+        { signal },
+    );
+}
+
+/**
+ * Checks the signatures and timestamps a stored version carries; the current
+ * version when none is named. A file nobody signed answers with none.
+ */
+export async function getDocumentSignatureValidation(
+    documentId: string,
+    versionId: string | null,
+    signal?: AbortSignal,
+): Promise<DocumentSignatureValidation> {
+    const query = versionId ? `?version_id=${encodeURIComponent(versionId)}` : "";
+    return apiRequest<DocumentSignatureValidation>(
+        "documents.signatures",
+        `/signing/documents/${encodeURIComponent(documentId)}/validation${query}`,
         { signal },
     );
 }

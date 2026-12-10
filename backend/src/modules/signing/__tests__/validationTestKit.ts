@@ -215,6 +215,8 @@ export function fakeResponder(
     options: {
         signer?: Holder;
         producedAt?: Date;
+        /** When the answer says it stops being current; none when left out. */
+        nextUpdate?: Date;
         /** Reply with an OCSP error status instead of an answer. */
         refuse?: boolean;
         down?: boolean;
@@ -253,6 +255,9 @@ export function fakeResponder(
                     sequence(...certId.map((node) => node.raw)),
                     status,
                     generalizedTime(producedAt),
+                    ...(options.nextUpdate
+                        ? [contextConstructed(0, generalizedTime(options.nextUpdate))]
+                        : []),
                 ),
             ),
         );

@@ -153,9 +153,8 @@ A file that carries an electronic signature shows a small seal beside its
 name in every files list; a file that carries a document timestamp alone
 shows a stamp. The tooltip gives the number of signatures.
 
-The mark says that the file contains a signature. Nothing checks the
-certificate chain, revocation or whether the document changed afterwards, and
-the tooltip says so. Use a validator for that.
+The mark says that the file contains a signature. The list checks nothing
+else and the tooltip says so; the document's details do (next section).
 
 `backend/src/lib/pdfSignatures.ts` counts the signature dictionaries in the
 raw bytes (a `/ByteRange` that starts at 0; `/SubFilter /ETSI.RFC3161` marks
@@ -172,6 +171,82 @@ each stored PDF once:
 npm run backfill:document-signatures --prefix backend
 ```
 
+## Checking signatures
+
+Opening a PDF's details shows "Signature Data" under the document data when
+the version on view carries a signature or a document timestamp. For each
+one it says whether it holds, who signed and when, of what kind the signature
+is, who issued the certificate, and whether the timestamp holds, is a
+qualified one and who issued it. `GET /signing/documents/:id/validation`
+(`?version_id=` for a version other than the current one) serves it to anyone
+who may read the document.
+
+The checks follow the ones the European Commission's DSS library makes (ETSI
+EN 319 102-1), written here in TypeScript so that no document leaves the
+server and no Java service runs beside it:
+
+1. **The bytes.** The signature's byte range must be the whole file up to its
+   own end with one gap, and the gap must hold exactly the signature's hex
+   string. The CMS signature is verified with the signer's key, and the digest
+   it signs must be the digest of those bytes.
+2. **The time.** A signature timestamp is verified the same way and must
+   cover the signature value; a later document timestamp counts for the
+   signatures it covers. A valid timestamp fixes when the signature existed.
+   Without one the signer's own clock is shown, marked as such, and the
+   certificate is judged as of today.
+3. **Trust.** The certificate must lead to a service on the EU trusted lists
+   that was supervised or accredited at that time: an authority of type
+   `CA/QC` or `CA/PKC` for signatures, `TSA/…` for timestamps. An issuer must
+   be a certification authority, and a timestamp's certificate must be one
+   issued for timestamping.
+4. **Revocation.** The issuer's OCSP responder is asked; the answer must be
+   signed by the issuer or a responder it delegated. A certificate revoked
+   after the proven time of signing does not invalidate the signature.
+
+A failed check makes the signature **invalid**; a check that could not be
+made (lists out of reach, an unknown issuer, no answer about revocation, an
+expired certificate with no timestamp) leaves it **could not be verified**,
+with the reason in a sentence.
+
+The kind of signature follows Czech law (Act No. 297/2016 Coll.):
+
+| Shown as | When |
+| --- | --- |
+| Qualified electronic signature | The certificate declares itself qualified, its issuer is listed as `CA/QC`, and the certificate says the key is in a qualified device. |
+| Recognized electronic signature | A qualified certificate without that statement. |
+| Advanced electronic signature | Any other certificate. |
+
+A certificate issued for seals (QcType `eseal`) is called a seal. A timestamp
+is qualified when its authority is listed as `TSA/QTST`. A "simple"
+electronic signature is never reported: a signature made with a certificate
+is at least an advanced one in form, and whether its certificate can be
+trusted is what the status says.
+
+The trusted lists are downloaded on first use from the address the European
+Commission's list of lists gives for each country, kept in memory, refreshed
+once a day, and a country that did not answer is asked again every hour (its
+earlier data stays in use). The first check after a restart waits for the
+download, at most 30 seconds. Lists and revocation answers are fetched
+through the guarded egress, as every address that comes from an uploaded file
+is.
+
+What this does not do, and a full validator does:
+
+- The XML signature of a trusted list is not verified. The lists are trusted
+  because they are read over TLS from the addresses the Commission publishes;
+  a list published over plain HTTP (Slovakia's) is not read at all, so
+  certificates from there show as not trusted.
+- Revocation is asked over OCSP only, of the signer's and the timestamp
+  unit's certificate. CRLs, the certificates above them and revocation data
+  embedded in the file (PAdES B-LT) are not read.
+- The qualifiers a trusted list can attach to a service (for example that
+  its certificates are in a qualified device although they do not say so) are
+  not applied, so such a signature shows as recognized, not qualified.
+- A timestamp is judged at its own time. An expired timestamp unit whose key
+  was later compromised would need a newer archive timestamp to tell.
+- Content added after the last signature is reported as a fact
+  (`modified_after_signing`), without judging what it changed.
+
 ## Limits
 
 - RSA and elliptic-curve keys. The digest follows the key: SHA-256, or
@@ -185,7 +260,9 @@ npm run backfill:document-signatures --prefix backend
 ## Code
 
 `backend/src/modules/signing/` holds the feature; its facade
-(`signing.service.ts`) lists the topic files. Document access and version
+(`signing.service.ts`) lists the topic files; validation is
+`signing.validation.ts` over `signing.verify.ts`, `signing.trust.ts` and
+`signing.revocation.ts`. Document access and version
 writes stay in `modules/documents/` (`documents.signing.ts`, and
 `documents.signatures.ts` for the mark). The web client
 is `frontend/src/app/components/signing/` (`SignLocalFile.tsx` is the

@@ -377,9 +377,17 @@ async function validateSignature(
         (type) => type.startsWith("CA/") || type === "NationalRootCA-QC",
         context,
     );
+    // A list says what an authority's qualified certificates are for; one
+    // listed for website certificates alone does not make a signature's
+    // certificate qualified.
+    const purpose = base.seal ? "ForeSeals" : "ForeSignatures";
     const qualifiedCertificate =
         facts.qcCompliance &&
-        (assessment.services ?? []).some((service) => service.type === QUALIFIED_CA);
+        (assessment.services ?? []).some((service) => {
+            if (service.type !== QUALIFIED_CA) return false;
+            const stated = service.purposes.filter((entry) => entry.startsWith("For"));
+            return stated.length === 0 || stated.includes(purpose);
+        });
     const level: SignatureLevel | null = !assessment.services
         ? null
         : qualifiedCertificate
