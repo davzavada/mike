@@ -25,7 +25,7 @@ export function CreatorLabel({
 export function CreatorLabelSkeleton({ className }: { className?: string }) {
     return (
         <span className="flex items-center gap-1.5">
-            <span className="h-4 w-4 shrink-0 rounded-full bg-gray-100 animate-pulse" />
+            <span className="h-4 w-4 shrink-0 rounded-full bg-gray-100 animate-pulse motion-reduce:animate-none" />
             <SkeletonLine className={className} />
         </span>
     );

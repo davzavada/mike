@@ -165,6 +165,7 @@ export function TableFilters<T extends string>({
                     }`}
                 >
                     <ChevronDown
+                        aria-hidden="true"
                         className={`h-3 w-3 transition-transform ${
                             open ? "rotate-180" : ""
                         }`}
@@ -181,7 +182,12 @@ export function TableFilters<T extends string>({
                     className="flex w-full items-center justify-between px-3 py-2"
                 >
                     {allLabel}
-                    {!value && <Check className="h-3.5 w-3.5 text-gray-400" />}
+                    {!value && (
+                        <Check
+                            aria-hidden="true"
+                            className="h-3.5 w-3.5 text-gray-400"
+                        />
+                    )}
                 </DropdownItem>
                 {options.length > 0 && (
                     <DropdownSeparator className="-mx-1 bg-white/60" />
@@ -204,12 +210,18 @@ export function TableFilters<T extends string>({
                                 } ${option.className ?? ""}`}
                             >
                                 {Icon && (
-                                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                                    <Icon
+                                        aria-hidden="true"
+                                        className="h-3.5 w-3.5 shrink-0"
+                                    />
                                 )}
                                 {option.label}
                             </span>
                             {value === option.value && (
-                                <Check className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                                <Check
+                                    aria-hidden="true"
+                                    className="h-3.5 w-3.5 shrink-0 text-gray-400"
+                                />
                             )}
                         </DropdownItem>
                     );
@@ -250,7 +262,11 @@ export function TableSortFilter({
 export function SkeletonLine({ className }: { className?: string }) {
     return (
         <div
-            className={cn("h-3 rounded bg-gray-100 animate-pulse", className)}
+            aria-hidden="true"
+            className={cn(
+                "h-3 rounded bg-gray-100 animate-pulse motion-reduce:animate-none",
+                className,
+            )}
         />
     );
 }
@@ -260,7 +276,7 @@ export function SkeletonCheckbox({ className }: { className?: string }) {
         <div
             aria-hidden="true"
             className={cn(
-                "mr-3 h-2.5 w-2.5 shrink-0 rounded bg-gray-100 animate-pulse",
+                "mr-3 h-2.5 w-2.5 shrink-0 rounded bg-gray-100 animate-pulse motion-reduce:animate-none",
                 className,
             )}
         />
@@ -484,6 +500,7 @@ export function TablePrimaryCell({
             editing ? (
                 <input
                     autoFocus
+                    aria-label="Name"
                     value={editValue ?? ""}
                     onChange={(e) => onEditValueChange?.(e.target.value)}
                     onKeyDown={(e) => {
@@ -492,7 +509,9 @@ export function TablePrimaryCell({
                     }}
                     onBlur={onEditCommit}
                     onClick={(e) => e.stopPropagation()}
-                    className="min-w-0 flex-1 text-xs text-gray-800 bg-transparent outline-none"
+                    // keyboard-focus-ring: no ring after a click, as the caret
+                    // already shows where typing goes.
+                    className="keyboard-focus-ring min-w-0 flex-1 rounded-sm bg-transparent text-xs text-gray-800 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40"
                 />
             ) : (
                 <span className="min-w-0 flex-1 truncate text-xs text-gray-800">
@@ -524,7 +543,7 @@ export function TablePrimaryCell({
                             checkboxTitle ??
                             (typeof label === "string"
                                 ? `Select ${label}`
-                                : undefined)
+                                : "Select row")
                         }
                     />
                 )}

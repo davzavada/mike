@@ -853,8 +853,15 @@ export function PdfView({
                 className="flex-1 overflow-auto px-3 pt-5 pb-3 [scrollbar-gutter:stable]"
             >
                 {loading && (
-                    <div className="flex h-full items-center justify-center">
-                        <Loader2 className="h-7 w-7 animate-spin text-gray-400" />
+                    <div
+                        role="status"
+                        aria-label="Loading document"
+                        className="flex h-full items-center justify-center"
+                    >
+                        <Loader2
+                            aria-hidden="true"
+                            className="h-7 w-7 animate-spin text-gray-400"
+                        />
                     </div>
                 )}
                 {documentError && (
@@ -868,33 +875,53 @@ export function PdfView({
                 <>
                     {/* Page counter — bottom left */}
                     <div className="absolute bottom-4 left-4 pointer-events-none">
+                        {/* Polite and atomic, so scrolling announces
+                            "Page 3 of 10" once it settles rather than "3/10". */}
                         <span
+                            aria-live="polite"
+                            aria-atomic="true"
                             className={`flex items-center rounded-full px-3 py-1.5 text-xs font-medium tabular-nums text-gray-700 ${LIQUID_GLASS_TRANSLUCENT_CLASS}`}
                         >
-                            {currentPage}/{numPages}
+                            <span aria-hidden="true">
+                                {currentPage}/{numPages}
+                            </span>
+                            <span className="sr-only">
+                                Page {currentPage} of {numPages}
+                            </span>
                         </span>
                     </div>
 
                     {/* Zoom controls — bottom right */}
                     <div
+                        role="group"
+                        aria-label="Zoom"
                         className={`absolute bottom-4 right-4 flex items-center gap-px rounded-full px-1 py-1 ${LIQUID_GLASS_TRANSLUCENT_CLASS}`}
                     >
                         <button
+                            type="button"
                             onClick={handleZoomOut}
                             disabled={zoom <= ZOOM_MIN}
-                            className="flex items-center justify-center w-7 h-7 rounded-full text-gray-600 hover:bg-white/80 disabled:opacity-30 transition-colors"
+                            aria-label="Zoom out"
+                            title="Zoom out"
+                            className="flex items-center justify-center w-7 h-7 rounded-full text-gray-600 hover:bg-white/80 disabled:opacity-30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2"
                         >
-                            <ZoomOut className="h-3.5 w-3.5" />
+                            <ZoomOut aria-hidden="true" className="h-3.5 w-3.5" />
                         </button>
-                        <span className="text-xs font-medium text-gray-600 tabular-nums w-9 text-center select-none">
+                        <span
+                            aria-live="polite"
+                            className="text-xs font-medium text-gray-600 tabular-nums w-9 text-center select-none"
+                        >
                             {Math.round(zoom * 100)}%
                         </span>
                         <button
+                            type="button"
                             onClick={handleZoomIn}
                             disabled={zoom >= ZOOM_MAX}
-                            className="flex items-center justify-center w-7 h-7 rounded-full text-gray-600 hover:bg-white/80 disabled:opacity-30 transition-colors"
+                            aria-label="Zoom in"
+                            title="Zoom in"
+                            className="flex items-center justify-center w-7 h-7 rounded-full text-gray-600 hover:bg-white/80 disabled:opacity-30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2"
                         >
-                            <ZoomIn className="h-3.5 w-3.5" />
+                            <ZoomIn aria-hidden="true" className="h-3.5 w-3.5" />
                         </button>
                     </div>
                 </>

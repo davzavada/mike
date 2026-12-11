@@ -585,6 +585,7 @@ export function WorkflowList({
           workflows={visibleWorkflows}
           loading={loading}
           error={workflowsError ? "Unable to load workflows." : ""}
+          onRetry={() => void refreshWorkflows()}
           onOpen={setSelected}
           onEdit={(workflow) => router.push(workflowDetailPath(workflow))}
           onDelete={(workflow) => requestWorkflowDeletion([workflow])}
@@ -676,6 +677,7 @@ function WorkflowTable({
   workflows,
   loading,
   error,
+  onRetry,
   onOpen,
   onEdit,
   onDelete,
@@ -706,6 +708,7 @@ function WorkflowTable({
   workflows: Workflow[];
   loading: boolean;
   error: string;
+  onRetry?: () => void;
   onOpen: (workflow: Workflow) => void;
   onEdit: (workflow: Workflow) => void;
   onDelete: (workflow: Workflow) => void;
@@ -942,14 +945,28 @@ function WorkflowTable({
             </TableRow>
           ))}
         </TableBody>
+      ) : workflows.length === 0 && error ? (
+        // A failed load is not an empty list: say so and offer the retry.
+        <TableEmptyState>
+          <EmptyState
+            tone="error"
+            title="Unable to load workflows"
+            description="Check your connection and try again."
+            action={
+              onRetry ? (
+                <PillButtonUI tone="black" size="sm" onClick={onRetry}>
+                  Try again
+                </PillButtonUI>
+              ) : undefined
+            }
+          />
+        </TableEmptyState>
       ) : workflows.length === 0 ? (
         <TableEmptyState>
           <EmptyState
             icon={<WorkflowSkeuoIcon />}
             title="Workflows"
-            description={
-              error || "Create a reusable workflow or import one from Add-ons."
-            }
+            description="Create a reusable workflow or import one from Add-ons."
             action={
               <PillButtonUI tone="black" size="sm" onClick={onCreate}>
                 Create
@@ -1396,8 +1413,9 @@ function AddonTable({
       ) : isEmpty ? (
         <TableEmptyState>
           <EmptyState
-            icon={<WorkflowSkeuoIcon />}
-            title="Add-ons"
+            icon={error ? undefined : <WorkflowSkeuoIcon />}
+            tone={error ? "error" : "default"}
+            title={error ? "Add-ons unavailable" : "Add-ons"}
             description={
               error ||
               (activePackKey ? "This pack is empty." : "No add-ons found.")

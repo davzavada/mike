@@ -30,6 +30,24 @@ describe("ModalUI", () => {
         expect(onClose).toHaveBeenCalledOnce();
     });
 
+    it("is named by its last breadcrumb when no ariaLabel is given", () => {
+        render(
+            <ModalUI
+                open
+                onClose={vi.fn()}
+                breadcrumbs={["Documents", "Add documents"]}
+            >
+                Content
+            </ModalUI>,
+        );
+
+        const dialog = screen.getByRole("dialog", {
+            name: "Add documents",
+        });
+        expect(dialog).toHaveAttribute("aria-modal", "true");
+        expect(dialog).not.toHaveAttribute("aria-label");
+    });
+
     it("closes on Escape", () => {
         const onClose = vi.fn();
 

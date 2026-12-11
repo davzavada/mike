@@ -281,9 +281,9 @@ function PageHeaderNewActionControl({
             iconOnly
         >
             {action.loading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" />
             ) : (
-                <Plus className="h-4 w-4" />
+                <Plus aria-hidden="true" className="h-4 w-4" />
             )}
         </HeaderButtonUI>
     );
@@ -321,14 +321,17 @@ function PageHeaderSearchActionControl({
                             className:
                                 "cursor-text justify-start gap-2 px-3 text-gray-700 hover:text-gray-700",
                         }),
-                        `w-56 sm:w-80 ${LIQUID_GLASS_SELECTED_CLASS}`,
+                        // The input drops its outline, so the pill around it
+                        // carries the focus ring, as SearchBar does.
+                        `w-56 sm:w-80 ${LIQUID_GLASS_SELECTED_CLASS} focus-within:ring-2 focus-within:ring-blue-500/40`,
                     )}
                 >
-                    <Search className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+                    <Search aria-hidden="true" className="h-3.5 w-3.5 text-gray-400 shrink-0" />
                     <input
                         autoFocus={open}
                         type="text"
                         placeholder={placeholder}
+                        aria-label={placeholder}
                         value={action.value}
                         onChange={(e) => action.onChange(e.target.value)}
                         onFocus={() => setOpen(true)}
@@ -343,9 +346,9 @@ function PageHeaderSearchActionControl({
                             }}
                             disabled={disabled}
                             aria-label="Clear search"
-                            className="shrink-0 rounded-full p-0.5 text-gray-400 transition-colors hover:bg-black/5 hover:text-gray-600"
+                            className="shrink-0 rounded-full p-0.5 text-gray-400 transition-colors hover:bg-black/5 hover:text-gray-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
                         >
-                            <X className="h-3.5 w-3.5" />
+                            <X aria-hidden="true" className="h-3.5 w-3.5" />
                         </button>
                     )}
                 </div>
@@ -357,7 +360,7 @@ function PageHeaderSearchActionControl({
                     title={placeholder}
                     aria-label={placeholder}
                 >
-                    <Search className="h-4 w-4" />
+                    <Search aria-hidden="true" className="h-4 w-4" />
                 </HeaderButtonUI>
             )}
         </div>
@@ -658,7 +661,7 @@ function BreadcrumbItem({
             className={cn(
                 // The height of a line of the title, so the header does not
                 // shift when the name arrives.
-                "h-5 rounded bg-gray-100 animate-pulse",
+                "h-5 rounded bg-gray-100 animate-pulse motion-reduce:animate-none",
                 item.skeletonClassName ?? "w-32",
             )}
         />

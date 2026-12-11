@@ -2,6 +2,7 @@
 
 import {
     useEffect,
+    useId,
     useRef,
     useState,
     type ReactNode,
@@ -53,6 +54,7 @@ export function ModalUI({
     const [hasMounted, setHasMounted] = useState(false);
     const dialogRef = useRef<HTMLElement>(null);
     const onCloseRef = useRef(onClose);
+    const breadcrumbsId = useId();
 
     // eslint-disable-next-line react-hooks/set-state-in-effect -- portals cannot render during SSR
     useEffect(() => setHasMounted(true), []);
@@ -147,6 +149,11 @@ export function ModalUI({
                 role="dialog"
                 aria-modal="true"
                 aria-label={ariaLabel}
+                // Without an explicit label the last breadcrumb (the current
+                // step) names the dialog, so it is never a bare "dialog".
+                aria-labelledby={
+                    !ariaLabel && hasHeader ? breadcrumbsId : undefined
+                }
                 aria-hidden={open ? undefined : true}
                 tabIndex={-1}
                 className={`flex w-full flex-col rounded-3xl ${LIQUID_GLASS_MODAL_CLASS} backdrop-blur-3xl ${sizeClassName[size]} ${className}`}
@@ -154,14 +161,25 @@ export function ModalUI({
                 {hasHeader && (
                     <header className="flex items-center justify-between gap-3 p-4 pl-5">
                         <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
-                            <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs leading-none text-gray-400">
+                            {/* gray-500, not gray-400: gray-400 small text
+                                fails 4.5:1 on the light modal surface. */}
+                            <div
+                                className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs leading-none text-gray-500"
+                            >
                                 {breadcrumbs?.map((segment, index) => (
                                     <span
                                         key={index}
                                         className="flex items-center gap-1.5"
                                     >
-                                        {index > 0 && <span>›</span>}
+                                        {index > 0 && (
+                                            <span aria-hidden="true">›</span>
+                                        )}
                                         <span
+                                            id={
+                                                index === breadcrumbs.length - 1
+                                                    ? breadcrumbsId
+                                                    : undefined
+                                            }
                                             className={`truncate ${index === breadcrumbs.length - 1 ? "text-gray-700" : ""}`}
                                         >
                                             {segment}

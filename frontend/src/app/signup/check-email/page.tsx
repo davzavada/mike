@@ -26,7 +26,13 @@ export default function SignupCheckEmailPage() {
             <div className="w-full max-w-md">
                 <div className={authGlassCardUIClassName}>
                     {authLoading || isAuthenticated ? (
-                        <Loader2 className="mx-auto h-6 w-6 animate-spin text-gray-500" />
+                        <div role="status">
+                            <Loader2
+                                aria-hidden="true"
+                                className="mx-auto h-6 w-6 animate-spin text-gray-500 motion-reduce:animate-none"
+                            />
+                            <span className="sr-only">Loading…</span>
+                        </div>
                     ) : (
                         <>
                             <h1 className="font-serif text-2xl font-medium text-gray-950">

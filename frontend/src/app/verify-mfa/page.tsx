@@ -193,8 +193,14 @@ export default function VerifyMfaPage() {
 
                 <div className="space-y-6">
                     {displayedLoading ? (
-                        <div className="flex h-13 items-center justify-center text-sm text-gray-500">
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        <div
+                            role="status"
+                            className="flex h-13 items-center justify-center text-sm text-gray-500"
+                        >
+                            <Loader2
+                                aria-hidden="true"
+                                className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none"
+                            />
                             Loading authenticator...
                         </div>
                     ) : displayedFactors.length === 0 ? (
@@ -206,11 +212,12 @@ export default function VerifyMfaPage() {
                         <>
                             {displayedFactors.length > 1 && (
                                 <select
+                                    aria-label="Authenticator"
                                     value={displayedFactorId}
                                     onChange={(event) =>
                                         setSelectedFactorId(event.target.value)
                                     }
-                                    className="h-9 w-full rounded-lg border border-transparent bg-gray-100 px-3 text-sm text-gray-900 shadow-none outline-none focus-visible:border-gray-200 focus-visible:ring-2 focus-visible:ring-gray-300/45"
+                                    className="h-9 w-full rounded-lg border border-transparent bg-gray-100 px-3 text-sm text-gray-900 shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2"
                                 >
                                     {displayedFactors.map((factor) => (
                                         <option
@@ -256,7 +263,7 @@ export default function VerifyMfaPage() {
                             type="button"
                             onClick={() => void cancel()}
                             disabled={verifying}
-                            className="px-3 py-1.5 text-sm font-medium text-gray-600 transition-colors hover:text-gray-950 disabled:cursor-not-allowed disabled:text-gray-400"
+                            className="rounded px-3 py-1.5 text-sm font-medium text-gray-600 transition-colors hover:text-gray-950 disabled:cursor-not-allowed disabled:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2"
                         >
                             Cancel
                         </button>

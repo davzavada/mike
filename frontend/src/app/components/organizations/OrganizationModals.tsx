@@ -148,6 +148,7 @@ export function CreateOrganizationModal({
             <FormTextInput
               id="new-organization-name"
               autoFocus
+              autoComplete="off"
               value={name}
               placeholder="e.g. Elite Law LLP"
               disabled={creating || createdOrg !== null}
@@ -192,7 +193,7 @@ export function CreateOrganizationModal({
                     key={email}
                     className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-gray-600 hover:bg-app-surface-hover"
                   >
-                    <span className="min-w-0 flex-1 truncate">{email}</span>
+                    <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">{email}</span>
                     <button
                       type="button"
                       aria-label={`Remove ${email}`}
@@ -386,7 +387,7 @@ export function InviteOrganizationMemberModal({
                       className="flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-app-surface-hover"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs text-gray-700">
+                        <p className="break-words text-xs text-gray-700 [overflow-wrap:anywhere]">
                           {invitation.email}
                         </p>
                         <p className="text-[10px] text-gray-400">

@@ -91,7 +91,10 @@ export default function ForgotPasswordPage() {
                             <h1 className="text-2xl font-medium font-serif text-gray-950">
                                 Check your email
                             </h1>
-                            <p className="mt-3 text-sm leading-relaxed text-gray-600">
+                            <p
+                                role="status"
+                                className="mt-3 text-sm leading-relaxed text-gray-600 [overflow-wrap:anywhere]"
+                            >
                                 If an account exists for {email.trim()}, we sent
                                 a password-reset link. The link expires and can
                                 only be used once.
@@ -128,6 +131,13 @@ export default function ForgotPasswordPage() {
                                         id="email"
                                         type="email"
                                         autoComplete="email"
+                                        autoCapitalize="none"
+                                        spellCheck={false}
+                                        aria-describedby={
+                                            error
+                                                ? "forgot-password-error"
+                                                : undefined
+                                        }
                                         value={email}
                                         onChange={(event) =>
                                             setEmail(event.target.value)
@@ -138,6 +148,7 @@ export default function ForgotPasswordPage() {
                                 </div>
                                 {error && (
                                     <div
+                                        id="forgot-password-error"
                                         role="alert"
                                         className="rounded bg-red-50 p-3 text-sm text-red-600"
                                     >
@@ -172,6 +183,7 @@ export default function ForgotPasswordPage() {
                                     tone="black"
                                     size="normal"
                                     disabled={loading || !email.trim()}
+                                    aria-busy={loading}
                                     className="w-full"
                                 >
                                     {loading

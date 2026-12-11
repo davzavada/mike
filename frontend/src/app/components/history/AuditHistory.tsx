@@ -32,6 +32,7 @@ import { Modal } from "@/app/components/modals/Modal";
 import { ModalSelect } from "@/app/components/modals/ModalSelect";
 import { FieldLabel } from "@/app/components/ui/form-field";
 import { UserAvatar } from "@/app/components/ui/user-avatar";
+import { EmptyState } from "@/app/components/ui/empty-state";
 import { WarningPopup } from "@/app/components/popups/WarningPopup";
 import {
   RowActions,
@@ -395,6 +396,14 @@ export function AuditHistory({
     })),
   ];
   const selectedEvents = events.filter((event) => selectedIds.has(event.id));
+  const searchTerm = search.trim();
+  // An empty result under a search or filter is not "nothing yet". The date
+  // range always has a value, so only a range other than the default counts.
+  const defaultRange = presetDateRange("last30");
+  const dateRangeChanged = from !== defaultRange.from || to !== defaultRange.to;
+  const filtersActive = Boolean(
+    searchTerm || actor || action || status || surface || workspace || dateRangeChanged,
+  );
   const allSelected =
     events.length > 0 && selectedEvents.length === events.length;
   const toggleSelection = (id: string) =>
@@ -671,19 +680,43 @@ export function AuditHistory({
         ) : error && events.length === 0 ? (
           <TableBody className="flex">
             <TableEmptyState>
-              <p className="font-serif text-2xl font-medium text-gray-900">
-                {title} unavailable
-              </p>
-              <p className="mt-1 text-xs text-gray-400">
-                {orgId ? "The audit log could not be loaded." : "Your activity could not be loaded."}
-              </p>
-              <PillButtonUI
-                tone="white"
-                className="mt-4"
-                onClick={() => void load(1, false)}
-              >
-                Try again
-              </PillButtonUI>
+              <EmptyState
+                tone="error"
+                title={`${title} unavailable`}
+                description={
+                  orgId
+                    ? "The audit log could not be loaded."
+                    : "Your activity could not be loaded."
+                }
+                action={
+                  <PillButtonUI
+                    tone="white"
+                    onClick={() => void load(1, false)}
+                  >
+                    Try again
+                  </PillButtonUI>
+                }
+              />
+            </TableEmptyState>
+          </TableBody>
+        ) : events.length === 0 && filtersActive ? (
+          <TableBody className="flex">
+            <TableEmptyState>
+              <EmptyState
+                title="No matching events"
+                description={
+                  searchTerm
+                    ? `Nothing matches “${searchTerm}” with the current filters.`
+                    : "No events match the current filters."
+                }
+                action={
+                  searchTerm ? (
+                    <PillButtonUI tone="white" onClick={() => setSearch("")}>
+                      Clear search
+                    </PillButtonUI>
+                  ) : undefined
+                }
+              />
             </TableEmptyState>
           </TableBody>
         ) : events.length === 0 ? (

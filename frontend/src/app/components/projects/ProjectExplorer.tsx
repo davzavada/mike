@@ -281,7 +281,7 @@ export const ProjectExplorer = forwardRef<ProjectExplorerHandle, Props>(function
                         <input
                             ref={newFolderInputRef}
                             autoFocus
-                            className="flex-1 min-w-0 text-xs bg-transparent outline-none border-b border-gray-300 text-gray-800"
+                            className="flex-1 min-w-0 text-xs bg-transparent outline-none border-b border-gray-300 text-gray-800 focus:border-blue-500"
                             placeholder="Folder name"
                             value={newFolderName}
                             onChange={(e) => setNewFolderName(e.target.value)}
@@ -357,7 +357,7 @@ export const ProjectExplorer = forwardRef<ProjectExplorerHandle, Props>(function
                                 {isRenaming ? (
                                     <input
                                         autoFocus
-                                        className="flex-1 min-w-0 text-xs bg-transparent outline-none border-b border-gray-300 text-gray-800"
+                                        className="flex-1 min-w-0 text-xs bg-transparent outline-none border-b border-gray-300 text-gray-800 focus:border-blue-500"
                                         value={renameValue}
                                         onChange={(e) => setRenameValue(e.target.value)}
                                         onKeyDown={(e) => {
@@ -419,7 +419,7 @@ export const ProjectExplorer = forwardRef<ProjectExplorerHandle, Props>(function
                             {isRenaming ? (
                                 <input
                                     autoFocus
-                                    className="min-w-0 flex-1 border-b border-gray-300 bg-transparent text-xs text-gray-800 outline-none"
+                                    className="min-w-0 flex-1 border-b border-gray-300 bg-transparent text-xs text-gray-800 outline-none focus:border-blue-500"
                                     value={renameValue}
                                     onChange={(event) =>
                                         setRenameValue(event.target.value)

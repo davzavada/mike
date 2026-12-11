@@ -122,6 +122,7 @@ export function AddUserInput({
                 )}
             >
                 <UserPlus
+                    aria-hidden="true"
                     className={cn(
                         "h-3.5 w-3.5 shrink-0 text-gray-400",
                         attachedSubmit && "mr-2",
@@ -136,6 +137,9 @@ export function AddUserInput({
                     }}
                     onKeyDown={handleKeyDown}
                     placeholder={placeholder}
+                    // The placeholder alone is not an accessible name.
+                    aria-label={placeholder}
+                    aria-invalid={error ? true : undefined}
                     className={cn(
                         "min-w-0 flex-1 bg-transparent text-sm text-gray-700 outline-none placeholder:text-gray-400",
                         attachedSubmit && "h-10 py-2",
@@ -153,7 +157,10 @@ export function AddUserInput({
                         className="flex h-10 shrink-0 items-center justify-center gap-1.5 self-stretch pl-3 pr-4 text-xs font-medium text-blue-600 transition-colors hover:bg-blue-50 hover:text-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:bg-transparent disabled:text-gray-300"
                     >
                         {(busy || checking) && (
-                            <Loader2 className="h-3 w-3 animate-spin" />
+                            <Loader2
+                                aria-hidden="true"
+                                className="h-3 w-3 animate-spin motion-reduce:animate-none"
+                            />
                         )}
                         Add
                     </button>
@@ -173,7 +180,11 @@ export function AddUserInput({
                     </PillButtonUI>
                 ) : null}
             </div>
-            {error && <p className="mt-1.5 text-xs text-red-500">{error}</p>}
+            {error && (
+                <p role="alert" className="mt-1.5 text-xs text-red-500">
+                    {error}
+                </p>
+            )}
         </div>
     );
 }

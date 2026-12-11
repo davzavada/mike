@@ -12,7 +12,11 @@ import { AppSidebar } from "@/app/components/shared/AppSidebar";
 import { useResponsiveSidebar } from "@/app/hooks/useResponsiveSidebar";
 import { preloadSidebarIcons } from "@/app/components/shared/AppSidebarSkeuoIcons";
 import { FullScreenLoader } from "@/app/components/shared/FullScreenLoader";
-import { HeaderButtonUI, HeaderButtonsUI } from "@mike/ui";
+import {
+    HeaderButtonUI,
+    HeaderButtonsUI,
+    LIQUID_GLASS_FLOAT_CLASS,
+} from "@mike/ui";
 import { cn } from "@/app/lib/utils";
 
 export default function MikeLayout({
@@ -84,6 +88,18 @@ export default function MikeLayout({
                 <PageChromeContext.Provider value={pageChromeValue}>
                     <SidebarContext.Provider value={sidebarValue}>
                         <div className="h-dvh flex flex-col bg-app-background">
+                            {/* First tab stop: jumps past the sidebar. Kept
+                                off-screen until it has keyboard focus. */}
+                            <a
+                                href="#main-content"
+                                className={cn(
+                                    "pointer-events-none fixed left-3 top-3 z-[300] -translate-y-16 rounded-full px-3 py-1.5 text-xs font-medium text-gray-900 opacity-0",
+                                    LIQUID_GLASS_FLOAT_CLASS,
+                                    "focus-visible:pointer-events-auto focus-visible:translate-y-0 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2",
+                                )}
+                            >
+                                Skip to content
+                            </a>
                             <div className="flex-1 flex min-w-0 overflow-visible">
                                 <AppSidebar
                                     isOpen={isSidebarOpen}
@@ -113,8 +129,12 @@ export default function MikeLayout({
                                                 onClick={handleSidebarToggle}
                                                 title="Open sidebar"
                                                 aria-label="Open sidebar"
+                                                aria-expanded={isSidebarOpen}
                                             >
-                                                <PanelLeft className="h-4 w-4" />
+                                                <PanelLeft
+                                                    aria-hidden="true"
+                                                    className="h-4 w-4"
+                                                />
                                             </HeaderButtonUI>
                                         </HeaderButtonsUI>
                                         {/* A page's way back, drawn here by
@@ -129,7 +149,10 @@ export default function MikeLayout({
                                             className="pointer-events-auto ml-auto flex min-w-0 flex-1 items-center justify-end"
                                         />
                                     </div>
-                                    <main className="flex h-full w-full flex-1 flex-col overflow-y-auto md:overflow-hidden">
+                                    <main
+                                        id="main-content"
+                                        className="flex h-full w-full flex-1 flex-col overflow-y-auto md:overflow-hidden"
+                                    >
                                         {children}
                                     </main>
                                 </div>

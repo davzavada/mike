@@ -60,7 +60,7 @@ export function EventBlock({
         <div className="flex items-start text-sm font-serif text-gray-500 relative">
             {showConnector && <EventConnector />}
             {isStreaming ? (
-                <div className="mt-2 w-1.5 h-1.5 shrink-0 rounded-full border border-gray-400 border-t-transparent animate-spin" />
+                <div className="mt-2 w-1.5 h-1.5 shrink-0 rounded-full border border-gray-400 border-t-transparent animate-spin motion-reduce:animate-[spin_3s_linear_infinite]" aria-hidden="true" />
             ) : (
                 <div
                     className={`mt-2 w-1.5 h-1.5 shrink-0 rounded-full ${dotColorClass}`}
@@ -503,7 +503,7 @@ export function DocDownloadBlock({
             aria-disabled
             className="shrink-0 flex items-center bg-white/25 px-4 text-gray-400 cursor-not-allowed @md:px-6"
         >
-            <Loader2 className="size-3 animate-spin @md:size-[13px]" />
+            <Loader2 aria-hidden="true" className="size-3 animate-spin motion-reduce:animate-[spin_3s_linear_infinite] @md:size-[13px]" />
         </div>
     ) : (
         <button

@@ -258,6 +258,7 @@ export function ModelToggleUI({
         <TriggerButton
           type="button"
           aria-label="Choose model"
+          aria-busy={loading || undefined}
           title={
             loading
               ? "Checking API keys"
@@ -283,11 +284,11 @@ export function ModelToggleUI({
         >
           {compact ? (
             loading ? (
-              <LoaderCircle className="h-4 w-4 shrink-0 animate-spin" />
+              <LoaderCircle aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin" />
             ) : selectedAvailable ? (
-              <Settings2 className="h-4 w-4 shrink-0" />
+              <Settings2 aria-hidden="true" className="h-4 w-4 shrink-0" />
             ) : (
-              <AlertCircle className="h-4 w-4 shrink-0 text-red-500" />
+              <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0 text-red-500" />
             )
           ) : (
             <>
@@ -297,6 +298,7 @@ export function ModelToggleUI({
                 {label}
               </span>
               <ChevronDown
+                aria-hidden="true"
                 className={`h-3 w-3 shrink-0 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
               />
             </>

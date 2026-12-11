@@ -140,6 +140,8 @@ export default function SetupPage() {
                                 id="email"
                                 type="email"
                                 autoComplete="email"
+                                autoCapitalize="none"
+                                spellCheck={false}
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                                 required
@@ -202,6 +204,7 @@ export default function SetupPage() {
                                 tone="black"
                                 size="normal"
                                 disabled={loading || alreadySetUp}
+                                aria-busy={loading}
                                 className="w-full"
                             >
                                 {loading ? "Creating account..." : "Create account"}

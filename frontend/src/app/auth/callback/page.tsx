@@ -172,7 +172,10 @@ function AuthCallbackContent() {
                         </>
                     ) : (
                         <>
-                            <Loader2 className="h-6 w-6 animate-spin text-gray-500" />
+                            <Loader2
+                                aria-hidden="true"
+                                className="h-6 w-6 animate-spin text-gray-500 motion-reduce:animate-none"
+                            />
                             <h1 className="mt-4 text-2xl font-medium font-serif text-gray-950">
                                 Confirming your request
                             </h1>

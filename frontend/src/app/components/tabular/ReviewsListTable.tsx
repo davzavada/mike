@@ -346,27 +346,28 @@ export function ReviewsListTable({
                 />
             ) : error ? (
                 <TableEmptyState>
-                    <p className="text-lg font-medium font-serif text-gray-900">
-                        Unable to load reviews
-                    </p>
-                    <p className="mt-1 text-xs text-gray-400">
-                        Check your connection and try again.
-                    </p>
-                    <PillButtonUI
-                        tone="black"
-                        size="sm"
-                        onClick={onRetry}
-                        className="mt-4"
-                    >
-                        Try again
-                    </PillButtonUI>
+                    <EmptyState
+                        tone="error"
+                        title="Unable to load reviews"
+                        description="Check your connection and try again."
+                        action={
+                            <PillButtonUI
+                                tone="black"
+                                size="sm"
+                                onClick={onRetry}
+                            >
+                                Try again
+                            </PillButtonUI>
+                        }
+                    />
                 </TableEmptyState>
             ) : reviews.length === 0 ? (
                 <TableEmptyState>
                     {hasActiveFilters ? (
-                        <p className="text-sm text-gray-400">
-                            No reviews found
-                        </p>
+                        <EmptyState
+                            title="No matching reviews"
+                            description="Adjust the search or filters to see more reviews."
+                        />
                     ) : (
                         <EmptyState
                             icon={<TabularReviewSkeuoIcon />}

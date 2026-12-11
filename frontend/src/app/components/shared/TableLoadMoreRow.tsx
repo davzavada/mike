@@ -66,17 +66,29 @@ export function TableLoadMoreRow({
     return (
         <div ref={rowRef} className="flex justify-center py-3">
             <button
+                type="button"
                 onClick={onLoadMore}
                 disabled={loadingMore}
-                className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-gray-500 transition-colors hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-60"
+                aria-busy={loadingMore || undefined}
+                className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-gray-500 transition-colors hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
-                {loadingMore && <Loader2 className="h-3 w-3 animate-spin" />}
+                {loadingMore && (
+                    <Loader2
+                        aria-hidden="true"
+                        className="h-3 w-3 animate-spin motion-reduce:animate-none"
+                    />
+                )}
                 {loadingMore
                     ? "Loading…"
                     : hasError
                       ? "Retry loading"
                       : "Load more"}
             </button>
+            {/* A page can load on scroll with no click, and a disabled
+                button drops focus, so the state is announced here. */}
+            <span role="status" className="sr-only">
+                {loadingMore ? "Loading more results" : ""}
+            </span>
         </div>
     );
 }

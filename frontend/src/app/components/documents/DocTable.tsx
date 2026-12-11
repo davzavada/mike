@@ -2253,7 +2253,7 @@ export function DocTable({
                         <SubfolderSvgIcon className="mr-2 h-4 w-4 shrink-0" />
                         <input
                             autoFocus
-                            className="flex-1 min-w-0 text-xs text-gray-800 bg-transparent outline-none border-b border-gray-300"
+                            className="flex-1 min-w-0 text-xs text-gray-800 bg-transparent outline-none border-b border-gray-300 focus:border-blue-500"
                             placeholder="Folder name"
                             value={newFolderName}
                             onChange={(e) => setNewFolderName(e.target.value)}
@@ -2864,7 +2864,7 @@ export function DocTable({
                                                     {renamingDocumentId === doc.id ? (
                                                         <input
                                                             autoFocus
-                                                            className="min-w-0 flex-1 text-xs text-gray-800 bg-transparent outline-none border-b border-gray-300"
+                                                            className="min-w-0 flex-1 text-xs text-gray-800 bg-transparent outline-none border-b border-gray-300 focus:border-blue-500"
                                                             value={renameDocumentValue}
                                                             onClick={(e) => e.stopPropagation()}
                                                             onDragStart={(e) => {
@@ -2905,6 +2905,8 @@ export function DocTable({
                                             >
                                                 {hasVersions ? (
                                                     <button
+                                                        type="button"
+                                                        aria-expanded={isVersionsOpen}
                                                         onClick={() => void toggleVersions(doc.id)}
                                                         className={`flex items-center gap-1 rounded px-1 py-0.5 transition-colors ${LIQUID_GLASS_HOVER_CLASS}`}
                                                     >
@@ -4807,7 +4809,7 @@ export function DocTable({
                                                                     {renamingDocumentId === doc.id ? (
                                                                         <input
                                                                             autoFocus
-                                                                            className="min-w-0 flex-1 text-xs text-gray-800 bg-transparent outline-none border-b border-gray-300"
+                                                                            className="min-w-0 flex-1 text-xs text-gray-800 bg-transparent outline-none border-b border-gray-300 focus:border-blue-500"
                                                                             value={renameDocumentValue}
                                                                             onClick={(e) => e.stopPropagation()}
                                                                             onDragStart={(e) => {
@@ -4854,6 +4856,8 @@ export function DocTable({
                                                             >
                                                                 {hasVersions ? (
                                                                     <button
+                                                                        type="button"
+                                                                        aria-expanded={isVersionsOpen}
                                                                         onClick={() => void toggleVersions(doc.id)}
                                                                         className={`flex items-center gap-1 rounded px-1 py-0.5 transition-colors ${LIQUID_GLASS_HOVER_CLASS}`}
                                                                     >

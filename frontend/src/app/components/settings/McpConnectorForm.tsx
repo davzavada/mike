@@ -59,6 +59,7 @@ export function McpConnectorForm({
             onDraftChange({ ...draft, name: event.target.value })
           }
           placeholder="Connector label"
+          autoComplete="off"
           disabled={disabled}
         />
       </div>
@@ -70,7 +71,10 @@ export function McpConnectorForm({
           onChange={(event) =>
             onDraftChange({ ...draft, serverUrl: event.target.value })
           }
+          inputMode="url"
           placeholder="https://mcp.example.com/mcp"
+          autoComplete="off"
+          spellCheck={false}
           disabled={disabled}
         />
       </div>

@@ -1458,11 +1458,17 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                                     ]}
                                 />
                                 <button
+                                    type="button"
                                     onClick={() => setExplorerCollapsed(true)}
                                     title="Collapse explorer"
-                                    className="rounded p-1 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                                    aria-label="Collapse explorer"
+                                    aria-expanded={true}
+                                    className="rounded p-1 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2"
                                 >
-                                    <ChevronLeft className="h-3.5 w-3.5" />
+                                    <ChevronLeft
+                                        className="h-3.5 w-3.5"
+                                        aria-hidden="true"
+                                    />
                                 </button>
                             </div>
                         </div>
@@ -1549,11 +1555,17 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                 >
                     <div className="flex h-12 shrink-0 items-center justify-center px-1">
                         <button
+                            type="button"
                             onClick={() => setExplorerCollapsed(false)}
                             title="Expand explorer"
-                            className="p-1 rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                            aria-label="Expand explorer"
+                            aria-expanded={false}
+                            className="p-1 rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2"
                         >
-                            <ChevronRight className="h-3.5 w-3.5" />
+                            <ChevronRight
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                            />
                         </button>
                     </div>
                 </div>

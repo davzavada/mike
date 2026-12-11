@@ -131,7 +131,7 @@ export function PreResponseWrapperUI({
                     setIsOpen((value) => !value);
                 }}
                 aria-expanded={isOpen}
-                className={`flex w-full items-center justify-between rounded-xl px-3 font-serif text-sm text-gray-500 transition-colors hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${isOpen ? "pt-2" : "py-2"}`}
+                className={`flex w-full items-center justify-between rounded-xl px-3 font-serif text-sm text-gray-500 transition-colors hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-inset ${isOpen ? "pt-2" : "py-2"}`}
             >
                 <span className="flex min-w-0 items-baseline">
                     <span className="truncate">{label}</span>
@@ -140,9 +140,9 @@ export function PreResponseWrapperUI({
                             className="ml-1 inline-flex shrink-0 items-baseline"
                             aria-hidden="true"
                         >
-                            <span className="mr-0.5 h-0.5 w-0.5 rounded-full bg-gray-400 animate-[bounce_1.4s_infinite_0s]" />
-                            <span className="mr-0.5 h-0.5 w-0.5 rounded-full bg-gray-400 animate-[bounce_1.4s_infinite_0.2s]" />
-                            <span className="h-0.5 w-0.5 rounded-full bg-gray-400 animate-[bounce_1.4s_infinite_0.4s]" />
+                            <span className="mr-0.5 h-0.5 w-0.5 rounded-full bg-gray-400 animate-[bounce_1.4s_infinite_0s] motion-reduce:animate-pulse" />
+                            <span className="mr-0.5 h-0.5 w-0.5 rounded-full bg-gray-400 animate-[bounce_1.4s_infinite_0.2s] motion-reduce:animate-pulse" />
+                            <span className="h-0.5 w-0.5 rounded-full bg-gray-400 animate-[bounce_1.4s_infinite_0.4s] motion-reduce:animate-pulse" />
                         </span>
                     )}
                 </span>

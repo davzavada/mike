@@ -448,6 +448,31 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
             expandedProjectIds.has(project.id),
         ) ?? false;
 
+    // Mobile: the expanded sidebar is a drawer over the page, so Escape
+    // closes it the way its scrim does. A menu, a dialog or a rename field
+    // that is open takes the key first.
+    useEffect(() => {
+        if (!isOpen) return;
+        function handleEscape(event: globalThis.KeyboardEvent) {
+            if (event.key !== "Escape" || event.defaultPrevented) return;
+            if (!window.matchMedia?.("(max-width: 767px)").matches) return;
+            const target = event.target;
+            if (
+                target instanceof HTMLElement &&
+                (target.isContentEditable ||
+                    target.matches("input, textarea, select"))
+            ) {
+                return;
+            }
+            if (document.querySelector('[role="dialog"], [role="menu"]')) {
+                return;
+            }
+            onToggle();
+        }
+        document.addEventListener("keydown", handleEscape);
+        return () => document.removeEventListener("keydown", handleEscape);
+    }, [isOpen, onToggle]);
+
     if (!user) return null;
 
     return (
@@ -498,7 +523,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                         data-slot="sidebar-heading-loading"
                                         role="status"
                                         aria-label="Loading workspace"
-                                        className={cn("h-5 w-28 rounded bg-gray-200", shouldAnimate ? "sidebar-heading-enter" : "animate-pulse")}
+                                        className={cn("h-5 w-28 rounded bg-gray-200", shouldAnimate ? "sidebar-heading-enter" : "animate-pulse motion-reduce:animate-none")}
                                     />
                                 ) : (
                                     <SidebarHeading
@@ -549,7 +574,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                     never grows past the screen or slides under the footer. */}
                 <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
                     {/* Nav items */}
-                    <div className="pt-1.5">
+                    <nav aria-label="Main" className="pt-1.5">
                         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
                             const isActive =
                                 href === "/assistant"
@@ -561,8 +586,11 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                             return (
                                 <div key={href} className="px-1.5 py-0.5">
                                     <button
+                                        type="button"
                                         onClick={() => router.push(href)}
-                                        title={!isOpen ? label : ""}
+                                        title={!isOpen ? label : undefined}
+                                        aria-label={!isOpen ? label : undefined}
+                                        aria-current={isActive ? "page" : undefined}
                                         className={cn(
                                             "w-full h-8 flex items-center gap-2 px-2 py-2 rounded-md transition-colors text-left",
                                             isActive
@@ -593,13 +621,15 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                 </div>
                             );
                         })}
-                    </div>
+                    </nav>
 
                     {isOpen && (
                         <div className="mt-4 flex min-h-0 flex-1 flex-col gap-4">
                             {/* Recent Projects */}
                             <div>
                                 <button
+                                    type="button"
+                                    aria-expanded={!projectsCollapsed}
                                     onClick={() => setProjectsCollapsed((v) => !v)}
                                     className={`mb-2 flex w-full items-center justify-between rounded-md px-3.5 text-xs font-semibold text-gray-500 transition-colors hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40 ${
                                         shouldAnimate ? "sidebar-fade-in" : ""
@@ -607,6 +637,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                 >
                                     <span>Recent Projects</span>
                                     <ChevronDown
+                                        aria-hidden="true"
                                         className={`h-3.5 w-3.5 transition-transform ${
                                             projectsCollapsed ? "-rotate-90" : ""
                                         }`}
@@ -623,17 +654,20 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                         onScroll={handleRecentProjectsScroll}
                                     >
                                         {!displayedRecentProjects ? (
-                                            <div className="space-y-1 px-1.5">
+                                            <div
+                                                aria-hidden="true"
+                                                className="space-y-1 px-1.5"
+                                            >
                                                 {[50, 65, 45].map((w, i) => (
                                                     <div
                                                         key={i}
                                                         className="flex h-8 items-center gap-2 rounded-md px-2"
                                                     >
                                                         <div className="flex h-4 w-4 shrink-0 items-center justify-center">
-                                                            <div className="h-3.5 w-3.5 rounded bg-gray-200 animate-pulse" />
+                                                            <div className="h-3.5 w-3.5 rounded bg-gray-200 animate-pulse motion-reduce:animate-none" />
                                                         </div>
                                                         <div
-                                                            className="h-3 bg-gray-200 rounded animate-pulse"
+                                                            className="h-3 bg-gray-200 rounded animate-pulse motion-reduce:animate-none"
                                                             style={{
                                                                 width: `${w}%`,
                                                             }}
@@ -686,7 +720,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                                 )}
                                                 {loadingMoreRecentProjects && (
                                                     <div className="flex h-8 items-center justify-center">
-                                                        <Loader2 className="h-3.5 w-3.5 animate-spin text-gray-400" />
+                                                        <Loader2 role="status" aria-label="Loading more projects" className="h-3.5 w-3.5 animate-spin text-gray-400 motion-reduce:animate-none" />
                                                     </div>
                                                 )}
                                             </div>
@@ -713,6 +747,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                 >
                                     <span>History</span>
                                     <ChevronDown
+                                        aria-hidden="true"
                                         className={`h-3.5 w-3.5 transition-transform ${
                                             historyCollapsed ? "-rotate-90" : ""
                                         }`}
@@ -722,6 +757,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                     id="sidebar-history"
                                     role="region"
                                     aria-label="History"
+                                    aria-busy={history.loading || undefined}
                                     className={cn(
                                         "min-h-0 flex-1 overflow-y-auto",
                                         historyCollapsed && "hidden",
@@ -729,17 +765,20 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                     onScroll={handleHistoryScroll}
                                 >
                                     {history.loading ? (
-                                        <div className="space-y-1.5 px-1.5">
+                                        <div
+                                            aria-hidden="true"
+                                            className="space-y-1.5 px-1.5"
+                                        >
                                             {[40, 60, 50, 70, 45].map((w, i) => (
                                                 <div
                                                     key={i}
                                                     className="flex h-8 items-center gap-2 rounded-md px-2"
                                                 >
                                                     <div className="flex h-4 w-4 shrink-0 items-center justify-center">
-                                                        <div className="h-3.5 w-3.5 rounded bg-gray-200 animate-pulse" />
+                                                        <div className="h-3.5 w-3.5 rounded bg-gray-200 animate-pulse motion-reduce:animate-none" />
                                                     </div>
                                                     <div
-                                                        className="h-3 bg-gray-200 rounded animate-pulse"
+                                                        className="h-3 bg-gray-200 rounded animate-pulse motion-reduce:animate-none"
                                                         style={{ width: `${w}%` }}
                                                     />
                                                 </div>
@@ -868,7 +907,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                             </div>
                                             {history.loadingMore && (
                                                 <div className="flex h-8 items-center justify-center">
-                                                    <Loader2 className="h-3.5 w-3.5 animate-spin text-gray-400" />
+                                                    <Loader2 role="status" aria-label="Loading more history" className="h-3.5 w-3.5 animate-spin text-gray-400 motion-reduce:animate-none" />
                                                 </div>
                                             )}
                                         </>
@@ -923,7 +962,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                         <span className="min-w-0 break-words text-sm font-medium text-gray-900 leading-tight">
                                             {getDisplayName()}
                                         </span>
-                                        <ChevronsUpDown className="h-4 w-4 flex-shrink-0 text-gray-400" />
+                                        <ChevronsUpDown aria-hidden="true" className="h-4 w-4 flex-shrink-0 text-gray-400" />
                                     </div>
                                 )}
                             </button>

@@ -125,6 +125,7 @@ function ProfileDetailsForm({
                         tone="black"
                         size="normal"
                         disabled={submitting}
+                        aria-busy={submitting}
                         className="w-full"
                     >
                         {submitting ? "Saving..." : "Continue"}

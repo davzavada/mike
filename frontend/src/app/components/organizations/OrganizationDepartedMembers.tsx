@@ -593,15 +593,16 @@ export function OrganizationDepartedMembers({
                           aria-label={
                             open ? `Collapse ${name}` : `Expand ${name}`
                           }
+                          aria-expanded={open}
                           onClick={() =>
                             toggleIn(setOpenDepartures, departure.key)
                           }
                           className={CHEVRON_BUTTON_CLASS}
                         >
                           {open ? (
-                            <ChevronDown className="h-4 w-4 text-gray-400" />
+                            <ChevronDown aria-hidden="true" className="h-4 w-4 text-gray-400" />
                           ) : (
-                            <ChevronRight className="h-4 w-4 text-gray-400" />
+                            <ChevronRight aria-hidden="true" className="h-4 w-4 text-gray-400" />
                           )}
                         </button>
                         <UserRound
@@ -685,15 +686,16 @@ export function OrganizationDepartedMembers({
                                       ? `Collapse ${groupName}`
                                       : `Expand ${groupName}`
                                   }
+                                  aria-expanded={groupOpen}
                                   onClick={() =>
                                     toggleIn(setOpenGroups, groupKey)
                                   }
                                   className={CHEVRON_BUTTON_CLASS}
                                 >
                                   {groupOpen ? (
-                                    <ChevronDown className="h-4 w-4 text-gray-400" />
+                                    <ChevronDown aria-hidden="true" className="h-4 w-4 text-gray-400" />
                                   ) : (
-                                    <ChevronRight className="h-4 w-4 text-gray-400" />
+                                    <ChevronRight aria-hidden="true" className="h-4 w-4 text-gray-400" />
                                   )}
                                 </button>
                                 <KindIcon kind={group.kind} open={groupOpen} />

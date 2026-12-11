@@ -797,7 +797,7 @@ function OpenTextInput({
                     onChange(event.target.value.slice(0, OPEN_TEXT_MAX_LENGTH))
                 }
                 placeholder="Type your answer..."
-                className="min-h-28 w-full resize-y rounded-lg bg-gray-100/70 px-3 py-2 text-sm leading-5 text-gray-700 outline-none transition-colors placeholder:text-gray-400 focus:bg-gray-200/70 disabled:cursor-default disabled:opacity-60"
+                className="min-h-28 w-full resize-y rounded-lg bg-gray-100/70 px-3 py-2 text-sm leading-5 text-gray-700 outline-none keyboard-focus-ring focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40 transition-colors placeholder:text-gray-400 focus:bg-gray-200/70 disabled:cursor-default disabled:opacity-60"
             />
             <p
                 id={`answer-${item.id}-limit`}
@@ -857,7 +857,7 @@ function OptionInput({
                                 <span className="block text-sm">{answer}</span>
                             </span>
                             {isSelected && (
-                                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-700" />
+                                <Check aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-700" />
                             )}
                         </span>
                     </button>
@@ -869,8 +869,23 @@ function OptionInput({
                         otherOpen
                             ? "bg-gray-200/80"
                             : "cursor-pointer bg-gray-100/70 hover:bg-gray-200/70"
-                    } ${disabled ? "cursor-default opacity-60" : ""}`}
+                    } ${disabled ? "cursor-default opacity-60" : ""} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2`}
+                    // A button until it opens; then it only wraps the field.
+                    role={otherOpen ? undefined : "button"}
+                    tabIndex={otherOpen || disabled ? undefined : 0}
+                    aria-disabled={!otherOpen && disabled ? true : undefined}
                     onClick={() => !otherOpen && !disabled && onOtherOpen()}
+                    onKeyDown={(e) => {
+                        if (
+                            !otherOpen &&
+                            !disabled &&
+                            e.target === e.currentTarget &&
+                            (e.key === "Enter" || e.key === " ")
+                        ) {
+                            e.preventDefault();
+                            onOtherOpen();
+                        }
+                    }}
                 >
                     <span className="flex items-start gap-1">
                         <span className="mt-0.5 w-4 shrink-0 text-xs text-gray-500">
@@ -911,7 +926,7 @@ function OptionInput({
                             </span>
                         )}
                         {otherOpen && (
-                            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-700" />
+                            <Check aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-700" />
                         )}
                     </span>
                 </div>
@@ -995,7 +1010,10 @@ function DocumentInput({
                                                     fileType={doc.file_type}
                                                     className="h-2.5 w-2.5"
                                                 />
-                                                <span className="max-w-[160px] truncate">
+                                                <span
+                                                    title={doc.filename}
+                                                    className="max-w-[160px] truncate"
+                                                >
                                                     {doc.filename}
                                                 </span>
                                                 {!disabled && (
@@ -1008,9 +1026,10 @@ function DocumentInput({
                                                                 doc.id,
                                                             );
                                                         }}
-                                                        className="ml-0.5 rounded-full p-0.5 text-gray-400 transition-colors hover:bg-gray-900/5 hover:text-gray-700"
+                                                        aria-label={`Remove ${doc.filename}`}
+                                                        className="ml-0.5 rounded-full p-0.5 text-gray-400 transition-colors hover:bg-gray-900/5 hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2"
                                                     >
-                                                        <X className="h-2.5 w-2.5" />
+                                                        <X aria-hidden="true" className="h-2.5 w-2.5" />
                                                     </button>
                                                 )}
                                             </span>

@@ -228,6 +228,10 @@ export function TREditColumnMenu({
         <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
             <button
                 ref={buttonRef}
+                type="button"
+                aria-label="Edit column"
+                aria-haspopup="dialog"
+                aria-expanded={open}
                 onClick={(e) => {
                     e.stopPropagation();
                     if (disabled) return;
@@ -240,7 +244,7 @@ export function TREditColumnMenu({
                         : "text-gray-400 hover:bg-gray-100 hover:text-gray-600"
                 }`}
             >
-                <MoreHorizontal className="h-4 w-4" />
+                <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
             </button>
 
             {open &&
@@ -275,7 +279,7 @@ export function TREditColumnMenu({
                         type="text"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        className={`w-full rounded-lg px-2 py-1 text-xs font-normal text-gray-800 transition-colors focus:bg-white/70 focus:outline-none ${GLASS_FIELD}`}
+                        className={`w-full rounded-lg px-2 py-1 text-xs font-normal text-gray-800 transition-colors focus:bg-white/70 ${GLASS_FIELD}`}
                     />
 
                     {/* Format */}
@@ -286,8 +290,9 @@ export function TREditColumnMenu({
                         <Dropdown>
                             <DropdownTrigger asChild>
                                 <button
+                                    type="button"
                                     id={`${menuId}-format`}
-                                    className={`flex w-full items-center justify-between rounded-lg px-2 py-1 text-xs text-gray-700 transition-colors hover:bg-white/75 focus:outline-none ${GLASS_FIELD}`}
+                                    className={`flex w-full items-center justify-between rounded-lg px-2 py-1 text-xs text-gray-700 transition-colors hover:bg-white/75 ${GLASS_FIELD}`}
                                 >
                                     <span className="flex items-center gap-1.5">
                                         {(() => {
@@ -399,7 +404,7 @@ export function TREditColumnMenu({
                             rows={6}
                             value={prompt}
                             onChange={(e) => setPrompt(e.target.value)}
-                            className={`w-full resize-none rounded-lg px-3 py-2 text-xs font-normal leading-relaxed text-gray-800 placeholder-gray-300 transition-colors focus:bg-white/70 focus:outline-none ${GLASS_FIELD}`}
+                            className={`w-full resize-none rounded-lg px-3 py-2 text-xs font-normal leading-relaxed text-gray-800 placeholder-gray-300 transition-colors focus:bg-white/70 ${GLASS_FIELD}`}
                         />
                     </div>
 

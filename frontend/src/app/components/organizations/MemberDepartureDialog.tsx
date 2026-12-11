@@ -207,6 +207,7 @@ export function MemberDepartureDialog({
             : "Remove",
         variant: "danger",
         disabled: !canConfirm,
+        "aria-busy": working || undefined,
         onClick: () => void confirm(),
       }}
     >
