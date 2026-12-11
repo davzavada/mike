@@ -76,10 +76,10 @@ describe("getModelProvider", () => {
 
 describe("isModelAvailable", () => {
     it("is true only when the model's provider has a configured key", () => {
-        expect(isModelAvailable("claude-fable-5-1", keys({ claude: true }))).toBe(
+        expect(isModelAvailable("claude-fable-5-2", keys({ claude: true }))).toBe(
             true,
         );
-        expect(isModelAvailable("claude-fable-5-1", keys({ gemini: true }))).toBe(
+        expect(isModelAvailable("claude-fable-5-2", keys({ gemini: true }))).toBe(
             false,
         );
         expect(

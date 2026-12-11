@@ -40,12 +40,12 @@ describe("useSelectedModel", () => {
     it("uses the saved chat model before the shared last-selected model", () => {
         const { result } = renderHook(() =>
             useSelectedModel({
-                chatModel: "claude-fable-5-1",
+                chatModel: "claude-fable-5-2",
                 lastSelectedModel: "gpt-6-luna",
                 apiKeys: keys,
             }),
         );
-        expect(result.current[0]).toBe("claude-fable-5-1");
+        expect(result.current[0]).toBe("claude-fable-5-2");
     });
 
     it("falls back to last-selected when the chat model has no current key", () => {
@@ -78,9 +78,9 @@ describe("useSelectedModel", () => {
     it("keeps an explicit selection in component state only", () => {
         const { result } = renderHook(() => useSelectedModel());
 
-        act(() => result.current[1]("claude-fable-5-1"));
+        act(() => result.current[1]("claude-fable-5-2"));
 
-        expect(result.current[0]).toBe("claude-fable-5-1");
+        expect(result.current[0]).toBe("claude-fable-5-2");
     });
 
     it("accepts a deployment-configured model id", () => {
@@ -149,8 +149,8 @@ describe("useSelectedModel", () => {
         );
 
         expect(result.current[0]).toBe("");
-        rerender({ chatModel: "claude-fable-5-1" });
-        expect(result.current[0]).toBe("claude-fable-5-1");
+        rerender({ chatModel: "claude-fable-5-2" });
+        expect(result.current[0]).toBe("claude-fable-5-2");
     });
 });
 
@@ -185,6 +185,7 @@ describe("canonicalModelId", () => {
             "gemini-3.5-flash-lite",
         );
         expect(canonicalModelId("gpt-5.4-lite")).toBe("gpt-6-luna");
-        expect(canonicalModelId("claude-fable-5-1")).toBe("claude-fable-5-1");
+        expect(canonicalModelId("claude-fable-5-2")).toBe("claude-fable-5-2");
+        expect(canonicalModelId("claude-fable-5-1")).toBe("claude-fable-5-2");
     });
 });

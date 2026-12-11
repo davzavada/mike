@@ -10,7 +10,7 @@ afterEach(() => {
 
 it.each([
     ["openai", "gpt-6-astra", "OPENAI_API_KEY"],
-    ["claude", "claude-fable-5-1", "ANTHROPIC_API_KEY"],
+    ["claude", "claude-fable-5-2", "ANTHROPIC_API_KEY"],
     ["openrouter", "openrouter/openai/gpt-4o", "OPENROUTER_API_KEY"],
     ["bedrock", "bedrock/amazon.nova-pro-v1:0", "AWS_BEARER_TOKEN_BEDROCK"],
     ["azure", "azure/gpt-4o", "AZURE_API_KEY"],
