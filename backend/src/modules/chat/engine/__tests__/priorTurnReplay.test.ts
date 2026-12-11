@@ -133,7 +133,7 @@ describe("disownsReplayedToolRecord", () => {
 
     it("is false for every model the remedy was not measured to help", () => {
         for (const model of [
-            "claude-fable-5-1",
+            "claude-fable-5-2",
             "claude-opus-5-5",
             "claude-haiku-4-5",
             "claude-sonnet-5",

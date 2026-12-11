@@ -387,7 +387,7 @@ describe("ModelToggle availability states", () => {
     it("filters to configured providers when keys are loaded", () => {
         render(
             <ModelToggle
-                value="claude-fable-5-1"
+                value="claude-fable-5-2"
                 onChange={vi.fn()}
                 apiKeys={keys({ gemini: true })}
             />,
@@ -404,7 +404,7 @@ describe("ModelToggle availability states", () => {
 describe("ModelToggle provider grouping", () => {
     it("maps router catalog IDs to their underlying model providers", () => {
         expect(
-            underlyingProviderGroup("anthropic/claude-fable-5-1", "openrouter"),
+            underlyingProviderGroup("anthropic/claude-fable-5-2", "openrouter"),
         ).toBe("Anthropic");
         expect(underlyingProviderGroup("kimi-k3", "opencode-go")).toBe(
             "Moonshot AI",
@@ -449,10 +449,10 @@ describe("ModelToggle provider grouping", () => {
         const user = userEvent.setup();
         render(
             <ModelToggle
-                value="claude-fable-5-1"
+                value="claude-fable-5-2"
                 onChange={vi.fn()}
                 apiKeys={keys({ claude: true, openrouter: true })}
-                routerSelections={{ openrouter: ["anthropic/claude-fable-5-1"] }}
+                routerSelections={{ openrouter: ["anthropic/claude-fable-5-2"] }}
             />,
         );
 

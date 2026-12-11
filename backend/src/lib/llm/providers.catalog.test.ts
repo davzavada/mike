@@ -49,7 +49,7 @@ describe("current provider model compatibility", () => {
   );
 
   it.each([
-    ["claude-fable-5-1", "low"],
+    ["claude-fable-5-2", "low"],
     ["claude-opus-5-5", "low"],
     ["claude-sonnet-5-5", "between_tools"],
   ])("keeps %s's lowest thinking mode valid", async (model, mode) => {

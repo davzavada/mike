@@ -18,10 +18,10 @@ beforeEach(() => {
 describe("cross-surface chat selection", () => {
   it.each([
     [
-      { requestedModel: "gpt-6-luna", chatModel: "claude-fable-5-1" },
+      { requestedModel: "gpt-6-luna", chatModel: "claude-fable-5-2" },
       "gpt-6-luna",
     ],
-    [{ chatModel: "claude-fable-5-1" }, "claude-fable-5-1"],
+    [{ chatModel: "claude-fable-5-2" }, "claude-fable-5-2"],
     [{}, "gemini-3.8-flash"],
   ])(
     "selects request, then chat, then profile: %j",
@@ -38,7 +38,7 @@ describe("cross-surface chat selection", () => {
   it("resolves against the keys of the chat's organization", async () => {
     await resolveUserChatSelection(db, {
       userId: "actor",
-      chatModel: "claude-fable-5-1",
+      chatModel: "claude-fable-5-2",
       orgId: "org-1",
     });
     expect(settings).toHaveBeenCalledExactlyOnceWith("actor", db, {

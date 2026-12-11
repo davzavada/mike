@@ -24,7 +24,7 @@ const routerModels = {
 
 describe("titleModelForChat", () => {
     it.each([
-        ["claude-fable-5-1", "claude-haiku-4-5"],
+        ["claude-fable-5-2", "claude-haiku-4-5"],
         ["gemini-3.8-flash", "gemini-3.5-flash-lite"],
         ["gpt-6-astra", "gpt-6-luna"],
         ["mistral-large-4", "mistral-small-2603"],
@@ -201,7 +201,7 @@ describe("resolveEffectiveChatModel", () => {
         await expect(
             resolveEffectiveChatModel({
                 requested: "gpt-6-luna",
-                chatModel: "claude-fable-5-1",
+                chatModel: "claude-fable-5-2",
                 lastSelectedModel: "gemini-3.8-flash",
                 apiKeys: { openai: "key", claude: "key", gemini: "key" },
                 userId: "user-1",
