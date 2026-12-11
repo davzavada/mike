@@ -199,6 +199,8 @@ export function CaseView({
                                         onClearQuote?.();
                                     }}
                                     data-active={isActive ? "true" : "false"}
+                                    aria-pressed={isActive}
+                                    title={subdocument.title}
                                     className={`document-tab group relative flex h-8 max-w-[180px] shrink-0 items-center rounded-t-lg px-3 font-serif text-[13px] transition-colors ${isActive ? "z-20" : "z-10"}`}
                                 >
                                     <span className="truncate">
@@ -223,7 +225,7 @@ export function CaseView({
                     >
                         <Loader2
                             aria-hidden="true"
-                            className="h-7 w-7 animate-spin text-muted-foreground"
+                            className="h-7 w-7 animate-spin text-muted-foreground motion-reduce:animate-[spin_3s_linear_infinite]"
                         />
                     </div>
                 )}

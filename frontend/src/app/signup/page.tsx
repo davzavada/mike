@@ -188,7 +188,10 @@ function SignupContent() {
                         <h1 className="font-serif text-2xl font-medium text-gray-950">
                             Account created!
                         </h1>
-                        <p className="mt-3 text-sm leading-relaxed text-gray-600">
+                        <p
+                            role="status"
+                            className="mt-3 text-sm leading-relaxed text-gray-600"
+                        >
                             Redirecting you to finish setting up your account...
                         </p>
                         <Link
@@ -260,6 +263,9 @@ function SignupContent() {
                             <InputUI
                                 id="email"
                                 type="email"
+                                autoComplete="email"
+                                autoCapitalize="none"
+                                spellCheck={false}
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                                 required
@@ -274,6 +280,7 @@ function SignupContent() {
                             <InputUI
                                 id="password"
                                 type="password"
+                                autoComplete="new-password"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 placeholder={`Min. ${MIN_PASSWORD_LENGTH} Characters`}
@@ -289,6 +296,7 @@ function SignupContent() {
                             <InputUI
                                 id="confirmPassword"
                                 type="password"
+                                autoComplete="new-password"
                                 value={confirmPassword}
                                 onChange={(e) =>
                                     setConfirmPassword(e.target.value)
@@ -324,6 +332,7 @@ function SignupContent() {
                                 tone="black"
                                 size="normal"
                                 disabled={loading}
+                                aria-busy={loading}
                                 className="w-full"
                             >
                                 {loading ? "Creating account..." : "Sign up"}

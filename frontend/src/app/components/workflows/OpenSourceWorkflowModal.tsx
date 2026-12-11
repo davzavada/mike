@@ -298,7 +298,7 @@ export function OpenSourceWorkflowModal({
                                             )
                                         }
                                         disabled={loading}
-                                        className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded border-gray-300 text-black accent-black focus:ring-gray-400 disabled:cursor-not-allowed"
+                                        className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded border-gray-300 text-black accent-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed"
                                     />
                                     <p className="text-xs leading-5 text-gray-600">
                                         <label

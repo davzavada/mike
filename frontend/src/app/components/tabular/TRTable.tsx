@@ -339,11 +339,13 @@ export const TRTable = forwardRef<TRTableHandle, Props>(function TRTable(
                     ))}
                     <div className="flex-1 border-b border-gray-200 flex items-center justify-start p-2 min-w-8">
                         <button
+                            type="button"
+                            aria-label="Add column"
                             onClick={onAddColumn}
                             disabled={savingColumn || savingColumnsConfig}
                             className="flex items-center justify-center text-gray-400 hover:text-gray-700 transition-colors disabled:text-gray-200"
                         >
-                            <Plus className="h-4 w-4" />
+                            <Plus className="h-4 w-4" aria-hidden="true" />
                         </button>
                     </div>
                 </div>

@@ -1282,19 +1282,23 @@ function AssistantMessageImpl({
                 {/* Copy button on the left; what the answer ran on, when the
                     user asked to see it, at the right end of the same row. */}
                 <div className="flex flex-wrap items-center gap-x-2 font-sans justify-start">
+                    {/* A changed aria-label is not announced on its own. */}
+                    <span role="status" className="sr-only">
+                        {isCopied ? "Response copied" : ""}
+                    </span>
                     {!isStreaming && !awaitingInput && (
                         <button
                             type="button"
                             aria-label={
                                 isCopied ? "Response copied" : "Copy response"
                             }
-                            className="-ml-1.5 p-1.5 rounded text-gray-500 hover:text-gray-700 hover:bg-gray-100"
+                            className="-ml-1.5 p-1.5 rounded text-gray-500 hover:text-gray-700 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2"
                             onClick={handleCopy}
                         >
                             {isCopied ? (
-                                <Check className="h-3 w-3 text-green-600" />
+                                <Check aria-hidden="true" className="h-3 w-3 text-green-600" />
                             ) : (
-                                <Copy className="h-3 w-3" />
+                                <Copy aria-hidden="true" className="h-3 w-3" />
                             )}
                         </button>
                     )}

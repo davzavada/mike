@@ -775,9 +775,10 @@ function ChatInputForChatImpl(
                                         onClick={() =>
                                             setSelectedWorkflow(null)
                                         }
-                                        className="rounded-full p-0.5 ml-0.5 text-white/60 hover:text-white hover:bg-white/20 transition-colors"
+                                        aria-label={`Remove workflow ${selectedWorkflow.title}`}
+                                        className="rounded-full p-0.5 ml-0.5 text-white/60 hover:text-white hover:bg-white/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2"
                                     >
-                                        <X className="h-2.5 w-2.5" />
+                                        <X aria-hidden="true" className="h-2.5 w-2.5" />
                                     </button>
                                 </div>
                             )}
@@ -851,6 +852,7 @@ function ChatInputForChatImpl(
                             onPaste={handlePaste}
                             onKeyDown={handleKeyDown}
                             role="combobox"
+                            aria-label="Message"
                             aria-autocomplete="list"
                             aria-controls={
                                 slashMenuOpen
@@ -928,6 +930,16 @@ function ChatInputForChatImpl(
                                 type="button"
                                 aria-label={
                                     isLoading ? "Stop response" : "Send message"
+                                }
+                                title={
+                                    isLoading
+                                        ? "Stop response"
+                                        : !composerOpen
+                                          ? undefined
+                                          : !value.trim() &&
+                                              !hasAnnotatedExcerpt
+                                            ? "Type a message to send"
+                                            : "Send message"
                                 }
                                 className={cn(
                                     COMPOSER_SEND_BUTTON_CLASS,

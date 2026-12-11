@@ -100,7 +100,7 @@ export function TableToolbar<T extends string>({
                             aria-label="Toolbar actions"
                             className={`ml-auto inline-flex h-7 w-7 items-center justify-center rounded-full text-gray-700 ${LIQUID_GLASS_SUBTLE_CLASS} ${LIQUID_GLASS_HOVER_CLASS} transition-colors hover:text-gray-900 active:scale-[0.98]`}
                         >
-                            <Settings2 className="h-3.5 w-3.5" />
+                            <Settings2 aria-hidden="true" className="h-3.5 w-3.5" />
                         </button>
                     </DropdownTrigger>
                     <DropdownContent

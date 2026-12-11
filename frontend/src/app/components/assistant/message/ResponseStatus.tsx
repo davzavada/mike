@@ -48,8 +48,23 @@ export function ResponseStatus({ status }: { status: StatusState }) {
         };
     }, [isActive, isWaiting]);
 
+    // The icon alone carries the state, so say it once per change for
+    // screen readers. Only this line is live; the streamed answer is not.
+    const statusText = isActive
+        ? "Mike is responding"
+        : isWaiting
+          ? "Waiting for your input"
+          : isError
+            ? "Response failed"
+            : showDone && doneVisible
+              ? "Response complete"
+              : "";
+
     return (
         <div className="w-full h-9 flex items-center mb-2">
+            <span role="status" aria-live="polite" className="sr-only">
+                {statusText}
+            </span>
             <MikeIcon
                 spin={isActive}
                 done={showDone && doneVisible}

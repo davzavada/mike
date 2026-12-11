@@ -327,6 +327,26 @@ export function ProjectAssistantTable({
                         }
                     />
                 </TableEmptyState>
+            ) : visibleChats.length === 0 ? (
+                <TableEmptyState>
+                    <EmptyState
+                        title="No matching chats"
+                        description="Adjust the search or filters to see more chats."
+                        action={
+                            creatorFilter ? (
+                                <PillButtonUI
+                                    tone="white"
+                                    size="sm"
+                                    onClick={() =>
+                                        handleCreatorFilterChange(null)
+                                    }
+                                >
+                                    Clear filter
+                                </PillButtonUI>
+                            ) : undefined
+                        }
+                    />
+                </TableEmptyState>
             ) : (
                 <TableBody>
                     {visibleChats.map((chat) => {

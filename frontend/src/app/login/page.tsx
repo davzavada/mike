@@ -286,6 +286,7 @@ export default function LoginPage() {
                                 className="w-full"
                                 onClick={handleGuestLogin}
                                 disabled={loading}
+                                aria-busy={loading}
                             >
                                 {loading
                                     ? "Opening workspace…"
@@ -296,7 +297,7 @@ export default function LoginPage() {
                     <details open={!guest}>
                         <summary
                             hidden={!guest}
-                            className="mb-4 cursor-pointer text-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                            className="mb-4 cursor-pointer text-sm text-muted-foreground rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2"
                         >
                             Use a separate local account
                         </summary>
@@ -306,6 +307,9 @@ export default function LoginPage() {
                                 <InputUI
                                     id="email"
                                     type="email"
+                                    autoComplete="email"
+                                    autoCapitalize="none"
+                                    spellCheck={false}
                                     value={email}
                                     onChange={(e) => setEmail(e.target.value)}
                                     required
@@ -328,6 +332,7 @@ export default function LoginPage() {
                                 <InputUI
                                     id="password"
                                     type="password"
+                                    autoComplete="current-password"
                                     value={password}
                                     onChange={(e) =>
                                         setPassword(e.target.value)
@@ -343,6 +348,7 @@ export default function LoginPage() {
                                     tone="black"
                                     size="normal"
                                     disabled={loading}
+                                    aria-busy={loading}
                                     className="w-full"
                                 >
                                     {loading ? "Logging in..." : "Log in"}

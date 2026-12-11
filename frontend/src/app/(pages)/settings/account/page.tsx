@@ -247,6 +247,7 @@ export default function SettingsPage() {
               <SettingsTextInput
                 id="display-name"
                 type="text"
+                autoComplete="name"
                 value={displayName}
                 onChange={(e) => {
                   setDisplayName(e.target.value);
@@ -270,6 +271,9 @@ export default function SettingsPage() {
               <SettingsTextInput
                 aria-label="Email address"
                 type="email"
+                autoComplete="email"
+                spellCheck={false}
+                aria-describedby="account-email-status"
                 value={email}
                 disabled={requiresPasswordForEmailChange}
                 onChange={(event) => {
@@ -280,15 +284,19 @@ export default function SettingsPage() {
                 }}
                 placeholder="Enter your email"
               />
-              {emailStatus ? (
-                <p className="text-xs text-gray-500">{emailStatus}</p>
-              ) : user.pendingEmail ? (
-                <p className="text-xs text-gray-500">
-                  Pending confirmation: {user.pendingEmail}
-                </p>
-              ) : null}
+              <div id="account-email-status" aria-live="polite">
+                {emailStatus ? (
+                  <p className="break-words text-xs text-gray-500">
+                    {emailStatus}
+                  </p>
+                ) : user.pendingEmail ? (
+                  <p className="break-words text-xs text-gray-500 [overflow-wrap:anywhere]">
+                    Pending confirmation: {user.pendingEmail}
+                  </p>
+                ) : null}
+              </div>
               {emailStatus && (
-                <p className="text-xs text-gray-400">
+                <p className="break-words text-xs text-gray-400 [overflow-wrap:anywhere]">
                   Current email: {user.email}
                 </p>
               )}
@@ -296,6 +304,7 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={handleSaveEmail}
+                  aria-busy={isSavingEmail || undefined}
                   disabled={
                     isSavingEmail ||
                     (!requiresPasswordForEmailChange &&

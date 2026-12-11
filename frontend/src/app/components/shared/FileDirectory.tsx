@@ -709,7 +709,7 @@ function WorkspaceFileDirectory({
             (projectId &&
               loadingProjectLevels.has(`${projectId}:${folder.id}`)) ||
             externalLoadingFolderIds.has(folder.id) ? (
-              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-gray-400" />
+              <Loader2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none text-gray-400" />
             ) : (
                         <SubfolderSvgIcon
                             open={isExpanded}
@@ -853,14 +853,14 @@ function WorkspaceFileDirectory({
                                 key={i}
                                 className={`${DIRECTORY_GRID_CLASS} rounded-md px-2 py-2`}
                             >
-                                <Loader2 className="h-2.5 w-2.5 shrink-0 justify-self-center animate-spin text-gray-400" />
+                                <Loader2 aria-hidden="true" className="h-2.5 w-2.5 shrink-0 justify-self-center animate-spin motion-reduce:animate-none text-gray-400" />
                                 <FileTypeIcon
                                     fileType={null}
                                     muted
                                     className="h-3.5 w-3.5"
                                 />
                                 <div
-                                    className="h-3 rounded bg-gray-100 animate-pulse"
+                                    className="h-3 rounded bg-gray-100 animate-pulse motion-reduce:animate-none"
                                     style={{ width: `${w}%` }}
                                 />
                                 <SkeletonLine className="w-8" />
@@ -945,7 +945,7 @@ function WorkspaceFileDirectory({
                                     key={`uploading-${filename}`}
                                     className={`w-full ${DIRECTORY_GRID_CLASS} py-2 pl-2 pr-2 text-xs text-left`}
                                 >
-                                    <Loader2 className="h-2.5 w-2.5 shrink-0 justify-self-center animate-spin text-gray-400" />
+                                    <Loader2 aria-hidden="true" className="h-2.5 w-2.5 shrink-0 justify-self-center animate-spin motion-reduce:animate-none text-gray-400" />
                                     <FileTypeIcon
                                         fileType={filename}
                                         muted
@@ -1168,7 +1168,7 @@ function WorkspaceFileDirectory({
                                         <div>
                         {loadingProjectLevels.has(`${project.id}:root`) ? (
                           <p className="flex items-center gap-2 pl-7 py-2 text-xs text-gray-400">
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
                             Loading project files
                           </p>
                         ) : docs.length === 0 && projectFolders.length === 0 ? (

@@ -100,6 +100,10 @@ describe("dropdown", () => {
 
         const current = screen.getByRole("menuitem", { name: "Current" });
         expect(current).toHaveAttribute("data-selected", "true");
+        expect(current).toHaveAttribute("aria-current", "true");
+        expect(
+            screen.getByRole("menuitem", { name: "Delete" }),
+        ).not.toHaveAttribute("aria-current");
         expect(current).toHaveClass(
             "theme-dropdown-item",
             "focus-visible:ring-2",

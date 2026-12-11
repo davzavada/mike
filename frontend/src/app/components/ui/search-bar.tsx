@@ -78,7 +78,7 @@ export const SearchBar = React.forwardRef<HTMLInputElement, SearchBarProps>(
             <div
                 data-slot="search-bar"
                 className={cn(
-                    `flex items-center text-gray-700 ${LIQUID_GLASS_SUBTLE_CLASS} transition-colors focus-within:ring-2 focus-within:ring-blue-500/40`,
+                    `flex items-center text-gray-700 ${LIQUID_GLASS_SUBTLE_CLASS} transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-blue-500/40`,
                     classes.wrapper,
                     // Shut: the same glass as an open box, with no text cursor
                     // to suggest it takes typing. The input cannot be focused.
@@ -88,6 +88,7 @@ export const SearchBar = React.forwardRef<HTMLInputElement, SearchBarProps>(
                 )}
             >
                 <Search
+                    aria-hidden="true"
                     className={cn(
                         "shrink-0 text-gray-400",
                         classes.icon,
@@ -120,7 +121,7 @@ export const SearchBar = React.forwardRef<HTMLInputElement, SearchBarProps>(
                         )}
                         aria-label={clearLabel}
                     >
-                        <X className={classes.icon} />
+                        <X aria-hidden="true" className={classes.icon} />
                     </button>
                 ) : null}
             </div>

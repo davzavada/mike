@@ -74,7 +74,7 @@ export function SettingsSelectRow({
             )}
           >
             <span className="truncate">{selected?.label ?? "Loading..."}</span>
-            <ChevronDown className="h-4 w-4 shrink-0 text-gray-400" />
+            <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-gray-400" />
           </button>
         </DropdownTrigger>
         <DropdownContent

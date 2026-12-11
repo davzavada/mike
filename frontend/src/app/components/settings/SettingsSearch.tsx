@@ -164,7 +164,7 @@ export function SettingsSearch({
                         className:
                             "cursor-text justify-start gap-2 px-3 text-gray-700 hover:text-gray-700",
                     }),
-                    `w-56 sm:w-72 ${LIQUID_GLASS_SELECTED_CLASS}`,
+                    `w-56 sm:w-72 has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-blue-500/40 has-[input:focus-visible]:ring-offset-2 ${LIQUID_GLASS_SELECTED_CLASS}`,
                 )}
             >
                 <Search

@@ -653,6 +653,8 @@ export function DocumentSidePanel({
                             <div className="space-y-1.5">
                                 <div className="flex min-h-6 items-center gap-2">
                                     <input
+                                        aria-label="Name"
+                                        aria-invalid={nameError ? true : undefined}
                                         value={nameDraft}
                                         onChange={(e) => {
                                             setNameDraft(e.target.value);
@@ -668,7 +670,7 @@ export function DocumentSidePanel({
                                                 setNameError(null);
                                             }
                                         }}
-                                        className="h-6 min-w-0 flex-1 border-0 border-b border-gray-300 bg-transparent px-0 text-xs leading-6 text-gray-900 outline-none transition-colors focus:border-gray-500"
+                                        className="h-6 min-w-0 flex-1 border-0 border-b border-gray-300 bg-transparent px-0 text-xs leading-6 text-gray-900 outline-none transition-colors focus:border-blue-500"
                                         autoFocus
                                     />
                                     <button
@@ -679,7 +681,7 @@ export function DocumentSidePanel({
                                         title="Save name"
                                     >
                                         {savingName ? (
-                                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                            <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
                                         ) : (
                                             <Check className="h-3.5 w-3.5" />
                                         )}
@@ -913,7 +915,7 @@ export function DocumentSidePanel({
                                                                     title="Replace version file"
                                                                 >
                                                                     {versionReplacing ? (
-                                                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                                                        <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin motion-reduce:animate-none" />
                                                                     ) : (
                                                                         <Upload className="h-3 w-3" />
                                                                     )}
@@ -966,7 +968,7 @@ export function DocumentSidePanel({
                                                                     }
                                                                 >
                                                                     {versionDeleting ? (
-                                                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                                                        <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin motion-reduce:animate-none" />
                                                                     ) : (
                                                                         <Trash2 className="h-3 w-3" />
                                                                     )}
@@ -1129,7 +1131,7 @@ function DataRow({ label, value }: { label: string; value: string }) {
 function VersionUploadSkeleton() {
     return (
         <div className={`rounded-lg px-3 py-2 ${LIQUID_GLASS_FLAT_CLASS}`}>
-            <div className="animate-pulse space-y-2">
+            <div className="animate-pulse motion-reduce:animate-none space-y-2">
                 <div className="flex items-center justify-between gap-3">
                     <div className="flex min-w-0 flex-1 items-center gap-1.5">
                         <div className="h-3 w-3 shrink-0 rounded bg-gray-200" />

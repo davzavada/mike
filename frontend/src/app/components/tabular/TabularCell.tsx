@@ -308,10 +308,11 @@ export function TabularCell({
                     </div>
                     <div className="px-2 py-1.5 flex items-center justify-end">
                         <button
+                            type="button"
                             onClick={handleSeeDetails}
                             className="flex items-center gap-1 text-xs text-gray-400 hover:text-gray-700 transition-colors"
                         >
-                            <Expand className="h-3 w-3" />
+                            <Expand className="h-3 w-3" aria-hidden="true" />
                             See details
                         </button>
                     </div>

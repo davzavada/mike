@@ -154,9 +154,9 @@ export function InitialView({
                                 type="button"
                                 onClick={onEditQuickActions}
                                 aria-label="Configure quick actions"
-                                className="absolute left-full ml-1.5 flex h-5 w-5 items-center justify-center text-gray-400 opacity-0 transition-all hover:text-gray-700 group-hover:opacity-100 focus:opacity-100"
+                                className="absolute left-full ml-1.5 flex h-5 w-5 items-center justify-center text-gray-400 opacity-0 transition-all hover:text-gray-700 group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 focus-visible:ring-offset-2"
                             >
-                                <MoreHorizontal className="h-3.5 w-3.5" />
+                                <MoreHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
                             </button>
                         </div>
                         <div className="mt-3 flex flex-wrap justify-center gap-2 text-xs">

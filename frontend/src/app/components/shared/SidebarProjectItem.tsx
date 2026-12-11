@@ -318,10 +318,10 @@ export function SidebarProjectItem({
                                 {subRowDot}
                                 <span className="flex min-w-0 flex-1 items-center gap-2">
                                     <span className="flex h-4 w-4 shrink-0 items-center justify-center">
-                                        <span className="h-3.5 w-3.5 animate-pulse rounded bg-gray-200" />
+                                        <span className="h-3.5 w-3.5 animate-pulse motion-reduce:animate-none rounded bg-gray-200" />
                                     </span>
                                     <span
-                                        className="h-2.5 animate-pulse rounded bg-gray-200"
+                                        className="h-2.5 animate-pulse motion-reduce:animate-none rounded bg-gray-200"
                                         style={{ width: `${width}%` }}
                                     />
                                 </span>

@@ -262,6 +262,7 @@ export function OrganizationGeneralSettings() {
                   </FieldLabel>
                   <span
                     className={`text-xs ${typeof nameStatus === "object" ? "text-red-600" : "text-gray-400"}`}
+                    id="organization-name-status"
                     aria-live="polite"
                   >
                     {statusText}
@@ -270,6 +271,9 @@ export function OrganizationGeneralSettings() {
                 <SettingsTextInput
                   id="organization-name"
                   type="text"
+                  autoComplete="off"
+                  aria-invalid={typeof nameStatus === "object" || undefined}
+                  aria-describedby="organization-name-status"
                   value={name}
                   disabled={nameStatus === "saving"}
                   onChange={(event) => {

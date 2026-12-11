@@ -605,8 +605,15 @@ function SpreadsheetSourceView({
     if (!sheets || !WorkbookComponent) {
         return (
             <div className={frameClass}>
-                <div className="flex h-full items-center justify-center">
-                    <Loader2 className="h-7 w-7 animate-spin text-gray-400" />
+                <div
+                    role="status"
+                    aria-label="Loading spreadsheet"
+                    className="flex h-full items-center justify-center"
+                >
+                    <Loader2
+                        aria-hidden="true"
+                        className="h-7 w-7 animate-spin text-gray-400"
+                    />
                 </div>
             </div>
         );

@@ -171,8 +171,11 @@ function ResetPasswordContent() {
             <div className="w-full max-w-md">
                 <div className={authGlassCardUIClassName}>
                     {!displayedReady ? (
-                        <div>
-                            <Loader2 className="h-6 w-6 animate-spin text-gray-500" />
+                        <div role="status">
+                            <Loader2
+                                aria-hidden="true"
+                                className="h-6 w-6 animate-spin text-gray-500 motion-reduce:animate-none"
+                            />
                             <h1 className="mt-4 font-serif text-2xl font-medium text-gray-950">
                                 Verifying your reset link...
                             </h1>
@@ -224,7 +227,10 @@ function ResetPasswordContent() {
                             <h1 className="text-2xl font-medium font-serif text-gray-950">
                                 Choose a new password
                             </h1>
-                            <p className="mt-2 text-sm text-gray-500">
+                            <p
+                                id="reset-password-hint"
+                                className="mt-2 text-sm text-gray-500"
+                            >
                                 Use at least {MIN_PASSWORD_LENGTH} characters.
                             </p>
                             <form
@@ -239,6 +245,11 @@ function ResetPasswordContent() {
                                         id="password"
                                         type="password"
                                         autoComplete="new-password"
+                                        aria-describedby={
+                                            error
+                                                ? "reset-password-hint reset-password-error"
+                                                : "reset-password-hint"
+                                        }
                                         value={password}
                                         onChange={(event) =>
                                             setPassword(event.target.value)
@@ -255,6 +266,11 @@ function ResetPasswordContent() {
                                         id="confirmPassword"
                                         type="password"
                                         autoComplete="new-password"
+                                        aria-describedby={
+                                            error
+                                                ? "reset-password-error"
+                                                : undefined
+                                        }
                                         value={confirmPassword}
                                         onChange={(event) =>
                                             setConfirmPassword(
@@ -267,6 +283,7 @@ function ResetPasswordContent() {
                                 </div>
                                 {error && (
                                     <div
+                                        id="reset-password-error"
                                         role="alert"
                                         className="rounded bg-red-50 p-3 text-sm text-red-600"
                                     >
@@ -291,6 +308,7 @@ function ResetPasswordContent() {
                                     disabled={
                                         loading || !password || !confirmPassword
                                     }
+                                    aria-busy={loading}
                                     className="w-full"
                                 >
                                     {loading

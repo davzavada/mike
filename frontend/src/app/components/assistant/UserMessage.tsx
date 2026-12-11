@@ -104,7 +104,10 @@ export function UserMessage({
                                             fileType={f.filename}
                                             className="h-2.5 w-2.5"
                                         />
-                                        <span className="max-w-[140px] truncate">
+                                        <span
+                                            title={f.filename}
+                                            className="max-w-[140px] truncate"
+                                        >
                                             {f.filename}
                                         </span>
                                     </>

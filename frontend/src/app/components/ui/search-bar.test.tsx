@@ -28,9 +28,11 @@ describe("SearchBar", () => {
         const { container } = render(
             <SearchBar value="" onValueChange={() => {}} />,
         );
+        // An outline, not a box-shadow ring: the glass surface class owns
+        // box-shadow outside Tailwind's layers, so a `ring-*` would never show.
         expect(
             container.querySelector('[data-slot="search-bar"]'),
-        ).toHaveClass("focus-within:ring-2");
+        ).toHaveClass("focus-within:outline-2", "focus-within:outline-blue-500/40");
     });
 
     it("clears the value from the labelled clear button", async () => {

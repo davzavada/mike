@@ -1077,17 +1077,21 @@ export function AssistantChatColumn({
                                 }}
                             >
                                 {!messagesVisible && (
-                                    <div className="space-y-6 md:space-y-8 w-full">
+                                    <div
+                                        role="status"
+                                        aria-label="Loading conversation"
+                                        className="space-y-6 md:space-y-8 w-full"
+                                    >
                                         <div className="flex justify-end">
                                             <div className="bg-gray-100 rounded-2xl p-4 w-2/5">
-                                                <div className="theme-shimmer h-4 bg-[length:200%_100%] animate-[shimmer_2s_ease-in-out_infinite] rounded w-full" />
+                                                <div className="theme-shimmer h-4 bg-[length:200%_100%] animate-[shimmer_2s_ease-in-out_infinite] motion-reduce:animate-none rounded w-full" />
                                             </div>
                                         </div>
                                         <div className="space-y-3">
                                             {[1, 2, 3, 4].map((i) => (
                                                 <div
                                                     key={i}
-                                                    className={`theme-shimmer h-4 bg-[length:200%_100%] animate-[shimmer_2s_ease-in-out_infinite] rounded ${i === 3 ? "w-5/6" : i === 4 ? "w-4/6" : "w-full"}`}
+                                                    className={`theme-shimmer h-4 bg-[length:200%_100%] animate-[shimmer_2s_ease-in-out_infinite] motion-reduce:animate-none rounded ${i === 3 ? "w-5/6" : i === 4 ? "w-4/6" : "w-full"}`}
                                                 />
                                             ))}
                                         </div>
@@ -1246,7 +1250,10 @@ export function AssistantChatColumn({
                                     onClick={scrollToBottom}
                                     className={`cursor-pointer rounded-full p-2 transition-all ${LIQUID_GLASS_TRANSLUCENT_ACTION_CLASS}`}
                                 >
-                                    <ArrowDown className="h-6 w-6 text-gray-500" />
+                                    <ArrowDown
+                                        aria-hidden="true"
+                                        className="h-6 w-6 text-gray-500"
+                                    />
                                 </button>
                             </div>
                         )}

@@ -146,6 +146,11 @@ export const DropdownItem = React.forwardRef<
             ref={ref}
             data-slot="dropdown-item"
             data-selected={selected ? "true" : undefined}
+            // The selected row is otherwise marked only by text colour.
+            // `aria-checked` is not supported on role="menuitem", and
+            // switching the role to menuitemradio would break every caller
+            // that finds these rows by role, so expose it as the current one.
+            aria-current={selected ? "true" : undefined}
             data-variant={variant}
             className={mergeClasses(
                 DROPDOWN_ITEM_CLASS,

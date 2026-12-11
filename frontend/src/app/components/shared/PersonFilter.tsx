@@ -338,7 +338,7 @@ export function PersonFilter({
                 onClick={() => void load(nextOffset)}
               >
                 {loading && (
-                  <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" />
+                  <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
                 )}
                 {loading ? "Loading people…" : "Load more people"}
               </DropdownButton>
