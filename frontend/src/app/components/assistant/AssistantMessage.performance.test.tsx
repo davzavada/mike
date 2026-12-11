@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AssistantMessage } from "./AssistantMessage";
 import type { AssistantEvent, Citation } from "../shared/types";
 const parsed = vi.hoisted(() => vi.fn());
-vi.mock("./message/useSmoothedReveal", () => ({useSmoothedReveal: (text: string) => text}));
 vi.mock("react-markdown", async importOriginal => {
     const original = await importOriginal<typeof import("react-markdown")>();
     return {...original, default: (props: import("react-markdown").Options) => {parsed(props.children); return <original.default {...props} />;}};

@@ -674,3 +674,65 @@ html[data-reading-font="system-sans"] {
     width: 0;
     min-width: 248px;
 }
+
+/* Assistant answers: Claude's measures and spacing in Mike's typeface.
+   Every gap is a margin above the block (none below), in units of the
+   body size, so the rhythm holds whatever the size. */
+.chat-prose {
+    --unit: 15px;
+    font-size: var(--unit);
+    line-height: 1.6;
+    overflow-wrap: break-word;
+}
+.chat-prose :where(p, ul, ol, blockquote, pre, .chat-prose-block) {
+    margin-top: calc(0.75 * var(--unit));
+}
+.chat-prose :where(h1, h2) {
+    margin-top: calc(1.875 * var(--unit));
+    font-size: 1.1333em;
+    line-height: 1.4;
+}
+.chat-prose :where(h3, h4, h5, h6) {
+    margin-top: calc(1.25 * var(--unit));
+    font-size: 1em;
+}
+.chat-prose :where(h1, h2, h3, h4, h5, h6, strong, th) {
+    font-weight: 600;
+}
+.chat-prose :where(:is(ul, ol, hr, .chat-prose-block) + :is(h1, h2, h3, h4, h5, h6)) {
+    margin-top: calc(1.5 * var(--unit));
+}
+.chat-prose :where(:is(h1, h2, h3, h4, h5, h6) + *) {
+    margin-top: calc(0.5 * var(--unit));
+}
+.chat-prose :where(li) {
+    margin-top: calc(0.25 * var(--unit));
+    padding-inline-start: 0.5em;
+}
+.chat-prose :where(li > :is(p, ul, ol, blockquote)) {
+    margin-top: calc(0.25 * var(--unit));
+}
+.chat-prose :where(ul, ol) {
+    padding-inline-start: 2em;
+}
+.chat-prose :where(ul) {
+    list-style: disc;
+}
+.chat-prose :where(ol) {
+    list-style: decimal;
+}
+.chat-prose :where(ol > li > ol) {
+    list-style-type: lower-alpha;
+}
+.chat-prose :where(blockquote) {
+    margin-inline-start: 0.5em;
+    padding-inline-start: 1em;
+    border-inline-start: 4px solid var(--color-gray-300, #d1d5db);
+}
+.chat-prose :where(hr) {
+    margin-block: calc(1.5 * var(--unit)) 0;
+}
+.chat-prose
+    :where(p, ul, ol, li, blockquote, pre, hr, h1, h2, h3, h4, h5, h6, .chat-prose-block):first-child {
+    margin-top: 0;
+}

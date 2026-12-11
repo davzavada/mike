@@ -35,7 +35,6 @@ import {
     withDelegationEvents,
 } from "./message/eventUtils";
 import { preprocessCitations, internalCaseHref } from "./message/citationUtils";
-import { useSmoothedReveal } from "./message/useSmoothedReveal";
 import { MarkdownContent } from "./message/MarkdownContent";
 import { currentCitationSteps } from "@/app/lib/citationsRecorded";
 import { CitationsBlock, buildCitationAppendix } from "./message/CitationSources";
@@ -205,7 +204,7 @@ function AssistantMessageImpl({
             ? "waiting"
             : null;
 
-    // Find the last content event so its raw text can be smoothed before
+    // Find the last content event so its raw text can be checkpointed before
     // citation preprocessing — slicing already-preprocessed text would risk
     // chopping a `§N§` citation token in half.
     const lastContentIdx = events
@@ -221,11 +220,9 @@ function AssistantMessageImpl({
                   { type: "content" }
               >)
             : null;
-    // Only smooth while the content event is still the visible tail. The
-    // moment the model emits a follow-up (tool call, reasoning, another
-    // content block), that content's text is frozen on the server — keeping
-    // it half-revealed below would make a tool-call wrapper appear under
-    // prose that still looks like it's typing.
+    // Streamed text shows as soon as it arrives, with no typing effect. Only
+    // while the content event is still the visible tail does a long block
+    // parse at checkpoints (useMarkdownCheckpoint).
     const lastRenderableIdx = events
         ? events.reduce(
               (last, e, idx) => (isRenderableEvent(e) ? idx : last),
@@ -234,12 +231,8 @@ function AssistantMessageImpl({
         : -1;
     const contentIsTail =
         lastContentEvent !== null && lastContentIdx === lastRenderableIdx;
-    const smoothedLastText = useSmoothedReveal(
-        lastContentEvent?.text ?? "",
-        isStreaming && contentIsTail,
-    );
 
-    const {richText, plainTail} = useMarkdownCheckpoint(smoothedLastText, isStreaming && contentIsTail);
+    const {richText, plainTail} = useMarkdownCheckpoint(lastContentEvent?.text ?? "", isStreaming && contentIsTail);
     const processCitations = useMemo(() => createCitationPreprocessor(preprocessCitations), []);
 
     // Pre-process citations for all content events. Each [N] marker resolves
