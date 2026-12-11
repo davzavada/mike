@@ -127,6 +127,12 @@ export interface Document {
   email_parent_document_id?: string | null;
   /** An email whose attachments are documents of their own. */
   email_attachments_separate?: boolean;
+  /**
+   * Set while the document is locked against changes: no new version, edit,
+   * rename or delete until somebody unlocks it. `locked_by` is who locked it.
+   */
+  locked_at?: string | null;
+  locked_by?: string | null;
   structure_tree: StructureNode[] | null;
   status: "pending" | "processing" | "ready" | "error";
   created_at: string | null;

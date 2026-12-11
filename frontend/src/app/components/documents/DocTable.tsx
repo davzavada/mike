@@ -30,6 +30,7 @@ import {
     failedUploadMessage,
     uploadOutcomeNeedsRetry,
     renameDocumentVersion,
+    setDocumentLock,
     type DocumentVersion,
     type UploadOutcome,
     type UploadProgress,
@@ -130,6 +131,7 @@ import {
     openSignDocument,
 } from "@/app/components/signing/SignDocumentHost";
 import { SignedMark } from "@/app/components/signing/SignedMark";
+import { LockedMark } from "@/app/components/shared/LockedMark";
 import { TableLoadMoreRow } from "@/app/components/shared/TableLoadMoreRow";
 import { LibrarySkeuoIcon } from "@/app/components/shared/AppSidebarSkeuoIcons";
 import { EmptyState } from "@/app/components/ui/empty-state";
@@ -826,6 +828,40 @@ export function DocTable({
             return;
         setVersionUploadTargetDoc(doc);
         versionUploadInputRef.current?.click();
+    }
+
+    /**
+     * Lock the document against changes, or unlock it. The server decides
+     * who may unlock; its refusal says so.
+     */
+    async function toggleDocumentLock(doc: Document) {
+        const lock = !doc.locked_at;
+        if (
+            !requireCapability(
+                "content.edit",
+                lock ? "lock documents" : "unlock documents",
+                "editor",
+            )
+        )
+            return;
+        try {
+            const result = await setDocumentLock(doc.id, lock);
+            setDocuments((prev) =>
+                prev.map((d) =>
+                    d.id === doc.id
+                        ? {
+                              ...d,
+                              locked_at: result.locked_at,
+                              locked_by: result.locked_by,
+                          }
+                        : d,
+                ),
+            );
+        } catch (error) {
+            notifyError(error, {
+                action: lock ? "lock the document" : "unlock the document",
+            });
+        }
     }
 
     /** A stored PDF or Word file of the caller's own collection can be signed. */
@@ -3009,6 +3045,10 @@ export function DocTable({
                                                                 timestampCount={doc.timestamp_count}
                                                                 className="ml-1.5"
                                                             />
+                                                            <LockedMark
+                                                                lockedAt={doc.locked_at}
+                                                                className="ml-1.5"
+                                                            />
                                                         </>
                                                     )}
                                                     {renamingDocumentId !== doc.id && !isProcessing && agentRowButton(doc)}
@@ -3060,6 +3100,8 @@ export function DocTable({
                                                                     ? () => chooseNewVersionFile(doc)
                                                                     : undefined
                                                             }
+                                                            onToggleLock={() => void toggleDocumentLock(doc)}
+                                                            locked={!!doc.locked_at}
                                                             onRename={() => {
                                                                 setRenameDocumentValue(docName);
                                                                 setRenamingDocumentId(doc.id);
@@ -4296,6 +4338,8 @@ export function DocTable({
                         ? () => chooseNewVersionFile(menuDoc)
                         : undefined
                 }
+                onToggleLock={() => void toggleDocumentLock(menuDoc)}
+                locked={!!menuDoc.locked_at}
                 onRename={() => {
                     setRenameDocumentValue(menuDoc.filename);
                     setRenamingDocumentId(menuDoc.id);
@@ -4969,6 +5013,10 @@ export function DocTable({
                                                                                 timestampCount={doc.timestamp_count}
                                                                                 className="ml-1.5"
                                                                             />
+                                                                            <LockedMark
+                                                                                lockedAt={doc.locked_at}
+                                                                                className="ml-1.5"
+                                                                            />
                                                                         </>
                                                                     )}
                                                                     {renamingDocumentId !== doc.id &&
@@ -5024,6 +5072,8 @@ export function DocTable({
                                                                                     ? () => chooseNewVersionFile(doc)
                                                                                     : undefined
                                                                             }
+                                                                            onToggleLock={() => void toggleDocumentLock(doc)}
+                                                                            locked={!!doc.locked_at}
                                                                             onRename={() => {
                                                                                 setRenameDocumentValue(docName);
                                                                                 setRenamingDocumentId(doc.id);
@@ -5174,6 +5224,9 @@ export function DocTable({
                     sidePanelDoc && canSignDocument(sidePanelDoc)
                         ? signDocument
                         : undefined
+                }
+                onToggleLock={
+                    catalog ? undefined : (doc) => void toggleDocumentLock(doc)
                 }
             />
         </div>

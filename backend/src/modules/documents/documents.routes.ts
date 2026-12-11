@@ -36,6 +36,7 @@ import {
     replaceWithDraft,
     saveDraftAsNew,
     discardDraft,
+    setDocumentLock,
 } from "./documents.service";
 
 export const documentsRouter = Router();
@@ -527,6 +528,29 @@ documentsRouter.delete(
     asyncRoute(async (req, res) => {
         setOperation("documents.draft");
         const result = await discardDraft(createServerSupabase(), draftActor(req, res));
+        if (!result.ok) return void sendServiceFailure(res, result);
+        res.json(result.data);
+    }),
+);
+
+// PUT /single-documents/:documentId/lock
+// Body `{ "locked": true | false }`. A locked document refuses every change
+// (versions, edits, signing, rename, delete) until it is unlocked.
+documentsRouter.put(
+    "/:documentId/lock",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+        setOperation("documents.lock");
+        if (typeof req.body?.locked !== "boolean")
+            return void res
+                .status(400)
+                .json({ detail: "locked must be true or false" });
+        const result = await setDocumentLock(createServerSupabase(), {
+            documentId: req.params.documentId,
+            userId: res.locals.userId as string,
+            userEmail: res.locals.userEmail as string | undefined,
+            locked: req.body.locked,
+        });
         if (!result.ok) return void sendServiceFailure(res, result);
         res.json(result.data);
     }),

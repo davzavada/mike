@@ -8,7 +8,7 @@
 
 import { randomUUID } from "node:crypto";
 import { buildDownloadUrl } from "../../lib/downloadTokens";
-import { DOCUMENT_EDIT_FORBIDDEN, can } from "../../lib/permissions";
+import { DOCUMENT_EDIT_FORBIDDEN, DOCUMENT_LOCKED, can } from "../../lib/permissions";
 import {
     failure,
     internalFailure,
@@ -67,6 +67,7 @@ type DocRow = {
     workflow_id?: string | null;
     folder_id?: string | null;
     library_folder_id?: string | null;
+    locked_at?: string | null;
 };
 
 type Actor = {
@@ -141,7 +142,7 @@ async function loadAuthorizedDraft(
         db,
         {
             select:
-                "id, user_id, project_id, org_id, workflow_id, folder_id, library_folder_id, archived_at",
+                "id, user_id, project_id, org_id, workflow_id, folder_id, library_folder_id, archived_at, locked_at",
         },
     );
     if (!access.ok) {
@@ -195,6 +196,8 @@ export async function replaceWithDraft(
     if (state === "replaced") return ok(toView(loaded.row));
     if (state === "saved_as_new") return failure("conflict", SAVED_AS_NEW);
     if (state === "discarded") return failure("conflict", DISCARDED);
+    // Saving the draft as a new document and discarding it stay open.
+    if (loaded.doc.locked_at) return failure("forbidden", DOCUMENT_LOCKED);
 
     // activate_document_version clears is_draft in the same transaction.
     const activation = await activateDocumentVersion(

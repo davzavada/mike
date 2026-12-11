@@ -1347,6 +1347,10 @@ create table if not exists public.documents (
   folder_id uuid references public.project_subfolders(id) on delete set null,
   library_kind text not null default 'file',
   library_folder_id uuid references public.library_folders(id) on delete set null,
+  -- Set while the document is locked against changes; locked_by is the
+  -- person who locked it.
+  locked_at timestamptz,
+  locked_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint documents_library_kind_check
@@ -12831,5 +12835,6 @@ insert into public.schema_migrations (filename) values
   ('20261209_01_html_upload_types.sql'),
   ('20261209_02_document_signing.sql'),
   ('20261209_03_document_version_signatures.sql'),
-  ('20261210_01_signing_add_timestamp.sql')
+  ('20261210_01_signing_add_timestamp.sql'),
+  ('20261210_02_document_lock.sql')
 on conflict (filename) do nothing;

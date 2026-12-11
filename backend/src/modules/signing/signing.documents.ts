@@ -16,6 +16,7 @@ import {
     type ServiceFailure,
     type ServiceResult,
 } from "../../lib/serviceResult";
+import { DOCUMENT_LOCKED } from "../../lib/permissions";
 import type { Db } from "../../lib/supabase";
 import { normalizeTimeZone } from "../../lib/userTime";
 import {
@@ -191,6 +192,7 @@ async function loadSignable(
                 "validation",
                 "Only a PDF can get a signed version. Save the signed PDF as a copy instead.",
             );
+        if (source.locked) return failure("forbidden", DOCUMENT_LOCKED);
         if (!source.can_edit)
             return failure(
                 "forbidden",
@@ -470,7 +472,7 @@ export async function getDocumentSigningState(
     }
     return ok({
         is_pdf: source.is_pdf,
-        can_add_version: source.is_pdf && source.can_edit,
+        can_add_version: source.is_pdf && source.can_edit && !source.locked,
         can_save_copy: source.project_id !== null,
         signatures,
     });

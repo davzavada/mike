@@ -12,6 +12,10 @@ import { parseFolderPath, validateFolderMove, walkFolderGraph } from "../../lib/
 import { readFolderSubtree } from "../../lib/folderSubtree";
 import { ID_FILTER_BATCH_SIZE } from "../../lib/batchedQuery";
 import { chunkArray } from "../../lib/arrays";
+import {
+  FOLDER_HAS_LOCKED_DOCUMENTS,
+  SELECTION_HAS_LOCKED_DOCUMENTS,
+} from "../../lib/permissions";
 import { renameDocument, deleteCollectionDocuments } from "../documents/documents.service";
 import type { Db } from "../../lib/supabase";
 import {
@@ -419,6 +423,20 @@ export async function bulkDeleteLibraryDocuments(
   kind: LibraryKind,
   ids: string[],
 ): Promise<ServiceResult<{ deletedIds: string[] }>> {
+  // All or nothing: a selection with a locked document in it deletes nothing,
+  // so the answer never has to explain which half went through.
+  for (const batch of chunkArray(ids, ID_FILTER_BATCH_SIZE)) {
+    const { data: locked, error } = await db
+      .from("documents")
+      .select("id")
+      .eq("user_id", userId)
+      .is("project_id", null)
+      .not("locked_at", "is", null)
+      .in("id", batch)
+      .limit(1);
+    if (error) return internalErr(error);
+    if (locked?.length) return err(403, SELECTION_HAS_LOCKED_DOCUMENTS);
+  }
   const deletedIds: string[] = [];
   for (
     let offset = 0;
@@ -657,7 +675,10 @@ export async function deleteLibraryFolder(
   // max_rows and the remainder silently moved to the library root.
   let docIds: string[];
   try {
-    const { documents: docs } = await readFolderSubtree<{ id: string }>({
+    const { documents: docs } = await readFolderSubtree<{
+      id: string;
+      locked_at?: string | null;
+    }>({
       label: "library folder subtree",
       rootId: folderId,
       childrenOf: (parents) =>
@@ -673,7 +694,7 @@ export async function deleteLibraryFolder(
       documentsIn: (folders) => {
         const query = db
           .from("documents")
-          .select("id")
+          .select("id, locked_at")
           .eq("user_id", userId)
           .is("project_id", null)
           .in("library_folder_id", folders);
@@ -682,6 +703,9 @@ export async function deleteLibraryFolder(
           : query.eq("library_kind", kind);
       },
     });
+    // A locked document is not deleted with its folder.
+    if (docs.some((doc) => doc.locked_at))
+      return err(403, FOLDER_HAS_LOCKED_DOCUMENTS);
     docIds = docs.map((doc) => doc.id);
   } catch (error) {
     return internalErr(error);

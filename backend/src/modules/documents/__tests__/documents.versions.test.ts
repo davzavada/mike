@@ -92,6 +92,22 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 describe("version copy caller policy", () => {
+  it("adds no version to a locked document", async () => {
+    const locked = access();
+    mocks.access.mockResolvedValueOnce({
+      ...locked,
+      doc: { ...locked.doc, locked_at: "2026-12-10T10:00:00.000Z" },
+    });
+    const fake = db();
+    expect(await createVersionFromDocument(args, fake.db)).toMatchObject({
+      ok: false,
+      kind: "target_forbidden",
+      detail: "This document is locked. Unlock it before changing it.",
+    });
+    expect(mocks.uploadFile).not.toHaveBeenCalled();
+    expect(fake.rpc).not.toHaveBeenCalled();
+  });
+
   it("copies across projects without deleting source and preserves the narrow response", async () => {
     mocks.access
       .mockResolvedValueOnce(access())
@@ -302,6 +318,23 @@ describe("version deletion caller policy", () => {
       expect(fake.rpc).not.toHaveBeenCalled();
     },
   );
+
+  it("denies everybody while the document is locked", async () => {
+    const locked = access("owner", true, "project", null);
+    mocks.access.mockResolvedValue({
+      ...locked,
+      doc: { ...locked.doc, locked_at: "2026-12-10T10:00:00.000Z" },
+    });
+    const fake = db();
+    expect(
+      await deleteVersion("target", "v", "actor", undefined, fake.db),
+    ).toMatchObject({
+      ok: false,
+      kind: "version_forbidden",
+      detail: "This document is locked. Unlock it before changing it.",
+    });
+    expect(fake.rpc).not.toHaveBeenCalled();
+  });
 
   it("denies a creator whose role was reduced to viewer", async () => {
     // Authorship is provenance, not standing: a downgraded creator may no

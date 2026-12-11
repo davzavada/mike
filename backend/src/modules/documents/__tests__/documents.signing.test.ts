@@ -165,6 +165,21 @@ describe("saveSignedPdfVersion", () => {
             ...patch,
         });
 
+    it("refuses a locked document before anything is stored", async () => {
+        const locked = access();
+        mocks.ensureDocumentAccess.mockResolvedValue({
+            ...locked,
+            doc: { ...locked.doc, locked_at: "2026-12-10T10:00:00.000Z" },
+        });
+        expect(await save()).toEqual({
+            ok: false,
+            kind: "forbidden",
+            detail: "This document is locked. Unlock it before changing it.",
+        });
+        expect(mocks.uploadFile).not.toHaveBeenCalled();
+        expect(mocks.createDocumentVersion).not.toHaveBeenCalled();
+    });
+
     it("stores the signed bytes as the next version", async () => {
         expect(await save()).toEqual({
             ok: true,

@@ -8,7 +8,11 @@ import { resolveTrackedChange } from "../../lib/docxTrackedChanges";
 import { buildDownloadUrl } from "../../lib/downloadTokens";
 import { contentSha256, loadActiveVersion } from "../../lib/documentVersions";
 import { ensureDocAccess } from "../../lib/access";
-import { can, DOCUMENT_EDIT_FORBIDDEN } from "../../lib/permissions";
+import {
+    can,
+    DOCUMENT_EDIT_FORBIDDEN,
+    DOCUMENT_LOCKED,
+} from "../../lib/permissions";
 import { downloadFilenameForVersion, type Db } from "./documents.shared";
 import { updateDocumentVersion } from "./documents.lifecycle";
 // devLog comes from lib/chat/types (a leaf file — importing the whole chat
@@ -135,7 +139,7 @@ async function resolveEditOnce(
 
     const { data: doc, error: docErr } = await db
         .from("documents")
-        .select("id, current_version_id, user_id, project_id, org_id, workflow_id")
+        .select("id, current_version_id, user_id, project_id, org_id, workflow_id, locked_at")
         .eq("id", documentId)
         .single();
     devLog(`[edit-resolution] fetched doc`, { doc, docErr });
@@ -157,6 +161,11 @@ async function resolveEditOnce(
             status: 409,
             detail: "This draft was already saved or discarded.",
         };
+    // Accepting or rejecting a change in the active version rewrites the
+    // document. In an open draft it does not: the draft can still be saved
+    // as a new document while the original stays locked.
+    if (target.kind !== "draft" && doc.locked_at)
+        return { ok: false, status: 403, detail: DOCUMENT_LOCKED };
     const active = target.kind === "draft"
         ? await loadActiveVersion(documentId, db, target.versionId)
         : await loadActiveVersion(documentId, db);

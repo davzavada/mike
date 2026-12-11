@@ -11,7 +11,7 @@ import {
     loadActiveVersion,
     loadOpenDraftVersion,
 } from "../../lib/documentVersions";
-import { DOCUMENT_EDIT_FORBIDDEN, can } from "../../lib/permissions";
+import { DOCUMENT_EDIT_FORBIDDEN, DOCUMENT_LOCKED, can } from "../../lib/permissions";
 import {
     failure,
     internalFailure,
@@ -42,13 +42,15 @@ export type PdfForSigning = {
      */
     is_pdf: boolean;
     can_edit: boolean;
+    /** Locked against changes: it can be signed only as a separate copy. */
+    locked: boolean;
     project_id: string | null;
     folder_id: string | null;
     org_id: string | null;
 };
 
 const SIGNING_SELECT =
-    "id, user_id, project_id, org_id, workflow_id, folder_id, current_version_id, archived_at";
+    "id, user_id, project_id, org_id, workflow_id, folder_id, current_version_id, archived_at, locked_at";
 const CONVERTIBLE = new Set(["docx", "doc"]);
 const OPEN_DRAFT_DETAIL =
     "This document has unsaved draft edits. Save or discard the draft first.";
@@ -119,6 +121,7 @@ export async function loadPdfForSigning(
         pdf,
         is_pdf: fileType === "pdf",
         can_edit: can(access.projectRole, "content.edit"),
+        locked: !!access.doc.locked_at,
         project_id: doc.project_id ?? null,
         folder_id: doc.folder_id ?? null,
         org_id: doc.org_id ?? null,
@@ -215,6 +218,8 @@ export async function saveSignedPdfVersion(
     }
     if (!can(access.projectRole, "content.edit"))
         return failure("forbidden", DOCUMENT_EDIT_FORBIDDEN);
+    // A signed copy stored as a separate document does not come through here.
+    if (access.doc.locked_at) return failure("forbidden", DOCUMENT_LOCKED);
     if (await loadOpenDraftVersion(params.documentId, db))
         return failure("conflict", OPEN_DRAFT_DETAIL);
 
