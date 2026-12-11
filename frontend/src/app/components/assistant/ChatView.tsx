@@ -597,7 +597,7 @@ export function AssistantChatColumn({
         const scheduleMeasure = () => {
             if (frame === null) frame = requestAnimationFrame(measure);
         };
-        // Measure actual layout changes, including smoothed text reveal.
+        // Measure actual layout changes, including streamed text.
         // Depending on `messages` dispatches state from an effect on every
         // streamed chunk and can exceed React's nested passive-update limit.
         const observer = new ResizeObserver(scheduleMeasure);
