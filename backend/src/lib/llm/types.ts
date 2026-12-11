@@ -164,6 +164,12 @@ export type UserApiKeys = {
      * deployment's: a subscription is not shared.
      */
     claudeCode?: { configDir: string } | null;
+    /**
+     * The acting user's own ChatGPT subscription, when they have connected
+     * one: the Codex home directory their requests run in (lib/codex).
+     * Always the person's own, like `claudeCode`.
+     */
+    codex?: { homeDir: string } | null;
 };
 
 /** Where a key in UserApiKeys came from (see UserApiKeys.keySources). */
@@ -177,6 +183,7 @@ export type ApiKeyName = Exclude<
     | "providerSettings"
     | "keySources"
     | "claudeCode"
+    | "codex"
 >;
 
 export type ProviderSettings = {

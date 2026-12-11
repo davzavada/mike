@@ -16,6 +16,9 @@ v `/opt/mike/.env` na CT 105 (práva 600).
   add-in (`10.10.10.6:3200`), vše přes Cloudflare Tunnel v CT 102. Ostatní porty poslouchají na loopbacku.
 - Claude Code běží v kontejneru `backend`. Přihlášení uživatelů k předplatnému
   jsou ve svazku `claude_data` (`/data/claude/<id uživatele>`).
+- Codex (předplatné ChatGPT) běží tamtéž, přihlášení jsou ve svazku
+  `codex_data` (`/data/codex/<id uživatele>`). Je vypnutý, dokud v
+  `/opt/mike/.env` není `CHATGPT_SUBSCRIPTION=on`.
 
 ```bash
 ssh pve pct exec 105 -- bash                       # shell v CT
@@ -62,7 +65,10 @@ obnova zapomenutého hesla e-mailem nefunguje: smazat účet v `auth.users`
 a založit ho znovu, nebo nastavit SMTP.
 
 Každý uživatel si v Nastavení → API Keys připojí vlastní Claude předplatné,
-nebo uloží vlastní API klíč (`docs/claude-subscription.md`).
+nebo uloží vlastní API klíč (`docs/claude-subscription.md`). Se zapnutým
+`CHATGPT_SUBSCRIPTION=on` tam jde stejně připojit i předplatné ChatGPT
+(`docs/chatgpt-subscription.md`); přihlášení kódem zařízení si uživatel musí
+povolit v nastavení zabezpečení ChatGPT.
 
 ## Konektory
 

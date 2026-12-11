@@ -42,6 +42,14 @@ import {
     type ClaudeSubscriptionResult,
 } from "../../lib/claudeCode/auth";
 import { getClaudeSubscriptionUsage } from "../../lib/claudeCode/usage";
+import {
+    cancelChatGptSubscriptionLogin,
+    disconnectChatGptSubscription,
+    getChatGptSubscriptionStatus,
+    startChatGptSubscriptionLogin,
+    type ChatGptSubscriptionResult,
+} from "../../lib/codex/auth";
+import { getChatGptSubscriptionUsage } from "../../lib/codex/usage";
 import { completeUserMcpConnectorOAuth } from "../../lib/mcpConnectors";
 import { conciseMcpErrorMessage } from "../../lib/mcp/errors";
 import {
@@ -714,6 +722,98 @@ userRouter.delete(
         sendClaudeSubscriptionResult(
             res,
             await disconnectClaudeSubscription(res.locals.userId as string),
+        );
+    }),
+);
+
+// A person's own ChatGPT subscription (docs/chatgpt-subscription.md). Sign-in
+// is Codex's device-code flow: these routes start it, report whether the
+// code has been entered, and sign it out again.
+function sendChatGptSubscriptionResult(
+    res: Response,
+    result: ChatGptSubscriptionResult,
+): void {
+    if (result.ok) return void res.json(result.status);
+    const status = { unavailable: 404, error: 502 }[result.kind];
+    res.status(status).json({ detail: result.detail });
+}
+
+// GET /user/chatgpt-subscription
+userRouter.get(
+    "/chatgpt-subscription",
+    requireAuth,
+    asyncRoute(async (_req, res) => {
+        setOperation("settings.keys");
+        res.json(
+            await getChatGptSubscriptionStatus(res.locals.userId as string, {
+                refresh: true,
+            }),
+        );
+    }),
+);
+
+// GET /user/chatgpt-subscription/usage
+userRouter.get(
+    "/chatgpt-subscription/usage",
+    requireAuth,
+    asyncRoute(async (_req, res) => {
+        setOperation("settings.keys");
+        const result = await getChatGptSubscriptionUsage(
+            res.locals.userId as string,
+        );
+        if (result.ok) return void res.json(result.usage);
+        if (result.kind === "error") {
+            return void res.status(502).json({
+                detail: "Codex could not report your plan usage.",
+            });
+        }
+        res.status(404).json({
+            detail:
+                result.kind === "unavailable"
+                    ? "ChatGPT subscriptions are not enabled on this deployment."
+                    : "No ChatGPT subscription is connected.",
+        });
+    }),
+);
+
+// POST /user/chatgpt-subscription/login
+userRouter.post(
+    "/chatgpt-subscription/login",
+    requireAuth,
+    requireMfaIfEnrolled,
+    asyncRoute(async (_req, res) => {
+        setOperation("settings.keys");
+        sendChatGptSubscriptionResult(
+            res,
+            await startChatGptSubscriptionLogin(res.locals.userId as string),
+        );
+    }),
+);
+
+// DELETE /user/chatgpt-subscription/login
+userRouter.delete(
+    "/chatgpt-subscription/login",
+    requireAuth,
+    requireMfaIfEnrolled,
+    asyncRoute(async (_req, res) => {
+        setOperation("settings.keys");
+        sendChatGptSubscriptionResult(
+            res,
+            await cancelChatGptSubscriptionLogin(res.locals.userId as string),
+        );
+    }),
+);
+
+// DELETE /user/chatgpt-subscription
+userRouter.delete(
+    "/chatgpt-subscription",
+    requireAuth,
+    requireMfaIfEnrolled,
+    asyncRoute(async (_req, res) => {
+        setOperation("settings.keys");
+        sendChatGptSubscriptionResult(
+            res,
+            await disconnectChatGptSubscription(res.locals.userId as string),
         );
     }),
 );

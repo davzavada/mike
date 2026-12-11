@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ManagedByOrganization } from "@/app/components/settings/ManagedByOrganization";
+import { ChatGptSubscriptionSection } from "@/app/components/settings/ChatGptSubscriptionSection";
 import { ClaudeSubscriptionSection } from "@/app/components/settings/ClaudeSubscriptionSection";
 import { PersonalProviderKeys } from "@/app/components/settings/PersonalProviderKeys";
 import {
@@ -31,6 +32,7 @@ export default function ByokPage() {
         return (
             <div className="space-y-8">
                 <ClaudeSubscriptionSection />
+                <ChatGptSubscriptionSection />
                 <PersonalProviderKeys />
             </div>
         );

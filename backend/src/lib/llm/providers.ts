@@ -18,6 +18,7 @@ import { guardedFetch } from "../mcp/client";
 import { isBlockedDestinationError } from "../blockedDestination";
 import { localModelToleranceMiddleware } from "./localModelMiddleware";
 import { createClaudeCodeModel } from "./claudeCode";
+import { createCodexModel } from "./codex";
 import { ProviderConfigurationError, providerFailureResponse, type ProviderKeySource } from "./providerErrors";
 import {
   ACCOUNT_MODEL_LABELS,
@@ -272,6 +273,27 @@ async function createClaudeCodeAdapter(
     keySource: "user",
     supportsReasoning: true,
     agentModel: (request) => createClaudeCodeModel(target, request),
+  };
+}
+
+/**
+ * GPT models on the person's own ChatGPT subscription (codex.ts). Codex runs
+ * the tool loop itself, like Claude Code above.
+ */
+async function createCodexAdapter(
+  model: string,
+  homeDir: string,
+): Promise<AiSdkAdapterConfig> {
+  const target = { modelId: model, homeDir };
+  return {
+    provider: "openai",
+    label: "OpenAI",
+    model: await createCodexModel(target),
+    modelId: model,
+    // The subscription is the person's own, like a key they saved.
+    keySource: "user",
+    supportsReasoning: true,
+    agentModel: (request) => createCodexModel(target, request),
   };
 }
 
@@ -749,6 +771,14 @@ async function buildProviderAdapter(
   }
 
   if (provider === "openai") {
+    // As for Claude above: a saved key runs as it always has, the person's
+    // own ChatGPT subscription answers when there is none, and the
+    // deployment's key is the last resort.
+    const savedKey =
+      !!apiKeys?.openai?.trim() && keySourceFor(apiKeys, "openai") !== "deployment";
+    if (apiKeys?.codex && !savedKey) {
+      return createCodexAdapter(model, apiKeys.codex.homeDir);
+    }
     const { createOpenAI } = await import("@ai-sdk/openai");
     const openai = createOpenAI({
       apiKey: requiredKey("OpenAI", "OPENAI_API_KEY", apiKeys?.openai),

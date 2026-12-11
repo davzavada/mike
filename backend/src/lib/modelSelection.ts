@@ -118,6 +118,8 @@ export function hasApiKeyForModel(
     // A person's own Claude subscription runs Claude models without any key
     // (lib/llm/claudeCode.ts).
     if (provider === "claude" && apiKeys.claudeCode) return true;
+    // And their ChatGPT subscription runs OpenAI models (lib/llm/codex.ts).
+    if (provider === "openai" && apiKeys.codex) return true;
     return !!apiKeys[provider]?.trim();
 }
 

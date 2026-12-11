@@ -25,6 +25,7 @@ import { subscribeTabularReviewChanges } from "./tabularReviewChanges";
 import { getTabularReviewHistoryStatuses } from "./mikeApi";
 import { getEmailLinks, importGmailMessages, importGoogleDriveFiles, listGmailMessagesForImport } from "./mikeApi";
 import { completeClaudeSubscriptionLogin, disconnectClaudeSubscription, getClaudeSubscriptionUsage, startClaudeSubscriptionLogin } from "./mikeApi";
+import { cancelChatGptSubscriptionLogin, disconnectChatGptSubscription, getChatGptSubscription, getChatGptSubscriptionUsage, startChatGptSubscriptionLogin } from "./mikeApi";
 
 // Backend 5xx responses are reported to Sentry from the client with the
 // request id; the reporter is mocked so these tests assert the call, and
@@ -4230,6 +4231,36 @@ describe("Claude subscription", () => {
         await disconnectClaudeSubscription();
         expect(lastFetchCall()).toMatchObject({
             url: "/api/user/claude-subscription",
+            init: expect.objectContaining({ method: "DELETE" }),
+        });
+    });
+});
+
+describe("ChatGPT subscription", () => {
+    it("reads status and usage, starts and cancels a login, and disconnects", async () => {
+        fetchMock.mockImplementation(async () => jsonResponse({}));
+
+        await getChatGptSubscription();
+        expect(lastFetchCall().url).toBe("/api/user/chatgpt-subscription");
+
+        await getChatGptSubscriptionUsage();
+        expect(lastFetchCall().url).toBe("/api/user/chatgpt-subscription/usage");
+
+        await startChatGptSubscriptionLogin();
+        expect(lastFetchCall()).toMatchObject({
+            url: "/api/user/chatgpt-subscription/login",
+            init: expect.objectContaining({ method: "POST" }),
+        });
+
+        await cancelChatGptSubscriptionLogin();
+        expect(lastFetchCall()).toMatchObject({
+            url: "/api/user/chatgpt-subscription/login",
+            init: expect.objectContaining({ method: "DELETE" }),
+        });
+
+        await disconnectChatGptSubscription();
+        expect(lastFetchCall()).toMatchObject({
+            url: "/api/user/chatgpt-subscription",
             init: expect.objectContaining({ method: "DELETE" }),
         });
     });
