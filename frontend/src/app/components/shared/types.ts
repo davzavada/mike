@@ -260,6 +260,7 @@ type Interruptible = { interrupted?: boolean };
 export type AssistantEvent =
   | WireActivity<"text_card">
   | WireActivity<"doc_renamed">
+  | WireActivity<"live_edit">
   | (WireActivity<"citations_recorded"> & { isStreaming?: boolean } & Interruptible)
   | (WireActivity<"doc_search"> & { isStreaming?: boolean } & Interruptible)
   | (WireActivity<"web_search"> & { isStreaming?: boolean } & Interruptible)

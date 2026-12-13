@@ -11,6 +11,7 @@ import { docxModules } from "@/app/lib/docxReviewModule";
 import { DocxReviewPanel } from "./DocxReviewPanel";
 import { DocxNavigationMenu } from "./DocxNavigationMenu";
 import { findDocxQuote } from "./docxQuoteSelection";
+import { createLiveDocxEditor } from "./docxLiveEditor";
 import "@docx-editor.dev/core/styles/editor.css";
 import styles from "./EigenpalDocxRenderer.module.css";
 import type { DocxRendererProps } from "./DocxRenderer.types";
@@ -107,6 +108,7 @@ export default function DocxRenderer({ bytes, mode, toolbarVisible = true, filen
                     const scroll = host.current?.querySelector<HTMLElement>(".docx-editor__scroll-container");
                     if (content && scroll) onReady({
                         content, scroll, exportDocx: () => editor.save(),
+                        live: createLiveDocxEditor(editor),
                         activateRevision: ({ ins, del }) => {
                             const ids = [ins, del].filter((id): id is string => id != null);
                             // The review model includes unpainted pages. Text search

@@ -48,6 +48,7 @@ import {
     DocEditBlock,
     DocFindBlock,
     DocRenamedBlock,
+    LiveEditBlock,
     DocReadBlock,
     DocReplicatedBlock,
     EventBlock,
@@ -545,6 +546,27 @@ function AssistantMessageImpl({
                     key={globalIdx}
                     oldFilename={event.old_filename}
                     filename={event.filename}
+                    showConnector={showConnector}
+                    onClick={
+                        onOpenDocument
+                            ? () =>
+                                  onOpenDocument({
+                                      documentId: event.document_id,
+                                      filename: event.filename,
+                                      versionId: null,
+                                      versionNumber: null,
+                                  })
+                            : undefined
+                    }
+                />
+            );
+        }
+        if (event.type === "live_edit") {
+            return (
+                <LiveEditBlock
+                    key={globalIdx}
+                    filename={event.filename}
+                    edits={event.edits}
                     showConnector={showConnector}
                     onClick={
                         onOpenDocument

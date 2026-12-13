@@ -276,6 +276,29 @@ export function isClientToolCallPending(callId: string): boolean {
 }
 
 /**
+ * The bridge id of a `client_tool_call` SSE line, or null for any other line.
+ * A streaming route uses it to replay such a frame to a page that attaches
+ * late only while the call is still pending (see isClientToolCallPending).
+ */
+export function clientToolCallIdOf(line: string): string | null {
+  if (!line.startsWith("data: ")) return null;
+  const payload = line.slice(6).trim();
+  if (!payload.includes('"client_tool_call"')) return null;
+  try {
+    const frame = JSON.parse(payload) as {
+      type?: unknown;
+      tool_call_id?: unknown;
+    };
+    return frame.type === "client_tool_call" &&
+      typeof frame.tool_call_id === "string"
+      ? frame.tool_call_id
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Register a bridge id and wait for the add-in to POST its result.
  *
  * Resolves with the client's payload; on timeout it resolves with an error

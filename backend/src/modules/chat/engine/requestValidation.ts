@@ -471,3 +471,52 @@ export function parseOptionalAskInputsResponse(
   }
   return { ok: true, value: response };
 }
+
+/** The displayed document's live editor, as the page that sent the turn has it. */
+export interface LiveDocumentRequest {
+  document_id: string;
+  /** Random id of the browser tab, so only that tab applies the edits. */
+  session: string;
+  /** The text the user has selected in the editor. */
+  selection?: string;
+  /** With no selection: the paragraph holding the cursor. */
+  paragraph?: string;
+}
+
+const MAX_LIVE_CONTEXT_CHARS = 4_000;
+
+function optionalContextText(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const text = value.trim();
+  return text ? text.slice(0, MAX_LIVE_CONTEXT_CHARS) : undefined;
+}
+
+export function parseOptionalLiveDocument(
+  value: unknown,
+): ValidationResult<LiveDocumentRequest | undefined> {
+  if (value === undefined || value === null) {
+    return { ok: true, value: undefined };
+  }
+  if (!isRecord(value)) {
+    return { ok: false, detail: "live_document must be an object" };
+  }
+  const documentId = parseNonEmptyString(
+    value.document_id,
+    "live_document.document_id must be a non-empty string",
+  );
+  if (!documentId.ok) return documentId;
+  if (typeof value.session !== "string" || !/^[A-Za-z0-9-]{8,64}$/.test(value.session)) {
+    return { ok: false, detail: "live_document.session must be an id" };
+  }
+  const selection = optionalContextText(value.selection);
+  const paragraph = optionalContextText(value.paragraph);
+  return {
+    ok: true,
+    value: {
+      document_id: documentId.value,
+      session: value.session,
+      ...(selection ? { selection } : {}),
+      ...(paragraph ? { paragraph } : {}),
+    },
+  };
+}

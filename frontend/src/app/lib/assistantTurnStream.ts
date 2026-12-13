@@ -3,6 +3,7 @@ import { BACKEND_REPORTING_OWNER } from "@mike/client";
 
 import { streamChatTurn } from "@/app/lib/mikeApi";
 import { readSseFrames } from "@/app/lib/sse";
+import { runLiveDocumentToolCall } from "@/app/lib/liveDocxEditors";
 import { reportGatewayLimit } from "@/app/lib/errorReporting";
 import { isPanelDocument } from "@/app/components/shared/types";
 import {
@@ -1003,6 +1004,41 @@ export async function consumeAssistantTurnStream(
               document_id: data.document_id,
               old_filename: data.old_filename,
               filename: data.filename,
+            });
+            pushThinkingPlaceholder();
+          }
+          continue;
+        }
+
+        if (data.type === "client_tool_call") {
+          // An edit for the document open in this tab's editor. Only the
+          // tab whose session asked runs it; the turn waits for its answer.
+          runLiveDocumentToolCall(data);
+          continue;
+        }
+
+        if (data.type === "live_edit") {
+          const edits = Array.isArray(data.edits)
+            ? (data.edits as Record<string, unknown>[]).filter(
+                (edit) =>
+                  !!edit &&
+                  typeof edit.original === "string" &&
+                  typeof edit.replacement === "string" &&
+                  typeof edit.status === "string",
+              )
+            : [];
+          if (
+            typeof data.document_id === "string" &&
+            typeof data.filename === "string"
+          ) {
+            pushEvent({
+              type: "live_edit",
+              document_id: data.document_id,
+              filename: data.filename,
+              edits: edits as Extract<
+                AssistantEvent,
+                { type: "live_edit" }
+              >["edits"],
             });
             pushThinkingPlaceholder();
           }

@@ -11,5 +11,6 @@ export * from "./requestValidation";
 export * from "./wordPrompt";
 export * from "./routeStreaming";
 export * from "./tools/wordClientTools";
+export * from "./tools/liveDocumentTools";
 export { createSubagentRunStore, purgeExpiredSubagentRuns } from "./tools/delegateRuns";
 export type { SubagentDefaults } from "./tools/delegateTools";

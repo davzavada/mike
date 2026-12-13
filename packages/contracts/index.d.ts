@@ -504,6 +504,27 @@ export type AssistantEvent =
       document_ids?: string[];
     }
   | {
+      /**
+       * Tracked changes the assistant made in the document open in the
+       * user's editor (edit_open_document), one row per requested edit.
+       */
+      type: "live_edit";
+      document_id: string;
+      filename: string;
+      edits: {
+        original: string;
+        replacement: string;
+        status:
+          | "applied"
+          | "not-found"
+          | "ambiguous"
+          | "refused"
+          | "error"
+          | "unknown";
+        reason?: string;
+      }[];
+    }
+  | {
       type: "doc_read";
       filename: string;
       document_id?: string;
