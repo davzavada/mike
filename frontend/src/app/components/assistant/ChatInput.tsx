@@ -685,6 +685,15 @@ function ChatInputForChatImpl(
         }, 0);
         return () => window.clearTimeout(timer);
     }, [isLoading, composerOpen, queued]);
+    // Send now: stop the answer that is arriving and let this message go
+    // first. The queue sends its head as soon as the answer has stopped.
+    const sendQueuedNow = (index: number) => {
+        setQueued((current) => [
+            current[index],
+            ...current.filter((_, i) => i !== index),
+        ]);
+        if (isLoading) onCancel();
+    };
     // Another chat: what was queued for this one is not sent there.
     const [queuedChatKey, setQueuedChatKey] = useState(chatKey);
     if (queuedChatKey !== chatKey) {
@@ -893,6 +902,13 @@ function ChatInputForChatImpl(
                                     <span className="min-w-0 flex-1 whitespace-pre-wrap break-words text-foreground">
                                         {message.content}
                                     </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => sendQueuedNow(index)}
+                                        className="shrink-0 rounded px-1.5 py-0.5 text-xs font-medium text-blue-600 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+                                    >
+                                        Send now
+                                    </button>
                                     <button
                                         type="button"
                                         aria-label="Remove queued message"
