@@ -1,3 +1,5 @@
+import type { LiveDocxEditor } from "@/app/lib/liveDocxEditors";
+
 export type DocxMode = "view" | "edit" | "suggesting";
 
 export interface DocxSaveState {
@@ -25,6 +27,8 @@ export interface DocxSurface {
     /** Clear the citation highlight without removing document content. */
     clearTextSelection?: () => void;
     exportDocx?: () => Promise<ArrayBuffer>;
+    /** The assistant's tracked edits in this editor, while it is open beside the chat. */
+    live?: LiveDocxEditor;
 }
 
 export interface DocxRendererProps {

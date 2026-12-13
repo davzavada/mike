@@ -14,6 +14,7 @@ import { stopOutcomeFrame } from "../../lib/streamRuns";
 
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
+import { isUuid } from "../../lib/uuid";
 import { requireAuth } from "../../middleware/auth";
 import { asyncRoute, routerErrorHandler } from "../../middleware/asyncRoute";
 import { createServerSupabase } from "../../lib/supabase";
@@ -41,6 +42,11 @@ import {
     parseOptionalDisplayedDoc,
     parseOptionalModel,
     parseOptionalReasoning,
+    parseOptionalLiveDocument,
+    createLiveDocumentToolsAdapter,
+    clientToolCallIdOf,
+    isClientToolCallPending,
+    submitClientToolResult,
 } from "../chat/chat.service";
 import {
     generateAssistantChatTitle,
@@ -60,6 +66,25 @@ import {
 import { log } from "../../lib/log";
 
 export const projectChatRouter = Router({ mergeParams: true });
+
+// POST /projects/:projectId/chat/tool-result — the page's answer to a
+// `client_tool_call` frame: the outcome of an edit it made in the document
+// open in its editor. It resolves the tool loop waiting inside the turn.
+projectChatRouter.post("/tool-result", requireAuth, (req, res) => {
+    const userId = res.locals.userId as string;
+    const body =
+        req.body && typeof req.body === "object" && !Array.isArray(req.body)
+            ? (req.body as Record<string, unknown>)
+            : {};
+    if (typeof body.tool_call_id !== "string" || !isUuid(body.tool_call_id)) {
+        return void res.status(400).json({ detail: "tool_call_id must be a UUID" });
+    }
+    // Unknown, expired and foreign ids answer alike, so live ids cannot be probed.
+    if (!submitClientToolResult(body.tool_call_id, userId, body.result)) {
+        return void res.status(404).json({ detail: "Unknown or expired tool call" });
+    }
+    res.status(204).end();
+});
 
 // POST /projects/:projectId/chat — streaming
 projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
@@ -91,6 +116,10 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
     const parsedDisplayedDoc = parseOptionalDisplayedDoc(body.displayed_doc);
     if (!parsedDisplayedDoc.ok) {
         return void res.status(400).json({ detail: parsedDisplayedDoc.detail });
+    }
+    const parsedLiveDocument = parseOptionalLiveDocument(body.live_document);
+    if (!parsedLiveDocument.ok) {
+        return void res.status(400).json({ detail: parsedLiveDocument.detail });
     }
     const parsedAttachedDocuments = parseOptionalAttachedDocuments(
         body.attached_documents,
@@ -130,6 +159,7 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
         chatId: chat_id ?? null,
         inputMessageId,
         displayed_doc,
+        live_document: parsedLiveDocument.value,
         attached_documents,
         askInputsResponse,
         requestedModel: model,
@@ -164,6 +194,7 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
         selectedReasoningLevel,
         nonce,
         approvalEvents,
+        liveDocument,
     } = prep.prepared;
     // Mutable: the title-generation flow below reassigns it once a title
     // has been persisted.
@@ -197,6 +228,26 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
         }
         const stream = attachAssistantTurnSse(res, run);
         const write = stream.write;
+        // The open editor applies each forwarded edit once. A page that
+        // attaches to this run later is handed a `client_tool_call` frame
+        // only while the call still waits for its answer; replaying a settled
+        // one would make the same change twice.
+        const liveDocumentTools = liveDocument
+            ? createLiveDocumentToolsAdapter({
+                  userId,
+                  projectId,
+                  live: liveDocument,
+                  write: (line: string) => {
+                      const callId = clientToolCallIdOf(line);
+                      if (!callId) return void write(line);
+                      run.write(line, {
+                          replay: () => isClientToolCallPending(callId),
+                      });
+                  },
+                  signal: stream.signal,
+                  nonce,
+              })
+            : undefined;
 
         let titlePromise: Promise<void> = Promise.resolve();
         // A holder, not a `let`: it is assigned inside the title promise's
@@ -270,6 +321,9 @@ projectChatRouter.post("/", requireAuth, asyncRoute(async (req, res) => {
                 db,
                 write,
                 extraTools: PROJECT_EXTRA_TOOLS,
+                clientTools: liveDocumentTools,
+                // Edits in the open editor go propose, fail, re-read, retry.
+                ...(liveDocumentTools ? { maxIterations: 16 } : {}),
                 // Read-only collaborators keep the conversational surface
                 // (read_document, find_in_document, list/fetch_documents, the
                 // workflow and research tools) and lose only the writers.

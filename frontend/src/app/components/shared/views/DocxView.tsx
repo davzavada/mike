@@ -4,6 +4,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { useFetchDocxBytes } from "@/app/hooks/useFetchDocxBytes";
 import { docxEditSession } from "@/app/lib/docxEditSession";
 import { useDocxAutosave } from "@/app/hooks/useDocxAutosave";
+import { registerLiveDocxEditor, type LiveDocxEditor } from "@/app/lib/liveDocxEditors";
 import { DocxRenderBoundary } from "./DocxRenderBoundary";
 import { DocxSaveErrorPopup } from "./DocxSaveErrorPopup";
 import { downloadBlob } from "@/app/lib/downloadDocument";
@@ -123,6 +124,7 @@ function DocxViewContent(props: Props) {
     const [readyKey, setReadyKey] = useState<string | null>(null);
     const [failedKey, setFailedKey] = useState<string | null>(null);
     const surfaceRef = useRef<DocxSurface | null>(null);
+    const [liveEditor, setLiveEditor] = useState<LiveDocxEditor | null>(null);
     const autosave = useDocxAutosave({
         documentId, versionId, filename: props.filename, bytes,
         enabled: props.canEdit !== false && !displayUrl && props.autosave !== false,
@@ -155,6 +157,14 @@ function DocxViewContent(props: Props) {
         onSaveStateChange?.(documentId, { ready: saveReady, dirty, status, error: saveError });
     }, [onSaveStateChange, documentId, saveReady, dirty, status, saveError]);
     useEffect(() => () => onSaveStateChange?.(documentId, null), [onSaveStateChange, documentId]);
+    // The assistant edits this document where the user sees it, as tracked
+    // changes the autosave then stores like typing. Only an editor whose
+    // changes this view saves takes them.
+    const liveEditable = props.canEdit !== false && !displayUrl && props.autosave !== false;
+    useEffect(() => {
+        if (!liveEditor || !liveEditable || readyKey !== renderKey) return;
+        return registerLiveDocxEditor(documentId, liveEditor);
+    }, [liveEditor, liveEditable, readyKey, renderKey, documentId]);
     const lastScrollTop = useRef(props.initialScrollTop ?? 0);
     const propsRef = useRef(props);
     const scrollFrame = useRef(0);
@@ -171,6 +181,7 @@ function DocxViewContent(props: Props) {
         const firstMount = surfaceRef.current?.content !== surface.content
             || surfaceRef.current?.scroll !== surface.scroll;
         surfaceRef.current = surface;
+        setLiveEditor(surface.live ?? null);
         setReadyKey(renderKey);
         setFailedKey(null);
         // Repeated ready notifications must not move the caret viewport

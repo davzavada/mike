@@ -339,6 +339,81 @@ export function DocRenamedBlock({
     );
 }
 
+type LiveEditRow = Extract<AssistantEvent, { type: "live_edit" }>["edits"][number];
+
+const LIVE_EDIT_FAILURES: Record<Exclude<LiveEditRow["status"], "applied">, string> = {
+    "not-found": "Text not found",
+    ambiguous: "Text occurs more than once",
+    refused: "The editor refused this change",
+    error: "Could not be changed",
+    unknown: "Not confirmed by the editor",
+};
+
+/**
+ * The assistant's tracked changes in the document open beside the chat. The
+ * changes themselves are in the document; this keeps the record of them.
+ */
+export function LiveEditBlock({
+    filename,
+    edits,
+    showConnector,
+    onClick,
+}: {
+    filename: string;
+    edits: LiveEditRow[];
+    showConnector?: boolean;
+    onClick?: () => void;
+}) {
+    const applied = edits.filter((edit) => edit.status === "applied").length;
+    return (
+        <EventBlock
+            showConnector={showConnector}
+            dotColor={applied ? "green" : "gray"}
+        >
+            <div className="flex min-w-0 flex-col gap-1.5">
+                <div className="flex min-w-0 items-center gap-1.5">
+                    <EventLabel className="shrink-0">
+                        {applied === 1
+                            ? "1 change in"
+                            : `${applied} changes in`}
+                    </EventLabel>
+                    {onClick ? (
+                        <button
+                            type="button"
+                            onClick={onClick}
+                            className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-sm text-left transition-colors hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+                        >
+                            <FileTypeIcon fileType={filename} className="h-3.5 w-3.5" />
+                            <span className="truncate">{displayFilename(filename)}</span>
+                        </button>
+                    ) : (
+                        <span className="flex min-w-0 items-center gap-1.5">
+                            <FileTypeIcon fileType={filename} className="h-3.5 w-3.5" />
+                            <span className="truncate">{displayFilename(filename)}</span>
+                        </span>
+                    )}
+                </div>
+                <ul className="flex flex-col gap-1 font-sans text-xs leading-relaxed">
+                    {edits.map((edit, index) => (
+                        <li key={index} className="break-words">
+                            {edit.replacement && (
+                                <span className="text-green-700">{edit.replacement}</span>
+                            )}
+                            {edit.replacement && " "}
+                            <span className="text-red-600 line-through">{edit.original}</span>
+                            {edit.status !== "applied" && (
+                                <span className="block text-gray-500">
+                                    {LIVE_EDIT_FAILURES[edit.status]}
+                                </span>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            </div>
+        </EventBlock>
+    );
+}
+
 export function DocReplicatedBlock({
     filename,
     count,

@@ -3597,6 +3597,13 @@ export async function streamProjectChat(payload: {
     model?: string;
     reasoning?: Message["reasoning"];
     displayed_doc?: { filename: string; document_id: string };
+    /** The displayed document's open editor, so the assistant edits it live. */
+    live_document?: {
+        document_id: string;
+        session: string;
+        selection?: string;
+        paragraph?: string;
+    };
     attached_documents?: { filename: string; document_id: string }[];
     ask_inputs_response?: AskInputsResponsePayload;
     signal?: AbortSignal;
@@ -3611,6 +3618,19 @@ export async function streamProjectChat(payload: {
         body: JSON.stringify({ ...body, time_zone: browserTimeZone() }),
         signal,
     }, "project_chat.turn");
+}
+
+/** The open editor's answer to a forwarded edit_open_document / read_open_document call. */
+export async function postProjectChatToolResult(
+    projectId: string,
+    toolCallId: string,
+    result: unknown,
+): Promise<void> {
+    await apiRequest<void>("project_chat.turn", `/projects/${projectId}/chat/tool-result`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tool_call_id: toolCallId, result }),
+    });
 }
 
 // ---------------------------------------------------------------------------

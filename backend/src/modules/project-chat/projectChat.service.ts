@@ -28,7 +28,10 @@ import {
     runApprovedConnectorActions,
     generateSpotlightNonce,
     spotlightFilename,
+    liveDocumentPrompt,
     type AskInputsResponseRequest,
+    type LiveDocument,
+    type LiveDocumentRequest,
     type AssistantEvent,
     type ChatDocumentReference,
     type ChatMessage,
@@ -146,6 +149,11 @@ export type PreparedProjectChatStream = {
         typeof resolveEffectiveReasoningLevel
     >;
     nonce: ReturnType<typeof generateSpotlightNonce>;
+    /**
+     * The displayed document, open for editing in the page that sent the
+     * turn: the assistant changes it there, live. Null when it is not.
+     */
+    liveDocument: LiveDocument | null;
 };
 
 /** Authorize a project chat turn and assemble its caller-scoped document context. */
@@ -161,6 +169,7 @@ export async function prepareProjectChatStream(
         // route can link the assistant row to it via memory_input_message_id.
         inputMessageId: string | null;
         displayed_doc: ChatDocumentReference | undefined;
+        live_document?: LiveDocumentRequest;
         attached_documents: ChatDocumentReference[] | undefined;
         // Parsed `ask_inputs_response` payload (answers to an ask_inputs
         // event emitted by the assistant in a prior turn). When present, the
@@ -517,6 +526,24 @@ export async function prepareProjectChatStream(
             timeZone,
             recordForUser,
         );
+        // Only the document on screen, only in this project, and only for a
+        // caller who may change its documents: the editor's autosave checks
+        // the same permission, but the tools should not be offered at all.
+        const liveRequest = args.live_document;
+        const liveDocument: LiveDocument | null =
+            liveRequest &&
+            displayed_doc &&
+            allowDocumentMutation &&
+            liveRequest.document_id === displayed_doc.document_id &&
+            Object.values(docIndex).some(
+                (document) => document.document_id === liveRequest.document_id,
+            )
+                ? {
+                      documentId: liveRequest.document_id,
+                      filename: displayed_doc.filename,
+                      session: liveRequest.session,
+                  }
+                : null;
         const messagesForLLM: ChatMessage[] = displayed_doc
             ? enrichedMessages.map((m, i) => {
                   if (i !== enrichedMessages.length - 1 || m.role !== "user")
@@ -527,7 +554,16 @@ export async function prepareProjectChatStream(
                   );
                   return {
                       ...m,
-                      content: `${m.content}\n\ndisplayed_doc: ${displayedDocument.filename}, displayed_doc_id: ${displayedDocument.slug ?? displayed_doc.document_id}`,
+                      content: `${m.content}\n\ndisplayed_doc: ${displayedDocument.filename}, displayed_doc_id: ${displayedDocument.slug ?? displayed_doc.document_id}${
+                          liveDocument && liveRequest
+                              ? `\n${liveDocumentPrompt({
+                                    filename: displayedDocument.filename,
+                                    selection: liveRequest.selection,
+                                    paragraph: liveRequest.paragraph,
+                                    nonce,
+                                })}`
+                              : ""
+                      }`,
                   };
               })
             : enrichedMessages;
@@ -613,6 +649,7 @@ export async function prepareProjectChatStream(
                 selectedModel,
                 selectedReasoningLevel,
                 nonce,
+                liveDocument,
             },
         };
     } catch (error) {

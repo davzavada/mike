@@ -40,6 +40,7 @@ import {
   createReservedAssistantMessageUpdater,
   createWordClientToolsAdapter,
   isClientToolCallPending,
+  clientToolCallIdOf,
   logAssistantMessageFailure,
   requestIdOf,
   reserveAssistantMessage,
@@ -229,34 +230,6 @@ function wordTurnRunFor(
   if (run.userId !== caller.userId) return undefined;
   if (run.meta.clientDocumentId !== caller.clientDocumentId) return undefined;
   return run;
-}
-
-/**
- * The bridge id of a `client_tool_call` SSE record, or null for anything
- * else (ordinary frames, and the `: tool-wait` keep-alive comments the
- * adapter writes between them).
- *
- * The route recognises the frame by parsing it back rather than having the
- * adapter announce it, because the adapter's contract is a plain
- * `write(line)` — one that knows nothing about runs, replay predicates or
- * which surface is streaming it.
- */
-function clientToolCallIdOf(line: string): string | null {
-  if (!line.startsWith("data: ")) return null;
-  const payload = line.slice(6).trim();
-  if (!payload.includes('"client_tool_call"')) return null;
-  try {
-    const frame = JSON.parse(payload) as {
-      type?: unknown;
-      tool_call_id?: unknown;
-    };
-    return frame.type === "client_tool_call" &&
-      typeof frame.tool_call_id === "string"
-      ? frame.tool_call_id
-      : null;
-  } catch {
-    return null;
-  }
 }
 
 /** One answer for unknown, finished-and-forgotten, and not-yours. */

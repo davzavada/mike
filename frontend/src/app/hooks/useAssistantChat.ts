@@ -13,6 +13,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { stopChatTurn, streamChat, streamProjectChat } from "@/app/lib/mikeApi";
+import { liveDocumentRequest } from "@/app/lib/liveDocxEditors";
 import {
   createTurnCursor,
   createTurnEventSink,
@@ -559,6 +560,11 @@ export function useAssistantChat({
         document_id: f.document_id as string,
       }));
 
+      // Read when the message is sent, not when the turn opens: the
+      // selection is what the user pointed at while writing it.
+      const liveDocument = displayedDoc
+        ? liveDocumentRequest(displayedDoc.documentId)
+        : undefined;
       const openTurn = () =>
         projectId
           ? streamProjectChat({
@@ -573,6 +579,7 @@ export function useAssistantChat({
                     document_id: displayedDoc.documentId,
                   }
                 : undefined,
+              live_document: liveDocument,
               attached_documents:
                 attachedDocs.length > 0 ? attachedDocs : undefined,
               ask_inputs_response: opts?.askInputsResponse,
