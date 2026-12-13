@@ -42,11 +42,16 @@ class ResizeObserverMock {
     unobserve() {}
 }
 
-function view(isLoading: boolean, onSubmit: () => void, chatKey = "c1") {
+function view(
+    isLoading: boolean,
+    onSubmit: () => void,
+    chatKey = "c1",
+    onCancel: () => void = vi.fn(),
+) {
     return (
         <ChatInput
             onSubmit={onSubmit}
-            onCancel={vi.fn()}
+            onCancel={onCancel}
             isLoading={isLoading}
             chatKey={chatKey}
         />
@@ -105,5 +110,25 @@ describe("ChatInput queue", () => {
         rerender(view(false, onSubmit, "c2"));
         await new Promise((resolve) => setTimeout(resolve, 10));
         expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it("sends a queued message now: stops the answer and sends it first", async () => {
+        const user = userEvent.setup();
+        const onSubmit = vi.fn();
+        const onCancel = vi.fn();
+        const { rerender } = render(view(true, onSubmit, "c1", onCancel));
+        const box = screen.getByRole("combobox");
+        await user.type(box, "Later{Meta>}{Enter}{/Meta}");
+        await user.type(box, "Both emails{Meta>}{Enter}{/Meta}");
+
+        await user.click(screen.getAllByRole("button", { name: "Send now" })[1]);
+        expect(onCancel).toHaveBeenCalledTimes(1);
+        expect(onSubmit).not.toHaveBeenCalled();
+
+        // The stopped answer ends; the chosen message goes before the other.
+        rerender(view(false, onSubmit, "c1", onCancel));
+        await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+        expect(onSubmit.mock.calls[0][0]).toMatchObject({ content: "Both emails" });
+        expect(screen.getByRole("list", { name: "Queued messages" })).toHaveTextContent("Later");
     });
 });
