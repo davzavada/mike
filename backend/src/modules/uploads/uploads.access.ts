@@ -172,17 +172,13 @@ export async function validateDestinationAccess(
       return failure(403, {
         detail: "You do not have permission to edit content in this project.",
       });
-    if (manifest.purpose === "document_version_replace" && !canReplace)
-      return failure(403, {
-        detail: "You do not have permission to replace this version.",
-      });
     // A locked document takes neither a new version nor a replaced one.
     if (document.locked_at) return failure(403, { detail: DOCUMENT_LOCKED });
     if (manifest.purpose === "document_version_create") return { ok: true };
 
     const { data: version, error: versionError } = await db
       .from("document_versions")
-      .select("id, file_type, deleted_at")
+      .select("id, file_type, deleted_at, is_draft")
       .eq("id", destination.version_id as string)
       .eq("document_id", documentId)
       .maybeSingle();
@@ -190,6 +186,12 @@ export async function validateDestinationAccess(
     if (!version || version.deleted_at) {
       return failure(404, { detail: "Version not found" });
     }
+    // An open assistant draft is edited like the assistant edits it: by
+    // anyone who may edit the document's content, not only its creator.
+    if (!canReplace && !version.is_draft)
+      return failure(403, {
+        detail: "You do not have permission to replace this version.",
+      });
     if (
       version.file_type &&
       version.file_type !== manifest.files[0].file_type

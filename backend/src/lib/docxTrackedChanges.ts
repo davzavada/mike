@@ -70,6 +70,8 @@ export interface AppliedChange {
     contextBefore: string;
     contextAfter: string;
     reason?: string;
+    /** A formatting change: the alignment it set and on how many paragraphs. */
+    format?: { alignment: ParagraphAlignment; paragraphs: number };
 }
 
 export interface EditError {
@@ -681,6 +683,17 @@ function findBody(doc: XNode[]): XNode[] | null {
     return null;
 }
 
+/** Tracked property changes, whose w:id shares the numbering of w:ins/w:del. */
+const TRACKED_PROPERTY_CHANGES = new Set([
+    "w:pPrChange",
+    "w:rPrChange",
+    "w:sectPrChange",
+    "w:tblPrChange",
+    "w:trPrChange",
+    "w:tcPrChange",
+    "w:numberingChange",
+]);
+
 /**
  * Walk a tree and collect all max w:id values in w:ins/w:del so new changes
  * can start their numbering safely above it.
@@ -690,7 +703,7 @@ function maxTrackedId(doc: XNode[]): number {
     const visit = (n: unknown) => {
         const name = elName(n);
         if (!name) return;
-        if (name === "w:ins" || name === "w:del") {
+        if (name === "w:ins" || name === "w:del" || TRACKED_PROPERTY_CHANGES.has(name)) {
             const a = elAttrs(n);
             const raw = a["@_w:id"];
             if (raw != null) {
@@ -1029,6 +1042,263 @@ export async function applyTrackedEdits(
 }
 
 // ---------------------------------------------------------------------------
+// Paragraph alignment as a tracked formatting change
+// ---------------------------------------------------------------------------
+
+export type ParagraphAlignment = "justify" | "left" | "center" | "right";
+
+const JC_VALUE: Record<ParagraphAlignment, string> = {
+    justify: "both",
+    left: "left",
+    center: "center",
+    right: "right",
+};
+
+/** What a w:jc value means, with the bidi-neutral names folded in. */
+function alignmentOf(jc: string | null): ParagraphAlignment | null {
+    switch (jc) {
+        case null:
+            return null;
+        case "both":
+        case "distribute":
+        case "thaiDistribute":
+        case "lowKashida":
+        case "mediumKashida":
+        case "highKashida":
+            return "justify";
+        case "center":
+            return "center";
+        case "right":
+        case "end":
+            return "right";
+        default:
+            return "left";
+    }
+}
+
+export interface AlignParagraphsInput {
+    alignment: ParagraphAlignment;
+    /**
+     * "body": every paragraph with text outside tables that is not centered
+     * or right-aligned now (titles, headings set apart, signature lines stay).
+     * Otherwise the paragraphs whose text starts with one of these strings.
+     */
+    paragraphs: "body" | string[];
+    reason?: string;
+}
+
+export interface AlignParagraphsResult {
+    bytes: Buffer;
+    /** One change for the whole request; insId lists every w:id, comma-separated. */
+    change: AppliedChange | null;
+    paragraphCount: number;
+    /** Requested paragraph starts that matched no paragraph, or several. */
+    unmatched: string[];
+}
+
+function childNamed(n: XNode, name: string): XNode | undefined {
+    return elChildren(n).find((k) => elName(k) === name);
+}
+
+function jcOf(pPr: XNode | undefined): string | null {
+    if (!pPr) return null;
+    const jc = childNamed(pPr, "w:jc");
+    if (!jc) return null;
+    const v = elAttrs(jc)["@_w:val"];
+    return v == null ? null : String(v);
+}
+
+/** Paragraph style id → its w:jc, following basedOn; plus the default. */
+async function styleAlignments(zip: JSZip): Promise<{
+    byStyle: (styleId: string | null) => string | null;
+}> {
+    const file = getZipEntry(zip, "word/styles.xml");
+    const styles = new Map<string, { jc: string | null; basedOn: string | null }>();
+    let defaultStyle: string | null = null;
+    let docDefault: string | null = null;
+    if (file) {
+        const tree = createParser().parse(await file.async("string")) as XNode[];
+        for (const top of tree) {
+            if (elName(top) !== "w:styles") continue;
+            for (const el of elChildren(top)) {
+                const name = elName(el);
+                if (name === "w:docDefaults") {
+                    const pPrDefault = childNamed(el, "w:pPrDefault");
+                    const pPr = pPrDefault ? childNamed(pPrDefault, "w:pPr") : undefined;
+                    docDefault = jcOf(pPr);
+                }
+                if (name !== "w:style") continue;
+                const a = elAttrs(el);
+                if (a["@_w:type"] !== "paragraph") continue;
+                const id = String(a["@_w:styleId"] ?? "");
+                const basedOn = childNamed(el, "w:basedOn");
+                styles.set(id, {
+                    jc: jcOf(childNamed(el, "w:pPr")),
+                    basedOn: basedOn ? String(elAttrs(basedOn)["@_w:val"] ?? "") || null : null,
+                });
+                if (a["@_w:default"] === "1" || a["@_w:default"] === "true") defaultStyle = id;
+            }
+        }
+    }
+    const byStyle = (styleId: string | null): string | null => {
+        let id = styleId ?? defaultStyle;
+        const seen = new Set<string>();
+        while (id && !seen.has(id)) {
+            seen.add(id);
+            const style = styles.get(id);
+            if (!style) break;
+            if (style.jc) return style.jc;
+            id = style.basedOn;
+        }
+        return docDefault;
+    };
+    return { byStyle };
+}
+
+/** Where w:jc goes in w:pPr: before every element the schema puts after it. */
+const AFTER_JC = new Set([
+    "w:textDirection",
+    "w:textAlignment",
+    "w:textboxTightWrap",
+    "w:outlineLvl",
+    "w:divId",
+    "w:cnfStyle",
+    "w:rPr",
+    "w:sectPr",
+    "w:pPrChange",
+]);
+
+/**
+ * Set the alignment of paragraphs as tracked formatting changes
+ * (w:pPrChange), so each can be accepted or rejected like a text edit.
+ */
+export async function applyParagraphAlignment(
+    bytes: Buffer,
+    input: AlignParagraphsInput,
+    opts?: { author?: string },
+): Promise<AlignParagraphsResult> {
+    const author = opts?.author ?? "Mike";
+    const now = new Date().toISOString();
+    const target = JC_VALUE[input.alignment];
+
+    const zip = await JSZip.loadAsync(bytes);
+    const docXmlFile = getZipEntry(zip, "word/document.xml");
+    if (!docXmlFile) throw new Error("document.xml missing from docx");
+    const tree = createParser().parse(await docXmlFile.async("string")) as XNode[];
+    const bodyChildren = findBody(tree);
+    if (!bodyChildren) throw new Error("w:body missing from document.xml");
+    const { byStyle } = await styleAlignments(zip);
+
+    type Para = { node: XNode; text: string; inTable: boolean };
+    const paragraphs: Para[] = [];
+    const collect = (nodes: XNode[], inTable: boolean) => {
+        for (const n of nodes) {
+            const name = elName(n);
+            if (name === "w:p") {
+                paragraphs.push({
+                    node: n,
+                    text: flattenParagraph(elChildren(n)).paraText,
+                    inTable,
+                });
+            } else if (name === "w:tbl") {
+                collect(elChildren(n), true);
+            } else if (name === "w:tr" || name === "w:tc" || name === "w:sdt" || name === "w:sdtContent") {
+                collect(elChildren(n), inTable);
+            }
+        }
+    };
+    collect(bodyChildren, false);
+
+    const effectiveJc = (p: XNode): string | null => {
+        const pPr = childNamed(p, "w:pPr");
+        const own = jcOf(pPr);
+        if (own) return own;
+        const style = pPr ? childNamed(pPr, "w:pStyle") : undefined;
+        return byStyle(style ? String(elAttrs(style)["@_w:val"] ?? "") || null : null);
+    };
+
+    const chosen = new Set<Para>();
+    const unmatched: string[] = [];
+    if (input.paragraphs === "body") {
+        for (const p of paragraphs) {
+            if (p.inTable || !p.text.trim()) continue;
+            const current = alignmentOf(effectiveJc(p.node));
+            if (current === "center" || current === "right") continue;
+            chosen.add(p);
+        }
+    } else {
+        for (const start of input.paragraphs) {
+            const needle = normalizeWs(start).norm.trim();
+            const hits = needle
+                ? paragraphs.filter((p) => normalizeWs(p.text).norm.trim().startsWith(needle))
+                : [];
+            if (hits.length !== 1) unmatched.push(start);
+            else chosen.add(hits[0]);
+        }
+    }
+
+    let nextWId = maxTrackedId(tree) + 1;
+    const ids: string[] = [];
+    for (const p of chosen) {
+        if (alignmentOf(effectiveJc(p.node)) === input.alignment) continue;
+        let pPr = childNamed(p.node, "w:pPr");
+        if (!pPr) {
+            pPr = makeEl("w:pPr", []);
+            setChildren(p.node, [pPr, ...elChildren(p.node)]);
+        }
+        const kids = elChildren(pPr);
+        const hasChange = kids.some((k) => elName(k) === "w:pPrChange");
+        const recorded = kids
+            .filter((k) => {
+                const name = elName(k);
+                return name !== "w:rPr" && name !== "w:sectPr" && name !== "w:pPrChange";
+            })
+            .map(cloneNode);
+        const withoutJc = kids.filter((k) => elName(k) !== "w:jc");
+        const at = withoutJc.findIndex((k) => AFTER_JC.has(elName(k) ?? ""));
+        const jc = makeEl("w:jc", [], { "w:val": target });
+        const next = at < 0
+            ? [...withoutJc, jc]
+            : [...withoutJc.slice(0, at), jc, ...withoutJc.slice(at)];
+        // A paragraph already carrying a property change keeps it: it records
+        // the properties before any of the tracked changes.
+        if (!hasChange) {
+            const id = String(nextWId++);
+            ids.push(id);
+            next.push(
+                makeEl("w:pPrChange", [makeEl("w:pPr", recorded)], {
+                    "w:id": id,
+                    "w:author": author,
+                    "w:date": now,
+                }),
+            );
+        }
+        setChildren(pPr, next);
+    }
+
+    if (!ids.length) {
+        return { bytes, change: null, paragraphCount: 0, unmatched };
+    }
+    setZipEntry(zip, "word/document.xml", ensureXmlDeclaration(createBuilder().build(tree)));
+    const out = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+    return {
+        bytes: out,
+        change: {
+            id: `mike-align-${Date.now()}`,
+            insId: ids.join(","),
+            deletedText: "",
+            insertedText: "",
+            contextBefore: "",
+            contextAfter: "",
+            reason: input.reason,
+            format: { alignment: input.alignment, paragraphs: ids.length },
+        },
+        paragraphCount: ids.length,
+        unmatched,
+    };
+}
+
+// ---------------------------------------------------------------------------
 // Resolve a single tracked change (Accept or Reject)
 // ---------------------------------------------------------------------------
 
@@ -1058,6 +1328,24 @@ function resolveInTree(
             if (kids.length) {
                 const newKids = rewrite(kids);
                 if (newKids !== kids) setChildren(n, newKids);
+            }
+
+            if (name === "w:pPr") {
+                const kids = elChildren(n);
+                const change = kids.find(
+                    (k) =>
+                        elName(k) === "w:pPrChange" &&
+                        ids.has(String(elAttrs(k)["@_w:id"] ?? "")),
+                );
+                if (change) {
+                    touched = true;
+                    setChildren(
+                        n,
+                        mode === "accept"
+                            ? kids.filter((k) => k !== change)
+                            : revertParagraphProperties(kids, change),
+                    );
+                }
             }
 
             if (name === "w:ins" || name === "w:del") {
@@ -1098,6 +1386,21 @@ function resolveInTree(
     }
 
     return { found: touched };
+}
+
+/**
+ * Rejecting a paragraph-property change restores the properties it recorded.
+ * The run properties of the paragraph mark and a section break are not part
+ * of w:pPrChange, so they stay as they are.
+ */
+function revertParagraphProperties(kids: XNode[], change: XNode): XNode[] {
+    const recorded = elChildren(change).find((k) => elName(k) === "w:pPr");
+    const previous = recorded ? elChildren(recorded) : [];
+    const kept = kids.filter((k) => {
+        const name = elName(k);
+        return name === "w:rPr" || name === "w:sectPr";
+    });
+    return [...previous, ...kept];
 }
 
 function unwrapDelText(n: XNode): XNode {

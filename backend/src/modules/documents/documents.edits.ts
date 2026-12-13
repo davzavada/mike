@@ -189,9 +189,10 @@ async function resolveEditOnce(
     });
     if (!raw) return { ok: false, detail: "Document bytes not available" };
 
-    const wIds = [edit.del_w_id, edit.ins_w_id].filter(
-        (v): v is string => typeof v === "string" && v.length > 0,
-    );
+    // A formatting change spans many paragraphs: ins_w_id lists their w:ids.
+    const wIds = [edit.del_w_id, edit.ins_w_id]
+        .flatMap((v) => (typeof v === "string" ? v.split(",") : []))
+        .filter((v) => v.length > 0);
     const { bytes: resolvedBytes, found } = await resolveTrackedChange(
         Buffer.from(raw),
         wIds,

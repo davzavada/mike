@@ -8,6 +8,7 @@
 // handling, assistant-message persistence) stays in the route — its ordering
 // is delicate. Only the pre-stream preparation lives here.
 
+import { loadOpenDraftDocumentIds } from "../../lib/documentVersions";
 import type { Db } from "../../lib/supabase";
 import {
     webSearchPlanFor,
@@ -70,7 +71,7 @@ export type { ChatWriteResult };
 const PROJECT_SYSTEM_PROMPT_EXTRA = `PROJECT CONTEXT:
 You are operating within a project folder that contains a collection of legal documents the user has organised for a single matter. The user's questions will usually refer to one or more documents in this project — your job is to find the relevant files to work on. Use list_documents to see what is available and fetch_documents / read_document to pull in any documents you need before answering.
 
-A document may currently be displayed in the user's side panel; when provided, treat it as context for the user's likely focus, but do NOT assume it is the only or definitive document the user is asking about. If the request could apply to other files in the project, identify and read those as well. Prefer coverage across the relevant project documents over an over-narrow reading of only the displayed one.
+A document may currently be displayed in the user's side panel (displayed_doc, with its doc_id in displayed_doc_id); "this document", "this draft" or "tenhle koncept" mean that one. When provided, treat it as context for the user's likely focus, but do NOT assume it is the only or definitive document the user is asking about. If the request could apply to other files in the project, identify and read those as well. Prefer coverage across the relevant project documents over an over-narrow reading of only the displayed one.
 
 REPLICATING A DOCUMENT:
 Copies created with replicate_document are saved as project documents in this project. After replication, use the returned doc_id for any requested edits.`;
@@ -468,10 +469,15 @@ export async function prepareProjectChatStream(
             messages,
             userEmail,
         );
+        const openDrafts = await loadOpenDraftDocumentIds(
+            Object.values(docIndex).map((info) => info.document_id),
+            db,
+        );
         const docAvailability = Object.entries(docIndex).map(([doc_id, info]) => ({
             doc_id,
             filename: info.filename,
             folder_path: folderPaths.get(doc_id),
+            open_draft: openDrafts.has(info.document_id),
         }));
         const documentsById = new Map(
             Object.entries(docIndex).map(([slug, document]) => [
@@ -521,7 +527,7 @@ export async function prepareProjectChatStream(
                   );
                   return {
                       ...m,
-                      content: `${m.content}\n\ndisplayed_doc: ${displayedDocument.filename}, displayed_doc_id: ${displayed_doc.document_id}`,
+                      content: `${m.content}\n\ndisplayed_doc: ${displayedDocument.filename}, displayed_doc_id: ${displayedDocument.slug ?? displayed_doc.document_id}`,
                   };
               })
             : enrichedMessages;

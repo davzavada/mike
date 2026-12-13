@@ -24,6 +24,7 @@ import {
     downloadFile,
     storageKey,
     uploadFile,
+    versionStorageKey,
 } from "../../lib/storage";
 import { contentSha256 } from "../../lib/documentVersions";
 import { contentTypeForDocumentType, shouldConvertToPdf } from "../../lib/documentTypes";
@@ -32,10 +33,20 @@ import {
     captureInlineDocumentCleanup,
     completeInlineDocumentCleanup,
 } from "./documents.cleanupJobs";
-import { activateDocumentVersion, createDocumentVersion } from "./documents.lifecycle";
+import {
+    activateDocumentVersion,
+    createDocumentVersion,
+    updateDocumentVersion,
+} from "./documents.lifecycle";
+import { loadActiveVersion } from "../../lib/documentVersions";
 import { deleteDocumentAndVersionFiles, type Db } from "./documents.shared";
 
-export type DraftState = "draft" | "replaced" | "saved_as_new" | "discarded";
+export type DraftState =
+    | "draft"
+    | "replaced"
+    | "overwritten"
+    | "saved_as_new"
+    | "discarded";
 
 export type DraftView = {
     state: DraftState;
@@ -85,8 +96,11 @@ const DOCX_TYPE =
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 function draftState(row: DraftRow): DraftState {
-    if (row.deleted_at)
+    if (row.deleted_at) {
+        // Written over the current version: the draft remembers its own document.
+        if (row.draft_saved_as_document_id === row.document_id) return "overwritten";
         return row.draft_saved_as_document_id ? "saved_as_new" : "discarded";
+    }
     return row.is_draft ? "draft" : "replaced";
 }
 
@@ -105,7 +119,11 @@ function toView(row: DraftRow): DraftView {
                       row.filename?.trim() || "Untitled document.docx",
                   )
                 : null,
-        new_document_id: row.draft_saved_as_document_id ?? null,
+        new_document_id:
+            row.draft_saved_as_document_id &&
+            row.draft_saved_as_document_id !== row.document_id
+                ? row.draft_saved_as_document_id
+                : null,
     };
 }
 
@@ -194,6 +212,7 @@ export async function replaceWithDraft(
     if (!loaded.ok) return loaded;
     const state = draftState(loaded.row);
     if (state === "replaced") return ok(toView(loaded.row));
+    if (state === "overwritten") return failure("conflict", ALREADY_REPLACED);
     if (state === "saved_as_new") return failure("conflict", SAVED_AS_NEW);
     if (state === "discarded") return failure("conflict", DISCARDED);
     // Saving the draft as a new document and discarding it stay open.
@@ -218,6 +237,102 @@ export async function replaceWithDraft(
 }
 
 /**
+ * Write the draft over the document's current version, so no new version is
+ * added to its history, then close the draft.
+ */
+export async function overwriteWithDraft(
+    db: Db,
+    actor: Actor,
+): Promise<ServiceResult<DraftView>> {
+    const loaded = await loadAuthorizedDraft(db, actor);
+    if (!loaded.ok) return loaded;
+    const { doc, row } = loaded;
+    const state = draftState(row);
+    if (state === "overwritten") return ok(toView(row));
+    if (state === "saved_as_new") return failure("conflict", SAVED_AS_NEW);
+    if (state === "discarded") return failure("conflict", DISCARDED);
+    if (state === "replaced") return failure("conflict", ALREADY_REPLACED);
+    if (doc.locked_at) return failure("forbidden", DOCUMENT_LOCKED);
+    if (!row.storage_path) return failure("not_found", DRAFT_NOT_FOUND);
+
+    const current = await loadActiveVersion(actor.documentId, db);
+    if (!current?.storage_path) return failure("not_found", "Document not found");
+    const raw = await downloadFile(row.storage_path);
+    if (!raw) return internalFailure(new Error("draft_bytes_unavailable"));
+
+    const fileType = row.file_type || "docx";
+    const filename = current.filename?.trim() || row.filename?.trim() || "Untitled document.docx";
+    // A new object: the draft's own is cleaned up when the draft closes.
+    const slug = randomUUID().replace(/-/g, "");
+    const key = versionStorageKey(actor.userId, actor.documentId, slug, filename);
+    const pdfKey = convertedPdfKey(actor.userId, actor.documentId, slug);
+    try {
+        await uploadFile(key, raw, contentTypeForDocumentType(fileType) || DOCX_TYPE);
+    } catch (error) {
+        return internalFailure(error);
+    }
+    // The same rendition handling as saving the draft as a new document.
+    let pdfStoragePath: string | null = null;
+    const deferConversion =
+        shouldConvertToPdf(fileType) &&
+        process.env.ASYNC_DOCUMENT_CONVERSION === "true";
+    if (shouldConvertToPdf(fileType) && !deferConversion) {
+        try {
+            const pdf = await docxToPdf(Buffer.from(raw));
+            await uploadFile(
+                pdfKey,
+                pdf.buffer.slice(pdf.byteOffset, pdf.byteOffset + pdf.byteLength) as ArrayBuffer,
+                "application/pdf",
+            );
+            pdfStoragePath = pdfKey;
+        } catch (err) {
+            reportError(err, { level: "warning", tags: { stage: "docx-to-pdf" } });
+        }
+    }
+    const updated = await updateDocumentVersion(
+        db,
+        actor.documentId,
+        current.id,
+        {
+            storage_path: key,
+            pdf_storage_path: pdfStoragePath,
+            file_type: fileType,
+            size_bytes: raw.byteLength,
+            page_count: null,
+            content_sha256: contentSha256(raw),
+        },
+        { expectedStoragePath: current.storage_path },
+    );
+    if (updated.error || !updated.data) {
+        if (updated.error) return internalFailure(updated.error);
+        await deleteFileBestEffort(key, "draft-overwrite-conflict");
+        if (pdfStoragePath) await deleteFileBestEffort(pdfStoragePath, "draft-overwrite-conflict");
+        return failure("conflict", "The document changed. Open it again and retry.");
+    }
+    if (deferConversion) {
+        try {
+            await enqueueConversion({
+                documentId: actor.documentId,
+                versionId: current.id,
+                userId: actor.userId,
+                storagePath: key,
+                fileType,
+                pdfKey,
+                finalizeDocumentStatus: false,
+            });
+        } catch (err) {
+            reportError(err, { level: "warning", tags: { stage: "conversion-enqueue" } });
+        }
+    }
+
+    const closed = await closeDraft(db, actor, actor.documentId);
+    if (!closed.ok) return closed;
+    const after = await loadDraftRow(db, actor);
+    if (!after.ok) return after;
+    return ok(toView(after.data));
+}
+
+/**
  * Discard the draft: a soft delete whose objects the version trigger queues
  * for cleanup, exactly like deleting a version. The active version is never
  * touched.
@@ -231,6 +346,7 @@ export async function discardDraft(
     const state = draftState(loaded.row);
     if (state === "discarded" || state === "saved_as_new")
         return ok(toView(loaded.row));
+    if (state === "overwritten") return failure("conflict", ALREADY_REPLACED);
     if (state === "replaced") return failure("conflict", ALREADY_REPLACED);
 
     const closed = await closeDraft(db, actor, null);
@@ -284,7 +400,7 @@ export async function saveDraftAsNew(
     const state = draftState(row);
     if (state === "saved_as_new") return ok(await withNewDocument(db, actor, toView(row)));
     if (state === "discarded") return failure("conflict", DISCARDED);
-    if (state === "replaced") return failure("conflict", ALREADY_REPLACED);
+    if (state === "replaced" || state === "overwritten") return failure("conflict", ALREADY_REPLACED);
     if (!row.storage_path) return failure("not_found", DRAFT_NOT_FOUND);
 
     const filename = requestedFilename(actor.filename, editedFilename(row.filename));

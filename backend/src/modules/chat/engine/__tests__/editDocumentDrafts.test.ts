@@ -54,7 +54,7 @@ it("asks for a draft from the web chats and tells the model the original is unch
   expect(content).toMatchObject({ ok: true, draft: true, version_id: "draft-1" });
   expect(content.draft_notice).toMatch(/draft/);
   expect(content.draft_notice).toMatch(/original document is unchanged/);
-  expect(content.next_required_action).toMatch(/save as a new document, use to replace the original, or download/);
+  expect(content.next_required_action).toMatch(/save as a new document, as a new version, over the current version, or download/);
   expect(result.docsEdited[0].annotations[0]).toMatchObject({ draft: true, version_id: "draft-1" });
 });
 

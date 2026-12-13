@@ -240,6 +240,14 @@ export type EditAnnotation = {
   context_before: string;
   context_after: string;
   reason?: string;
+  /**
+   * A formatting change, with no text changed: the paragraphs it aligned.
+   * Its w:ids are comma-separated in ins_w_id.
+   */
+  format?: {
+    alignment: "justify" | "left" | "center" | "right";
+    paragraphs: number;
+  };
   status: "pending" | "accepted" | "rejected";
   /**
    * The change lives in an assistant draft (version_id), not in the active

@@ -6,6 +6,7 @@ const api = vi.hoisted(() => ({
     getAssistantDraft: vi.fn(),
     replaceWithAssistantDraft: vi.fn(),
     saveAssistantDraftAsNew: vi.fn(),
+    overwriteWithAssistantDraft: vi.fn(),
 }));
 
 vi.mock("@/app/lib/mikeApi", async (importOriginal) => ({
@@ -53,9 +54,35 @@ describe("an assistant's draft of a document", () => {
         expect(api.getAssistantDraft).toHaveBeenCalledWith("doc-1", "draft-1");
     });
 
-    it("replaces the original from the Save as menu", async () => {
+    it("saves the draft as a new version from the Save as menu", async () => {
         api.getAssistantDraft.mockResolvedValue(draft("draft"));
         api.replaceWithAssistantDraft.mockResolvedValue(draft("replaced"));
+        const onDraftSaved = renderCard();
+        const user = userEvent.setup();
+
+        await user.click(
+            await screen.findByRole("button", {
+                name: "Save the draft of lease.docx",
+            }),
+        );
+        await user.click(await screen.findByRole("menuitem", { name: /New version/ }));
+
+        await waitFor(() =>
+            expect(onDraftSaved).toHaveBeenCalledWith("replaced", null),
+        );
+        expect(api.replaceWithAssistantDraft).toHaveBeenCalledWith(
+            "doc-1",
+            "draft-1",
+        );
+        expect(await screen.findByText("Saved as a new version")).toBeInTheDocument();
+        expect(
+            screen.queryByRole("button", { name: "Save the draft of lease.docx" }),
+        ).not.toBeInTheDocument();
+    });
+
+    it("writes the draft over the current version", async () => {
+        api.getAssistantDraft.mockResolvedValue(draft("draft"));
+        api.overwriteWithAssistantDraft.mockResolvedValue(draft("overwritten"));
         const onDraftSaved = renderCard();
         const user = userEvent.setup();
 
@@ -67,16 +94,11 @@ describe("an assistant's draft of a document", () => {
         await user.click(await screen.findByRole("menuitem", { name: /Replace/ }));
 
         await waitFor(() =>
-            expect(onDraftSaved).toHaveBeenCalledWith("replaced", null),
+            expect(onDraftSaved).toHaveBeenCalledWith("overwritten", null),
         );
-        expect(api.replaceWithAssistantDraft).toHaveBeenCalledWith(
-            "doc-1",
-            "draft-1",
-        );
+        expect(api.overwriteWithAssistantDraft).toHaveBeenCalledWith("doc-1", "draft-1");
+        expect(api.replaceWithAssistantDraft).not.toHaveBeenCalled();
         expect(await screen.findByText("Saved over the original")).toBeInTheDocument();
-        expect(
-            screen.queryByRole("button", { name: "Save the draft of lease.docx" }),
-        ).not.toBeInTheDocument();
     });
 
     it("saves the draft as a new document", async () => {
@@ -106,7 +128,7 @@ describe("an assistant's draft of a document", () => {
         api.getAssistantDraft.mockResolvedValue(draft("replaced"));
         renderCard();
 
-        expect(await screen.findByText("Saved over the original")).toBeInTheDocument();
+        expect(await screen.findByText("Saved as a new version")).toBeInTheDocument();
         expect(
             screen.queryByRole("button", { name: "Save the draft of lease.docx" }),
         ).not.toBeInTheDocument();

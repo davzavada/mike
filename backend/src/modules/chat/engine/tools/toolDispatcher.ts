@@ -83,7 +83,10 @@ import {
 } from "../../../../lib/documentTypes";
 import { buildDownloadUrl } from "../../../../lib/downloadTokens";
 import { contentSha256, loadActiveVersion } from "../../../../lib/documentVersions";
-import { type EditInput } from "../../../../lib/docxTrackedChanges";
+import {
+  type AlignParagraphsInput,
+  type EditInput,
+} from "../../../../lib/docxTrackedChanges";
 import {
   citationReminder,
   generateDocx,
@@ -1930,6 +1933,7 @@ export async function runToolCalls(
     } else if (tc.function.name === "edit_document" && docIndex) {
       const rawDocId = args.doc_id as string;
       const editsRaw = args.edits as unknown[] | undefined;
+      const alignment = parseAlignmentArg(args.alignment);
       const docId = resolveDocLabel(rawDocId, docStore, docIndex) ?? rawDocId;
       const docInfo = docStore.get(docId);
       const indexed = docIndex?.[docId];
@@ -1981,8 +1985,18 @@ export async function runToolCalls(
           tool_call_id: tc.id,
           content: JSON.stringify({ error: err }),
         });
-      } else if (!Array.isArray(editsRaw) || editsRaw.length === 0) {
-        const err = "edits array is required and must not be empty.";
+      } else if (alignment && "error" in alignment) {
+        emitEditError(docInfo.filename, indexed.document_id, alignment.error);
+        toolResults.push({
+          role: "tool",
+          tool_call_id: tc.id,
+          content: JSON.stringify({ error: alignment.error }),
+        });
+      } else if (
+        (!Array.isArray(editsRaw) || editsRaw.length === 0) &&
+        !alignment
+      ) {
+        const err = "Give edits, alignment, or both.";
         emitEditError(docInfo.filename, indexed.document_id, err);
         toolResults.push({
           role: "tool",
@@ -1998,7 +2012,7 @@ export async function runToolCalls(
           content: JSON.stringify({ error: err }),
         });
       } else {
-        const edits: EditInput[] = (editsRaw as Record<string, unknown>[]).map(
+        const edits: EditInput[] = ((editsRaw ?? []) as Record<string, unknown>[]).map(
           (e) => ({
             find: String(e.find ?? ""),
             replace: String(e.replace ?? ""),
@@ -2028,6 +2042,7 @@ export async function runToolCalls(
               userId,
               userEmail: options.userEmail ?? null,
               edits,
+              ...(alignment ? { alignment } : {}),
               db,
               // A draft already collapses every edit into one row.
               ...(editsAsDrafts
@@ -2099,13 +2114,13 @@ export async function runToolCalls(
                 ? {
                     draft: true,
                     draft_notice:
-                      "These edits are saved as tracked changes in a draft of the document, not in the document itself. The original document is unchanged until the user saves the draft as a new document, replaces the original with it, or downloads it. Further edit_document calls on this document add to the same draft, and read_document now returns the draft's text.",
+                      "These edits are saved as tracked changes in a draft of the document, not in the document itself. The original document is unchanged until the user saves the draft as a new document, as a new version of the document, over the current version, or downloads it. The user can also edit the draft themselves. Further edit_document calls on this document add to the same draft, and read_document now returns the draft's text, including the user's own edits.",
                   }
                 : {}),
               next_required_action: [
                 ...(result.draft
                   ? [
-                      `Tell the user plainly that the edits are in a draft they can save as a new document, use to replace the original, or download, and that the original is unchanged until they do. Do not claim the original document was changed.`,
+                      `Tell the user plainly that the edits are in a draft they can save as a new document, as a new version, over the current version, or download, and that the original is unchanged until they do. Do not claim the original document was changed.`,
                     ]
                   : []),
                 `The edited document remains available as doc_id "${docId}".`,
@@ -2665,4 +2680,39 @@ export async function runToolCalls(
   addApprovalItems(askInputsEvents, approvalItems);
 
   return results;
+}
+
+const ALIGNMENTS = new Set(["justify", "left", "center", "right"]);
+
+/** edit_document's `alignment` argument, checked. */
+function parseAlignmentArg(
+  value: unknown,
+): AlignParagraphsInput | { error: string } | null {
+  if (value == null) return null;
+  if (typeof value !== "object" || Array.isArray(value))
+    return { error: "alignment must be an object." };
+  const raw = value as Record<string, unknown>;
+  if (typeof raw.value !== "string" || !ALIGNMENTS.has(raw.value))
+    return { error: "alignment.value must be justify, left, center or right." };
+  const scope = raw.paragraphs;
+  let paragraphs: AlignParagraphsInput["paragraphs"];
+  if (scope === undefined || scope === "body") paragraphs = "body";
+  else if (
+    Array.isArray(scope) &&
+    scope.length > 0 &&
+    scope.every((p) => typeof p === "string" && p.trim().length > 0)
+  )
+    paragraphs = scope as string[];
+  else
+    return {
+      error:
+        'alignment.paragraphs must be "body" or a non-empty list of paragraph openings.',
+    };
+  return {
+    alignment: raw.value as AlignParagraphsInput["alignment"],
+    paragraphs,
+    ...(typeof raw.reason === "string" && raw.reason.trim()
+      ? { reason: raw.reason.trim() }
+      : {}),
+  };
 }

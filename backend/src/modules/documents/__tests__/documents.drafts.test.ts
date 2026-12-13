@@ -66,7 +66,7 @@ vi.mock("../../../lib/access", async (importOriginal) => ({
 import { applyTrackedEditsToDocument } from "../documents.trackedEdits";
 import { resolveEdit } from "../documents.edits";
 import { listVersions } from "../documents.versions";
-import { discardDraft, editedFilename, getDraft, replaceWithDraft, saveDraftAsNew } from "../documents.drafts";
+import { discardDraft, editedFilename, getDraft, overwriteWithDraft, replaceWithDraft, saveDraftAsNew } from "../documents.drafts";
 
 type Row = Record<string, unknown>;
 let clock = 0;
@@ -250,6 +250,38 @@ describe("draft routes' services", () => {
     // A later edit starts a fresh draft from the new active version.
     const next = await edit(db, "term");
     expect(next.ok && next.version_id).not.toBe(result.version_id);
+  });
+
+  it("writes the draft over the current version without adding a version", async () => {
+    const { db, tables } = arrange();
+    const result = await edit(db, "rent");
+    if (!result.ok) throw new Error(result.error);
+
+    const overwritten = await overwriteWithDraft(db, actor(result.version_id));
+    expect(overwritten).toMatchObject({ ok: true, data: { state: "overwritten", new_document_id: null } });
+    expect(tables.documents[0].current_version_id).toBe("v1");
+    const current = tables.document_versions.find((r) => r.id === "v1")!;
+    expect(current).toMatchObject({ deleted_at: null, version_number: 1, filename: "Lease.docx" });
+    expect(current.storage_path).not.toBe("docs/v1.docx");
+    expect(objects.get(current.storage_path as string)!.toString()).toBe("original+rent");
+    expect(tables.document_versions.find((r) => r.id === result.version_id)).toMatchObject({
+      deleted_at: expect.any(String), storage_path: null, draft_saved_as_document_id: "doc-1",
+    });
+    const listed = await listVersions("doc-1", "user-1", undefined, db);
+    expect(listed.ok && listed.versions.map((v) => (v as Row).id)).toEqual(["v1"]);
+    // Idempotent; the other ways to save are closed.
+    expect(await overwriteWithDraft(db, actor(result.version_id))).toMatchObject({ ok: true, data: { state: "overwritten" } });
+    expect(await replaceWithDraft(db, actor(result.version_id))).toMatchObject({ ok: false, kind: "conflict" });
+    expect(await saveDraftAsNew(db, actor(result.version_id))).toMatchObject({ ok: false, kind: "conflict" });
+  });
+
+  it("does not write a draft over a locked document", async () => {
+    const { db, tables } = arrange();
+    const result = await edit(db, "rent");
+    if (!result.ok) throw new Error(result.error);
+    tables.documents[0].locked_at = stamp();
+    expect(await overwriteWithDraft(db, actor(result.version_id))).toMatchObject({ ok: false, kind: "forbidden" });
+    expect(tables.document_versions.find((r) => r.id === "v1")).toMatchObject({ storage_path: "docs/v1.docx" });
   });
 
   it("saves the draft as a new document next to the original and closes the draft", async () => {

@@ -2,13 +2,13 @@ import { webcrypto, createHash } from "node:crypto";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DOCX_AUTOSAVE_DELAY, useDocxAutosave } from "./useDocxAutosave";
-import { listDocumentVersions, replaceDocumentVersionFile, uploadDocumentVersion } from "@/app/lib/mikeApi";
+import { getAssistantDraft, listDocumentVersions, replaceDocumentVersionFile, uploadDocumentVersion } from "@/app/lib/mikeApi";
 import { docxEditSession, endDocxEditSession, startDocxEditSession } from "@/app/lib/docxEditSession";
 import { UploadBatchError } from "@mike/client";
 import { invalidateDocxBytes } from "./useFetchDocxBytes";
 
 vi.mock("@/app/lib/mikeApi", () => ({
-    listDocumentVersions: vi.fn(), replaceDocumentVersionFile: vi.fn(), uploadDocumentVersion: vi.fn(),
+    getAssistantDraft: vi.fn(), listDocumentVersions: vi.fn(), replaceDocumentVersionFile: vi.fn(), uploadDocumentVersion: vi.fn(),
     MikeApiError: class extends Error {},
 }));
 vi.mock("./useFetchDocxBytes", () => ({ invalidateDocxBytes: vi.fn() }));
@@ -27,6 +27,7 @@ beforeEach(() => {
     vi.mocked(replaceDocumentVersionFile).mockResolvedValue({ id: "v1", version_number: 1, source: "user_upload", created_at: "", filename: "Agreement.docx" });
     vi.mocked(uploadDocumentVersion).mockResolvedValue({ id: "v2", version_number: 2, source: "user_upload", created_at: "", filename: "Agreement.docx" });
     vi.mocked(listDocumentVersions).mockResolvedValue({ current_version_id: "v1", versions: [] });
+    vi.mocked(getAssistantDraft).mockRejectedValue(new Error("not a draft"));
     // Most cases below save into a version this page already created.
     startDocxEditSession("doc", { base: "v0", version: "v1", versionNumber: 1 });
 });
@@ -48,6 +49,20 @@ it("saves the first edit of a version as a new version and later edits into that
     await act(() => result.current.save());
     expect(uploadDocumentVersion).toHaveBeenCalledOnce();
     expect(replaceDocumentVersionFile).toHaveBeenCalledExactlyOnceWith("doc", "v2", expect.anything(), undefined, { expectedContentSha256: hash(edited), generatePdf: false });
+});
+
+it("saves edits to an open assistant draft into the draft itself", async () => {
+    endDocxEditSession("doc");
+    vi.mocked(getAssistantDraft).mockResolvedValue({
+        state: "draft", document_id: "doc", version_id: "v1", filename: "Agreement.docx", download_url: null, new_document_id: null,
+    });
+    const { result } = renderHook(() => useDocxAutosave(options()));
+    act(() => result.current.markChanged());
+    await act(() => result.current.save());
+    expect(getAssistantDraft).toHaveBeenCalledWith("doc", "v1");
+    expect(uploadDocumentVersion).not.toHaveBeenCalled();
+    expect(replaceDocumentVersionFile).toHaveBeenCalledExactlyOnceWith("doc", "v1", expect.anything(), undefined, { expectedContentSha256: hash(original), generatePdf: false });
+    expect(result.current).toMatchObject({ dirty: false, status: "saved" });
 });
 
 it("resolves an unpinned version before keeping it, and tries the new version again after a failure", async () => {

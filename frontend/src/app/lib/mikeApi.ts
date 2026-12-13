@@ -3173,7 +3173,7 @@ export async function resolveDocumentEdit(
 
 /** An assistant edit kept as a draft until the reader saves it. */
 export interface AssistantDraft {
-    state: "draft" | "replaced" | "saved_as_new" | "discarded";
+    state: "draft" | "replaced" | "overwritten" | "saved_as_new" | "discarded";
     document_id: string;
     version_id: string;
     filename: string | null;
@@ -3193,7 +3193,19 @@ export async function getAssistantDraft(
     return apiRequest("documents.directory", draftPath(documentId, versionId));
 }
 
-/** Saves the draft over the document; the old content stays as a hidden backup. */
+/** Writes the draft over the current version: the history gets no new version. */
+export async function overwriteWithAssistantDraft(
+    documentId: string,
+    versionId: string,
+): Promise<AssistantDraft> {
+    return apiRequest(
+        "documents.directory",
+        `${draftPath(documentId, versionId)}/overwrite`,
+        { method: "POST" },
+    );
+}
+
+/** Saves the draft as the document's new version; the old one stays in its history. */
 export async function replaceWithAssistantDraft(
     documentId: string,
     versionId: string,
