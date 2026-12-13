@@ -7,7 +7,7 @@ import type { EditAnnotation } from "../shared/types";
 import { RESPONSE_GLASS_SURFACE } from "./message/messageStyles";
 import { docxRevisionElements } from "../shared/views/docxRevisionElements";
 
-const ALIGNMENT_NAMES: Record<NonNullable<EditAnnotation["format"]>["alignment"], string> = {
+const ALIGNMENT_NAMES: Record<NonNullable<NonNullable<EditAnnotation["format"]>["alignment"]>, string> = {
     justify: "Justified",
     left: "Left-aligned",
     center: "Centered",
@@ -16,10 +16,9 @@ const ALIGNMENT_NAMES: Record<NonNullable<EditAnnotation["format"]>["alignment"]
 
 /** "Justified: 42 paragraphs", one text so the dictionary can translate it. */
 export function formatChangeLabel(format: NonNullable<EditAnnotation["format"]>): string {
-    const name = ALIGNMENT_NAMES[format.alignment];
-    return format.paragraphs === 1
-        ? `${name}: 1 paragraph`
-        : `${name}: ${format.paragraphs} paragraphs`;
+    const count = format.paragraphs === 1 ? "1 paragraph" : `${format.paragraphs} paragraphs`;
+    if (format.alignment) return `${ALIGNMENT_NAMES[format.alignment]}: ${count}`;
+    return count;
 }
 
 /**
@@ -248,8 +247,13 @@ export function EditCard({
             replacementText={annotation.format ? undefined : annotation.inserted_text}
             previewContent={
                 annotation.format ? (
-                    <span className="text-gray-700">
-                        {formatChangeLabel(annotation.format)}
+                    <span className="flex flex-col text-gray-700">
+                        {annotation.format.font && (
+                            <span translate="no" className="font-medium">
+                                {annotation.format.font}
+                            </span>
+                        )}
+                        <span>{formatChangeLabel(annotation.format)}</span>
                     </span>
                 ) : undefined
             }

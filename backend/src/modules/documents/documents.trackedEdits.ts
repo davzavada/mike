@@ -13,8 +13,10 @@ import type { EditAnnotation } from "@mike/contracts";
 import { can, ensureDocAccess } from "../../lib/access";
 import {
   applyParagraphAlignment,
+  applyRunFont,
   applyTrackedEdits,
   type AlignParagraphsInput,
+  type SetFontInput,
   type EditInput,
 } from "../../lib/docxTrackedChanges";
 import {
@@ -65,6 +67,8 @@ export async function applyTrackedEditsToDocument(params: {
   edits: EditInput[];
   /** Paragraph alignment, applied after the text edits as one tracked change. */
   alignment?: AlignParagraphsInput;
+  /** A font, applied after the alignment as one tracked change. */
+  font?: SetFontInput;
   db: Db;
   /** A long-running review must not apply suggestions to a newer document. */
   expectedVersion?: { id: string; storagePath: string };
@@ -179,7 +183,7 @@ export async function applyTrackedEditsToDocument(params: {
     .maybeSingle();
   const author = profileAttributionName(authorProfile, "Mike");
 
-  const textEdits = edits.length || !params.alignment
+  const textEdits = edits.length || !(params.alignment || params.font)
     ? await applyTrackedEdits(current.bytes, edits, { author })
     : { bytes: current.bytes, changes: [], errors: [] };
   let editedBytes = textEdits.bytes;
@@ -196,6 +200,18 @@ export async function applyTrackedEditsToDocument(params: {
       });
     else if (!aligned.change)
       errors.push({ index: edits.length, reason: "Those paragraphs already have that alignment." });
+  }
+  if (params.font) {
+    const styled = await applyRunFont(editedBytes, params.font, { author });
+    editedBytes = styled.bytes;
+    if (styled.change) changes.push(styled.change);
+    if (styled.unmatched.length)
+      errors.push({
+        index: edits.length,
+        reason: `No single paragraph starts with: ${styled.unmatched.map((u) => JSON.stringify(u.slice(0, 60))).join(", ")}. Copy the opening words of each paragraph verbatim from read_document.`,
+      });
+    else if (!styled.change)
+      errors.push({ index: edits.length, reason: `That text is already in ${params.font.font}.` });
   }
 
   if (changes.length === 0) {

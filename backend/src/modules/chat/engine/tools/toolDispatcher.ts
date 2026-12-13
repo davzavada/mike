@@ -86,6 +86,7 @@ import { contentSha256, loadActiveVersion } from "../../../../lib/documentVersio
 import {
   type AlignParagraphsInput,
   type EditInput,
+  type SetFontInput,
 } from "../../../../lib/docxTrackedChanges";
 import {
   citationReminder,
@@ -1934,6 +1935,7 @@ export async function runToolCalls(
       const rawDocId = args.doc_id as string;
       const editsRaw = args.edits as unknown[] | undefined;
       const alignment = parseAlignmentArg(args.alignment);
+      const font = parseFontArg(args.font);
       const docId = resolveDocLabel(rawDocId, docStore, docIndex) ?? rawDocId;
       const docInfo = docStore.get(docId);
       const indexed = docIndex?.[docId];
@@ -1985,18 +1987,26 @@ export async function runToolCalls(
           tool_call_id: tc.id,
           content: JSON.stringify({ error: err }),
         });
-      } else if (alignment && "error" in alignment) {
-        emitEditError(docInfo.filename, indexed.document_id, alignment.error);
+      } else if (
+        (alignment && "error" in alignment) ||
+        (font && "error" in font)
+      ) {
+        const err =
+          alignment && "error" in alignment
+            ? alignment.error
+            : (font as { error: string }).error;
+        emitEditError(docInfo.filename, indexed.document_id, err);
         toolResults.push({
           role: "tool",
           tool_call_id: tc.id,
-          content: JSON.stringify({ error: alignment.error }),
+          content: JSON.stringify({ error: err }),
         });
       } else if (
         (!Array.isArray(editsRaw) || editsRaw.length === 0) &&
-        !alignment
+        !alignment &&
+        !font
       ) {
-        const err = "Give edits, alignment, or both.";
+        const err = "Give edits, alignment, font, or a combination.";
         emitEditError(docInfo.filename, indexed.document_id, err);
         toolResults.push({
           role: "tool",
@@ -2043,6 +2053,7 @@ export async function runToolCalls(
               userEmail: options.userEmail ?? null,
               edits,
               ...(alignment ? { alignment } : {}),
+              ...(font ? { font } : {}),
               db,
               // A draft already collapses every edit into one row.
               ...(editsAsDrafts
@@ -2710,6 +2721,39 @@ function parseAlignmentArg(
     };
   return {
     alignment: raw.value as AlignParagraphsInput["alignment"],
+    paragraphs,
+    ...(typeof raw.reason === "string" && raw.reason.trim()
+      ? { reason: raw.reason.trim() }
+      : {}),
+  };
+}
+
+/** edit_document's `font` argument, checked. */
+function parseFontArg(value: unknown): SetFontInput | { error: string } | null {
+  if (value == null) return null;
+  if (typeof value !== "object" || Array.isArray(value))
+    return { error: "font must be an object." };
+  const raw = value as Record<string, unknown>;
+  const name = typeof raw.name === "string" ? raw.name.trim() : "";
+  // A font name, not markup: Word's own names are letters, digits, spaces
+  // and a few marks.
+  if (!name || name.length > 64 || !/^[\p{L}\p{N} ._&+'-]+$/u.test(name))
+    return { error: "font.name must be a font name such as Times New Roman." };
+  const scope = raw.paragraphs;
+  let paragraphs: SetFontInput["paragraphs"];
+  if (scope === undefined || scope === "all") paragraphs = "all";
+  else if (
+    Array.isArray(scope) &&
+    scope.length > 0 &&
+    scope.every((p) => typeof p === "string" && p.trim().length > 0)
+  )
+    paragraphs = scope as string[];
+  else
+    return {
+      error: "font.paragraphs must be omitted or a non-empty list of paragraph openings.",
+    };
+  return {
+    font: name,
     paragraphs,
     ...(typeof raw.reason === "string" && raw.reason.trim()
       ? { reason: raw.reason.trim() }

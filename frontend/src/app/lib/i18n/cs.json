@@ -11,6 +11,7 @@
  ". For a formatting-preserving Word redline, provide the original DOCX in Assistant; if it is unavailable, Mike can create a text-reconstructed DOCX and will warn that formatting may differ.": ". Chcete-li revizi ve Wordu se zachovaným formátováním, poskytněte v Asistentovi původní DOCX. Pokud není k dispozici, Michal může vytvořit DOCX zrekonstruovaný z textu a upozorní, že se formátování může lišit.",
  ". Projects and workflows keep their contents, and the work stays private to its new owner.": ". Projekty a workflow si ponechají svůj obsah a práce zůstane soukromá pro nového vlastníka.",
  "1 file": "1 soubor",
+ "1 paragraph": "1 odstavec",
  "1 setting found": "Nalezeno 1 nastavení",
  "A CourtListener API token is required.": "Je vyžadován API token CourtListener.",
  "A book serif for answers, documents and headings.": "Knižní patkové písmo pro odpovědi, dokumenty a nadpisy.",
@@ -4104,6 +4105,11 @@
   "one": "{1} strana nemá textovou vrstvu (pravděpodobně jde o sken), takže ji asistent nemůže přečíst.",
   "few": "{1} strany nemají textovou vrstvu (pravděpodobně jde o sken), takže je asistent nemůže přečíst.",
   "other": "{1} stran nemá textovou vrstvu (pravděpodobně jde o sken), takže je asistent nemůže přečíst."
+ },
+ "{1} paragraphs": {
+  "one": "{1} odstavec",
+  "few": "{1} odstavce",
+  "other": "{1} odstavců"
  },
  "{1} pixels": {
   "one": "{1} pixel",

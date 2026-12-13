@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import JSZip from "jszip";
 import {
     applyParagraphAlignment,
+    applyRunFont,
     applyTrackedEdits,
     resolveTrackedChange,
 } from "../docxTrackedChanges";
@@ -110,5 +111,41 @@ describe("applyParagraphAlignment", () => {
         const result = await applyParagraphAlignment(bytes, { alignment: "justify", paragraphs: "body" });
         expect(result.change).toBeNull();
         expect(result.bytes).toBe(bytes);
+    });
+});
+
+describe("applyRunFont", () => {
+    const body =
+        `<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>` +
+        `<w:r><w:rPr><w:b/></w:rPr><w:t>Čl. I</w:t></w:r>${run(" text")}</w:p>` +
+        `<w:p><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/></w:rPr><w:t>Už je.</w:t></w:r></w:p>` +
+        `<w:tbl><w:tr><w:tc><w:p>${run("Podpis")}</w:p></w:tc></w:tr></w:tbl>`;
+
+    it("sets the font on runs and paragraph marks, tables included, as tracked changes", async () => {
+        const bytes = await makeDocx(body);
+        const result = await applyRunFont(bytes, { font: "Times New Roman", paragraphs: "all" });
+        const xml = await documentXml(result.bytes);
+        // Two runs and the mark of paragraph 1, the mark of paragraph 2, the run and mark in the table.
+        expect(result.change?.insId?.split(",")).toHaveLength(6);
+        expect(result.paragraphCount).toBe(3);
+        expect(result.change?.format).toEqual({ font: "Times New Roman", paragraphs: 3 });
+        expect(xml).toContain(
+            '<w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"></w:rFonts><w:b></w:b><w:rPrChange',
+        );
+        // The paragraph mark's rPr follows numPr.
+        expect(xml).toMatch(/<\/w:numPr><w:rPr><w:rFonts[^>]*><\/w:rFonts><w:rPrChange/);
+    });
+
+    it("rejecting restores the old run properties, accepting keeps the font", async () => {
+        const bytes = await makeDocx(body);
+        const styled = await applyRunFont(bytes, { font: "Times New Roman", paragraphs: "all" });
+        const ids = styled.change!.insId!.split(",");
+        const rejected = await documentXml((await resolveTrackedChange(styled.bytes, ids, "reject")).bytes);
+        expect(rejected).not.toContain("rPrChange");
+        expect(rejected.match(/Times New Roman/g)).toHaveLength(2); // the paragraph that already had it
+        expect(rejected).toContain("<w:rPr><w:b></w:b></w:rPr>");
+        const accepted = await documentXml((await resolveTrackedChange(styled.bytes, ids, "accept")).bytes);
+        expect(accepted).not.toContain("rPrChange");
+        expect(accepted).toContain('<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"></w:rFonts><w:b></w:b>');
     });
 });

@@ -70,8 +70,8 @@ export interface AppliedChange {
     contextBefore: string;
     contextAfter: string;
     reason?: string;
-    /** A formatting change: the alignment it set and on how many paragraphs. */
-    format?: { alignment: ParagraphAlignment; paragraphs: number };
+    /** A formatting change: the alignment or font it set, on how many paragraphs. */
+    format?: { alignment?: ParagraphAlignment; font?: string; paragraphs: number };
 }
 
 export interface EditError {
@@ -1299,6 +1299,182 @@ export async function applyParagraphAlignment(
 }
 
 // ---------------------------------------------------------------------------
+// Font as a tracked formatting change
+// ---------------------------------------------------------------------------
+
+export interface SetFontInput {
+    font: string;
+    /** "all": every paragraph, tables included. Otherwise paragraph openings. */
+    paragraphs: "all" | string[];
+    reason?: string;
+}
+
+/** Where w:rFonts goes in w:rPr: right after w:rStyle. */
+function withFont(kids: XNode[], font: string): XNode[] {
+    const without = kids.filter((k) => elName(k) !== "w:rFonts");
+    const rFonts = makeEl("w:rFonts", [], {
+        "w:ascii": font,
+        "w:hAnsi": font,
+        "w:eastAsia": font,
+        "w:cs": font,
+    });
+    const at = without[0] && elName(without[0]) === "w:rStyle" ? 1 : 0;
+    return [...without.slice(0, at), rFonts, ...without.slice(at)];
+}
+
+function fontOf(rPr: XNode | undefined): string | null {
+    const rFonts = rPr ? childNamed(rPr, "w:rFonts") : undefined;
+    if (!rFonts) return null;
+    const a = elAttrs(rFonts);
+    if (a["@_w:asciiTheme"] || a["@_w:hAnsiTheme"]) return null;
+    return a["@_w:ascii"] ?? a["@_w:hAnsi"] ?? null;
+}
+
+/**
+ * Set the font of paragraphs' runs, and of their paragraph marks (which list
+ * numbers take), as tracked formatting changes (w:rPrChange).
+ */
+export async function applyRunFont(
+    bytes: Buffer,
+    input: SetFontInput,
+    opts?: { author?: string },
+): Promise<AlignParagraphsResult> {
+    const author = opts?.author ?? "Mike";
+    const now = new Date().toISOString();
+    const font = input.font.trim();
+
+    const zip = await JSZip.loadAsync(bytes);
+    const docXmlFile = getZipEntry(zip, "word/document.xml");
+    if (!docXmlFile) throw new Error("document.xml missing from docx");
+    const tree = createParser().parse(await docXmlFile.async("string")) as XNode[];
+    const bodyChildren = findBody(tree);
+    if (!bodyChildren) throw new Error("w:body missing from document.xml");
+
+    const paragraphs: { node: XNode; text: string }[] = [];
+    const collect = (nodes: XNode[]) => {
+        for (const n of nodes) {
+            const name = elName(n);
+            if (name === "w:p") {
+                paragraphs.push({ node: n, text: flattenParagraph(elChildren(n)).paraText });
+            } else if (name === "w:tbl" || name === "w:tr" || name === "w:tc" || name === "w:sdt" || name === "w:sdtContent") {
+                collect(elChildren(n));
+            }
+        }
+    };
+    collect(bodyChildren);
+
+    const unmatched: string[] = [];
+    let chosen: XNode[];
+    if (input.paragraphs === "all") {
+        chosen = paragraphs.map((p) => p.node);
+    } else {
+        chosen = [];
+        for (const start of input.paragraphs) {
+            const needle = normalizeWs(start).norm.trim();
+            const hits = needle
+                ? paragraphs.filter((p) => normalizeWs(p.text).norm.trim().startsWith(needle))
+                : [];
+            if (hits.length !== 1) unmatched.push(start);
+            else chosen.push(hits[0].node);
+        }
+    }
+
+    let nextWId = maxTrackedId(tree) + 1;
+    const ids: string[] = [];
+    let paragraphCount = 0;
+
+    /** Give one run (or paragraph mark) the font; returns whether it changed. */
+    const setOn = (owner: XNode): boolean => {
+        let rPr = childNamed(owner, "w:rPr");
+        if (fontOf(rPr) === font) return false;
+        if (!rPr) {
+            rPr = makeEl("w:rPr", []);
+            const kids = elChildren(owner);
+            // A paragraph mark's w:rPr follows the other paragraph properties,
+            // before a section break or a property change.
+            if (elName(owner) === "w:pPr") {
+                const at = kids.findIndex((k) => {
+                    const name = elName(k);
+                    return name === "w:sectPr" || name === "w:pPrChange";
+                });
+                setChildren(owner, at < 0 ? [...kids, rPr] : [...kids.slice(0, at), rPr, ...kids.slice(at)]);
+            } else {
+                setChildren(owner, [rPr, ...kids]);
+            }
+        }
+        const kids = elChildren(rPr);
+        const existing = kids.find((k) => elName(k) === "w:rPrChange");
+        const plain = kids.filter((k) => elName(k) !== "w:rPrChange");
+        const next = withFont(plain, font);
+        // A run already carrying a property change keeps it: it records the
+        // properties before any of the tracked changes.
+        if (existing) {
+            next.push(existing);
+        } else {
+            const id = String(nextWId++);
+            ids.push(id);
+            next.push(
+                makeEl("w:rPrChange", [makeEl("w:rPr", plain.map(cloneNode))], {
+                    "w:id": id,
+                    "w:author": author,
+                    "w:date": now,
+                }),
+            );
+        }
+        setChildren(rPr, next);
+        return true;
+    };
+
+    const runsIn = (nodes: XNode[], out: XNode[]) => {
+        for (const n of nodes) {
+            const name = elName(n);
+            if (name === "w:r") out.push(n);
+            else if (name && name !== "w:pPr") runsIn(elChildren(n), out);
+        }
+        return out;
+    };
+
+    for (const p of chosen) {
+        let changed = false;
+        for (const run of runsIn(elChildren(p), [])) {
+            const hasText = elChildren(run).some((k) => {
+                const name = elName(k);
+                return name === "w:t" || name === "w:delText" || name === "w:tab";
+            });
+            if (hasText && setOn(run)) changed = true;
+        }
+        let pPr = childNamed(p, "w:pPr");
+        if (!pPr) {
+            pPr = makeEl("w:pPr", []);
+            setChildren(p, [pPr, ...elChildren(p)]);
+        }
+        if (setOn(pPr)) changed = true;
+        if (changed) paragraphCount++;
+    }
+
+    if (!ids.length) {
+        return { bytes, change: null, paragraphCount: 0, unmatched };
+    }
+    setZipEntry(zip, "word/document.xml", ensureXmlDeclaration(createBuilder().build(tree)));
+    const out = await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+    return {
+        bytes: out,
+        change: {
+            id: `mike-font-${Date.now()}`,
+            insId: ids.join(","),
+            deletedText: "",
+            insertedText: "",
+            contextBefore: "",
+            contextAfter: "",
+            reason: input.reason,
+            format: { font, paragraphs: paragraphCount },
+        },
+        paragraphCount,
+        unmatched,
+    };
+}
+
+// ---------------------------------------------------------------------------
 // Resolve a single tracked change (Accept or Reject)
 // ---------------------------------------------------------------------------
 
@@ -1328,6 +1504,25 @@ function resolveInTree(
             if (kids.length) {
                 const newKids = rewrite(kids);
                 if (newKids !== kids) setChildren(n, newKids);
+            }
+
+            if (name === "w:rPr") {
+                const kids = elChildren(n);
+                const change = kids.find(
+                    (k) =>
+                        elName(k) === "w:rPrChange" &&
+                        ids.has(String(elAttrs(k)["@_w:id"] ?? "")),
+                );
+                if (change) {
+                    touched = true;
+                    const recorded = elChildren(change).find((k) => elName(k) === "w:rPr");
+                    setChildren(
+                        n,
+                        mode === "accept"
+                            ? kids.filter((k) => k !== change)
+                            : recorded ? elChildren(recorded) : [],
+                    );
+                }
             }
 
             if (name === "w:pPr") {

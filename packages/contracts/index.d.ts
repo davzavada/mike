@@ -241,11 +241,13 @@ export type EditAnnotation = {
   context_after: string;
   reason?: string;
   /**
-   * A formatting change, with no text changed: the paragraphs it aligned.
+   * A formatting change, with no text changed: the alignment or font it set
+   * and on how many paragraphs.
    * Its w:ids are comma-separated in ins_w_id.
    */
   format?: {
-    alignment: "justify" | "left" | "center" | "right";
+    alignment?: "justify" | "left" | "center" | "right";
+    font?: string;
     paragraphs: number;
   };
   status: "pending" | "accepted" | "rejected";
