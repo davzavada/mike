@@ -296,6 +296,49 @@ export function DocCreatedBlock({
     );
 }
 
+/** A project document the assistant renamed: the old name, then the new one. */
+export function DocRenamedBlock({
+    oldFilename,
+    filename,
+    showConnector,
+    onClick,
+}: {
+    oldFilename: string;
+    filename: string;
+    showConnector?: boolean;
+    onClick?: () => void;
+}) {
+    const name = (
+        <>
+            <FileTypeIcon fileType={filename} className="h-3.5 w-3.5 shrink-0" />
+            <span className="min-w-0 break-words">{displayFilename(filename)}</span>
+        </>
+    );
+    return (
+        <EventBlock showConnector={showConnector} dotColor="green">
+            <div className="flex min-w-0 flex-col gap-0.5">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+                    <EventLabel className="shrink-0">Renamed</EventLabel>
+                    <span className="min-w-0 break-words text-gray-500 line-through">
+                        {displayFilename(oldFilename)}
+                    </span>
+                </div>
+                {onClick ? (
+                    <button
+                        type="button"
+                        onClick={onClick}
+                        className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-sm text-left transition-colors hover:text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+                    >
+                        {name}
+                    </button>
+                ) : (
+                    <span className="flex min-w-0 items-center gap-1.5">{name}</span>
+                )}
+            </div>
+        </EventBlock>
+    );
+}
+
 export function DocReplicatedBlock({
     filename,
     count,

@@ -19,7 +19,11 @@ import {
 } from "../../../../lib/integrations/googleWorkspace";
 import { diagnosticErrorTags } from "../../../../lib/observability/sentryPrivacy";
 import { documentSearchFailure } from "./documentSearchErrors";
-import { findDocumentText, createDocumentVersions } from "../../../documents/documents.service";
+import {
+  findDocumentText,
+  createDocumentVersions,
+  renameDocument,
+} from "../../../documents/documents.service";
 import {
   getCourtlistenerCases,
   searchCourtlistenerCaseLaw,
@@ -446,6 +450,7 @@ export async function runToolCalls(
     workflowsApplied,
     docsEdited,
     askInputsEvents,
+    docsRenamed,
     textCardEvents,
     courtlistenerEvents,
     caseCitationEvents,
@@ -2135,6 +2140,54 @@ export async function runToolCalls(
               error: result.error,
             }),
           });
+        }
+      }
+    } else if (tc.function.name === "rename_document" && docIndex) {
+      const rawDocId = typeof args.doc_id === "string" ? args.doc_id : "";
+      const label = resolveDocLabel(rawDocId, docStore, docIndex) ?? rawDocId;
+      const info = docStore.get(label);
+      const indexed = docIndex[label];
+      const respond = (content: Record<string, unknown>) =>
+        toolResults.push({
+          role: "tool",
+          tool_call_id: tc.id,
+          content: JSON.stringify(content),
+        });
+      if (!projectId) {
+        respond({ ok: false, error: "Renaming is only available in a project chat." });
+      } else if (!info || !indexed) {
+        respond({ ok: false, error: `Document '${rawDocId}' is not available in this chat.` });
+      } else {
+        try {
+          // The documents module checks the caller may organize the
+          // project's documents and that the document is not locked.
+          const result = await renameDocument(db, {
+            userId,
+            userEmail: options.userEmail ?? undefined,
+            documentId: indexed.document_id,
+            scope: { kind: "project", projectId },
+            filename: args.new_filename,
+          });
+          if (!result.ok) {
+            if (result.kind === "error") throw result.error;
+            respond({ ok: false, error: result.detail });
+          } else {
+            const filename = String(result.data.filename);
+            const renamed = {
+              document_id: indexed.document_id,
+              old_filename: info.filename,
+              filename,
+            };
+            // Later calls in this turn see the new name.
+            info.filename = filename;
+            indexed.filename = filename;
+            docsRenamed?.push(renamed);
+            write(`data: ${JSON.stringify({ type: "doc_renamed", ...renamed })}\n\n`);
+            respond({ ok: true, filename });
+          }
+        } catch (e) {
+          console.error("[rename-document] failed", reportToolFailure(e));
+          respond({ ok: false, error: "rename_document failed" });
         }
       }
     } else if (tc.function.name === "save_as_pdf" && docIndex) {

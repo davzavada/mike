@@ -885,6 +885,9 @@ export async function runLLMStream(params: {
         copies: r.copies,
       });
     }
+    for (const r of completed.docsRenamed ?? []) {
+      events.push({ type: "doc_renamed", ...r });
+    }
     for (const wf of completed.workflowsApplied) {
       events.push({
         type: "workflow_applied",

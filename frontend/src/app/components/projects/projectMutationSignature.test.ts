@@ -18,4 +18,9 @@ describe("project mutation tracking", () => {
         expect(signature([done, done])).toBe("created:a::A");
         expect(signature([])).toBe("");
     });
+    it("reloads the project's documents after the assistant renames one", () => {
+        const signature = createProjectMutationSignature();
+        const renamed = {role: "assistant", events: [{type: "doc_renamed", document_id: "a", old_filename: "message_1.eml", filename: "Unicare.eml"}]} as Message;
+        expect(signature([renamed])).toBe("renamed:a:Unicare.eml");
+    });
 });

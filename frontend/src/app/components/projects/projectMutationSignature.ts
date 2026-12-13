@@ -15,6 +15,7 @@ export function createProjectMutationSignature() {
                 if ("isStreaming" in event && event.isStreaming) continue;
                 if (event.type === "doc_created" && event.document_id) part.push(`created:${event.document_id}:${event.version_id ?? ""}:${event.filename}`);
                 else if (event.type === "doc_replicated") for (const copy of event.copies ?? []) part.push(`replicated:${copy.document_id}:${copy.version_id}:${copy.new_filename}`);
+                else if (event.type === "doc_renamed") part.push(`renamed:${event.document_id}:${event.filename}`);
                 else if (event.type === "doc_edited") part.push(`edited:${event.document_id}:${event.version_id ?? ""}:${event.version_number ?? ""}`);
             }
             cache.set(message, part);

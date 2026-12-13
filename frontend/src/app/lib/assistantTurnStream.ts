@@ -992,6 +992,23 @@ export async function consumeAssistantTurnStream(
           continue;
         }
 
+        if (data.type === "doc_renamed") {
+          if (
+            typeof data.document_id === "string" &&
+            typeof data.old_filename === "string" &&
+            typeof data.filename === "string"
+          ) {
+            pushEvent({
+              type: "doc_renamed",
+              document_id: data.document_id,
+              old_filename: data.old_filename,
+              filename: data.filename,
+            });
+            pushThinkingPlaceholder();
+          }
+          continue;
+        }
+
         if (data.type === "citations_recorded_start") {
           pushEvent(recordingCitationsEvent());
           continue;
