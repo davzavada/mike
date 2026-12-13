@@ -12,6 +12,7 @@
 // its ordering is delicate. Only the NON-streaming logic and the pre-stream
 // DB preparation live here. `prepareChatStream` returns the prepared data the
 // route needs to run the stream; it does not stream.
+import { loadOpenDraftDocumentIds } from "../../lib/documentVersions";
 import { AppError } from "../../lib/appError";
 import { getActiveAssistantTurn } from "../../lib/assistantTurnRuns";
 import { reportError } from "../../lib/observability/sentry";
@@ -498,9 +499,14 @@ export async function prepareChatStream(
         for (const source of approvedSources) {
             registerExternalSource(source, docIndex, docStore);
         }
+        const openDrafts = await loadOpenDraftDocumentIds(
+            Object.values(docIndex).map((info) => info.document_id),
+            db,
+        );
         const docAvailability = Object.entries(docIndex).map(([doc_id, info]) => ({
             doc_id,
             filename: info.filename,
+            open_draft: openDrafts.has(info.document_id),
         }));
         // Generate the nonce before enriching prior events so document filenames
         // and workflow titles replayed from earlier turns are fenced as well.

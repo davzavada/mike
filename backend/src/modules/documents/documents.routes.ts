@@ -34,6 +34,7 @@ import {
     getEmailLinks,
     getDraft,
     replaceWithDraft,
+    overwriteWithDraft,
     saveDraftAsNew,
     discardDraft,
     setDocumentLock,
@@ -500,6 +501,19 @@ documentsRouter.post(
     asyncRoute(async (req, res) => {
         setOperation("documents.draft");
         const result = await replaceWithDraft(createServerSupabase(), draftActor(req, res));
+        if (!result.ok) return void sendServiceFailure(res, result);
+        res.json(result.data);
+    }),
+);
+
+// POST /single-documents/:documentId/drafts/:versionId/overwrite
+// Writes the draft over the current version: no new version in the history.
+documentsRouter.post(
+    "/:documentId/drafts/:versionId/overwrite",
+    requireAuth,
+    asyncRoute(async (req, res) => {
+        setOperation("documents.draft");
+        const result = await overwriteWithDraft(createServerSupabase(), draftActor(req, res));
         if (!result.ok) return void sendServiceFailure(res, result);
         res.json(result.data);
     }),

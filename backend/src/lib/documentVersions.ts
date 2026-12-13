@@ -129,6 +129,32 @@ export async function loadActiveVersion(
 }
 
 /**
+ * Which of these documents have an open assistant draft. A failed lookup
+ * answers none: the mark only helps the model, nothing depends on it.
+ */
+export async function loadOpenDraftDocumentIds(
+    documentIds: Iterable<string | null | undefined>,
+    db: Supa,
+): Promise<Set<string>> {
+    try {
+        const rows = await selectInBatches<{ document_id: string }>(
+            "open drafts",
+            documentIds,
+            (batch) =>
+                db
+                    .from("document_versions")
+                    .select("document_id")
+                    .in("document_id", batch)
+                    .eq("is_draft", true)
+                    .is("deleted_at", null),
+        );
+        return new Set(rows.map((row) => row.document_id));
+    } catch {
+        return new Set();
+    }
+}
+
+/**
  * The document's open assistant draft, if one exists: a version row the chat
  * assistant wrote that is not the document's content until the user saves
  * it. At most one is open per document (a partial unique index).

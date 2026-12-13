@@ -230,6 +230,12 @@ export interface EditAnnotation {
   context_before?: string;
   context_after?: string;
   reason?: string;
+  /** A formatting change: the alignment or font it set, on how many paragraphs. */
+  format?: {
+    alignment?: "justify" | "left" | "center" | "right";
+    font?: string;
+    paragraphs: number;
+  };
   status: "pending" | "accepted" | "rejected";
 }
 

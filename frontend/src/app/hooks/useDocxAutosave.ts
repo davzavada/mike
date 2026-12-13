@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { listDocumentVersions, replaceDocumentVersionFile, uploadDocumentVersion } from "@/app/lib/mikeApi";
+import { getAssistantDraft, listDocumentVersions, replaceDocumentVersionFile, uploadDocumentVersion } from "@/app/lib/mikeApi";
 import { docxEditSession, startDocxEditSession } from "@/app/lib/docxEditSession";
 import { userFacingApiError } from "@/app/lib/userFacingError";
 import { UploadBatchError } from "@mike/client";
@@ -9,6 +9,15 @@ import { invalidateDocxBytes } from "./useFetchDocxBytes";
 
 export const DOCX_AUTOSAVE_DELAY = 1500;
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/** Whether the version is an assistant draft the user has not saved yet. */
+async function isOpenAssistantDraft(documentId: string, versionId: string): Promise<boolean> {
+    try {
+        return (await getAssistantDraft(documentId, versionId)).state === "draft";
+    } catch {
+        return false;
+    }
+}
 
 async function sha256(bytes: ArrayBuffer) {
     const digest = await crypto.subtle.digest("SHA-256", bytes);
@@ -75,6 +84,11 @@ export function useDocxAutosave(options: Options) {
                             ?? (await listDocumentVersions(current.documentId)).current_version_id;
                         if (!base) throw new Error("Missing document version");
                         if (docxEditSession(current.documentId)?.version === base) {
+                            targetVersion.current = base;
+                        } else if (current.versionId && await isOpenAssistantDraft(current.documentId, base)) {
+                            // An assistant draft is edited in place: the user's
+                            // edits and the assistant's later ones share the draft,
+                            // which the user saves when it is done.
                             targetVersion.current = base;
                         } else {
                             // The first edit is saved as a new version, so the file as it

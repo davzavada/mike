@@ -805,8 +805,20 @@ export function parseOptionalDocumentContext(
 
 const DOCUMENT_LIST_HEADING = "\n\n---\nAVAILABLE DOCUMENTS:\n";
 
+export const OPEN_DRAFT_MARK = "[open draft]";
+
+export const OPEN_DRAFT_PROMPT = `Documents marked ${OPEN_DRAFT_MARK} have an open draft: the tracked changes you proposed with edit_document, not yet saved by the user. The user can open the draft beside the chat and edit it there; their own edits are saved into the same draft. When the user asks for further changes while a draft is open ("this draft", "tenhle koncept", "also change …", "add …"), call edit_document on that document: read_document returns the draft as it is now, including the user's own edits, and your new tracked changes are added to the same draft. Do not generate a new document for it, and do not ask which document they mean when only one document has an open draft.`;
+
+type DocumentListEntry = {
+  doc_id: string;
+  filename: string;
+  folder_path?: string;
+  /** The document has an open assistant draft. */
+  open_draft?: boolean;
+};
+
 function documentListPrompt(
-  docs: { doc_id: string; filename: string; folder_path?: string }[],
+  docs: DocumentListEntry[],
   nonce?: string,
 ): string {
   if (!docs.length) return "";
@@ -818,8 +830,10 @@ function documentListPrompt(
       ? `${doc.folder_path} / ${doc.filename}`
       : doc.filename;
     const label = spotlightFilename(rawLabel, nonce);
-    section += `- ${doc.doc_id}: ${label}\n`;
+    const mark = doc.open_draft ? ` ${OPEN_DRAFT_MARK}` : "";
+    section += `- ${doc.doc_id}: ${label}${mark}\n`;
   }
+  if (docs.some((doc) => doc.open_draft)) section += `\n${OPEN_DRAFT_PROMPT}\n`;
   section +=
     "\nYou do NOT retain document content between conversation turns. You MUST call read_document (or fetch_documents) once at the start of every response that involves a document's content, even if you have read it in a previous turn. Within the same response, do not call read_document or fetch_documents again for a document/version that has already been read; use the prior tool result, find_in_document for targeted checks, or proceed to the next required tool. Failure to read once per turn will result in hallucinated or stale content.\n---\n";
   return section;
@@ -840,11 +854,7 @@ export function withDocumentList(
 
 export function buildMessages(
   messages: ChatMessage[],
-  docAvailability: {
-    doc_id: string;
-    filename: string;
-    folder_path?: string;
-  }[],
+  docAvailability: DocumentListEntry[],
   systemPromptExtra?: string,
   docIndex?: DocIndex,
   includeResearchTools = true,

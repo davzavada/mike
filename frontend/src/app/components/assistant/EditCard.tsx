@@ -7,6 +7,20 @@ import type { EditAnnotation } from "../shared/types";
 import { RESPONSE_GLASS_SURFACE } from "./message/messageStyles";
 import { docxRevisionElements } from "../shared/views/docxRevisionElements";
 
+const ALIGNMENT_NAMES: Record<NonNullable<NonNullable<EditAnnotation["format"]>["alignment"]>, string> = {
+    justify: "Justified",
+    left: "Left-aligned",
+    center: "Centered",
+    right: "Right-aligned",
+};
+
+/** "Justified: 42 paragraphs", one text so the dictionary can translate it. */
+export function formatChangeLabel(format: NonNullable<EditAnnotation["format"]>): string {
+    const count = format.paragraphs === 1 ? "1 paragraph" : `${format.paragraphs} paragraphs`;
+    if (format.alignment) return `${ALIGNMENT_NAMES[format.alignment]}: ${count}`;
+    return count;
+}
+
 /**
  * Ephemeral DOM mutation so the tracked change visually resolves the
  * instant the user clicks Accept/Reject, instead of waiting for the
@@ -229,8 +243,20 @@ export function EditCard({
 
     return (
         <EditCardUI
-            originalText={annotation.deleted_text}
-            replacementText={annotation.inserted_text}
+            originalText={annotation.format ? undefined : annotation.deleted_text}
+            replacementText={annotation.format ? undefined : annotation.inserted_text}
+            previewContent={
+                annotation.format ? (
+                    <span className="flex flex-col text-gray-700">
+                        {annotation.format.font && (
+                            <span translate="no" className="font-medium">
+                                {annotation.format.font}
+                            </span>
+                        )}
+                        <span>{formatChangeLabel(annotation.format)}</span>
+                    </span>
+                ) : undefined
+            }
             reason={annotation.reason}
             changeNumber={changeNumber}
             status={status}

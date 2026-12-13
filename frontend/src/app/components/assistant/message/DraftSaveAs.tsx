@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, Download, FilePlus2 } from "lucide-react";
+import { Download, FilePlus2, History, Replace } from "lucide-react";
 import {
     Dropdown,
     DropdownContent,
@@ -12,6 +12,7 @@ import {
 } from "@mike/ui";
 import {
     getAssistantDraft,
+    overwriteWithAssistantDraft,
     replaceWithAssistantDraft,
     saveAssistantDraftAsNew,
     type AssistantDraft,
@@ -23,7 +24,8 @@ export type DraftState = AssistantDraft["state"];
 /** What the card says under the file name for each state of the draft. */
 export const DRAFT_STATE_LABELS: Record<DraftState, string> = {
     draft: "Draft",
-    replaced: "Saved over the original",
+    replaced: "Saved as a new version",
+    overwritten: "Saved over the original",
     saved_as_new: "Saved as a new document",
     discarded: "Draft discarded",
 };
@@ -58,6 +60,14 @@ export function useAssistantDraft(
     return [state, setState] as const;
 }
 
+type SaveKind = "new" | "version" | "overwrite";
+
+const SAVE_ACTIONS: Record<SaveKind, string> = {
+    new: "save the draft as a new document",
+    version: "save the draft as a new version",
+    overwrite: "save the draft over the original",
+};
+
 /**
  * "Save as" for an assistant's draft of a document: save it over the
  * original, save it as a new document beside it, or download it.
@@ -76,23 +86,21 @@ export function DraftSaveAsMenu({
     /** The draft was saved; `newDocumentId` when saved as a new document. */
     onSaved: (state: DraftState, newDocumentId: string | null) => void;
 }) {
-    const [busy, setBusy] = useState<"replace" | "new" | null>(null);
-
-    const save = async (kind: "replace" | "new") => {
+    const [busy, setBusy] = useState<SaveKind | null>(null);
+    const save = async (kind: SaveKind) => {
         if (busy) return;
         setBusy(kind);
         try {
             const result =
-                kind === "replace"
+                kind === "version"
                     ? await replaceWithAssistantDraft(documentId, versionId)
-                    : await saveAssistantDraftAsNew(documentId, versionId);
+                    : kind === "overwrite"
+                      ? await overwriteWithAssistantDraft(documentId, versionId)
+                      : await saveAssistantDraftAsNew(documentId, versionId);
             onSaved(result.state, result.new_document_id ?? null);
         } catch (error) {
             notifyError(error, {
-                action:
-                    kind === "replace"
-                        ? "save the draft over the original"
-                        : "save the draft as a new document",
+                action: SAVE_ACTIONS[kind],
                 onRetry: () => void save(kind),
             });
         } finally {
@@ -114,24 +122,33 @@ export function DraftSaveAsMenu({
                 </PillButtonUI>
             </DropdownTrigger>
             <DropdownContent align="end" className="w-72">
-                <DropdownItem onSelect={() => void save("replace")}>
-                    <ArrowLeftRight className="h-3.5 w-3.5 shrink-0 self-start mt-0.5" />
-                    <span className="flex min-w-0 flex-col">
-                        <span>Replace</span>
-                        <span
-                            className="break-words text-xs text-gray-500"
-                            title={filename}
-                        >
-                            {filename}
-                        </span>
-                    </span>
-                </DropdownItem>
                 <DropdownItem onSelect={() => void save("new")}>
                     <FilePlus2 className="h-3.5 w-3.5 shrink-0 self-start mt-0.5" />
                     <span className="flex min-w-0 flex-col">
                         <span>New document</span>
                         <span className="text-xs text-gray-500">
                             Next to the original
+                        </span>
+                    </span>
+                </DropdownItem>
+                <DropdownItem onSelect={() => void save("version")}>
+                    <History className="h-3.5 w-3.5 shrink-0 self-start mt-0.5" />
+                    <span className="flex min-w-0 flex-col">
+                        <span>New version</span>
+                        <span className="text-xs text-gray-500">
+                            The current version stays in the history
+                        </span>
+                    </span>
+                </DropdownItem>
+                <DropdownItem onSelect={() => void save("overwrite")}>
+                    <Replace className="h-3.5 w-3.5 shrink-0 self-start mt-0.5" />
+                    <span className="flex min-w-0 flex-col">
+                        <span>Replace</span>
+                        <span
+                            className="break-words text-xs text-gray-500"
+                            title={filename}
+                        >
+                            {`Overwrites the current version of ${filename}`}
                         </span>
                     </span>
                 </DropdownItem>
@@ -142,7 +159,7 @@ export function DraftSaveAsMenu({
                 </DropdownItem>
                 <DropdownSeparator />
                 <p className="px-2 py-1.5 text-xs text-gray-500">
-                    The original stays unchanged until you replace it.
+                    The original stays unchanged until you save the draft.
                 </p>
             </DropdownContent>
         </Dropdown>

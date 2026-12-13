@@ -11,7 +11,14 @@
 import crypto from "node:crypto";
 import type { EditAnnotation } from "@mike/contracts";
 import { can, ensureDocAccess } from "../../lib/access";
-import { applyTrackedEdits, type EditInput } from "../../lib/docxTrackedChanges";
+import {
+  applyParagraphAlignment,
+  applyRunFont,
+  applyTrackedEdits,
+  type AlignParagraphsInput,
+  type SetFontInput,
+  type EditInput,
+} from "../../lib/docxTrackedChanges";
 import {
   contentSha256,
   loadActiveVersion,
@@ -58,6 +65,10 @@ export async function applyTrackedEditsToDocument(params: {
    */
   userEmail?: string | null;
   edits: EditInput[];
+  /** Paragraph alignment, applied after the text edits as one tracked change. */
+  alignment?: AlignParagraphsInput;
+  /** A font, applied after the alignment as one tracked change. */
+  font?: SetFontInput;
   db: Db;
   /** A long-running review must not apply suggestions to a newer document. */
   expectedVersion?: { id: string; storagePath: string };
@@ -172,11 +183,36 @@ export async function applyTrackedEditsToDocument(params: {
     .maybeSingle();
   const author = profileAttributionName(authorProfile, "Mike");
 
-  const {
-    bytes: editedBytes,
-    changes,
-    errors,
-  } = await applyTrackedEdits(current.bytes, edits, { author });
+  const textEdits = edits.length || !(params.alignment || params.font)
+    ? await applyTrackedEdits(current.bytes, edits, { author })
+    : { bytes: current.bytes, changes: [], errors: [] };
+  let editedBytes = textEdits.bytes;
+  const changes = [...textEdits.changes];
+  const errors = [...textEdits.errors];
+  if (params.alignment) {
+    const aligned = await applyParagraphAlignment(editedBytes, params.alignment, { author });
+    editedBytes = aligned.bytes;
+    if (aligned.change) changes.push(aligned.change);
+    if (aligned.unmatched.length)
+      errors.push({
+        index: edits.length,
+        reason: `No single paragraph starts with: ${aligned.unmatched.map((u) => JSON.stringify(u.slice(0, 60))).join(", ")}. Copy the opening words of each paragraph verbatim from read_document.`,
+      });
+    else if (!aligned.change)
+      errors.push({ index: edits.length, reason: "Those paragraphs already have that alignment." });
+  }
+  if (params.font) {
+    const styled = await applyRunFont(editedBytes, params.font, { author });
+    editedBytes = styled.bytes;
+    if (styled.change) changes.push(styled.change);
+    if (styled.unmatched.length)
+      errors.push({
+        index: edits.length,
+        reason: `No single paragraph starts with: ${styled.unmatched.map((u) => JSON.stringify(u.slice(0, 60))).join(", ")}. Copy the opening words of each paragraph verbatim from read_document.`,
+      });
+    else if (!styled.change)
+      errors.push({ index: edits.length, reason: `That text is already in ${params.font.font}.` });
+  }
 
   if (changes.length === 0) {
     return {
@@ -347,6 +383,7 @@ export async function applyTrackedEditsToDocument(params: {
         context_before: r.context_before ?? "",
         context_after: r.context_after ?? "",
         reason: src?.reason,
+        ...(src?.format ? { format: src.format } : {}),
         status: "pending",
         ...(asDraft ? { draft: true } : {}),
       };

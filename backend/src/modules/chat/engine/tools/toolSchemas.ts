@@ -602,7 +602,7 @@ export const TOOLS = [
     function: {
       name: "edit_document",
       description:
-        "Propose edits to a user-attached .docx as tracked changes. Each edit is a precise, minimal substitution of specific words/characters, NOT a whole-line or paragraph replacement; to remove a clause or section, delete its text (replace with an empty string), and to rewrite a passage, replace only the sentences that change. Use this for every revision of an existing .docx, including one you generated earlier in the chat and broad changes such as simplifying or shortening: the edits go into a draft the user then keeps as the document, saves as a new document, or downloads. Use read_document first unless this same document/version has already been read in the current response. Anchor each edit with short before/after context so it can be located unambiguously. Returns per-edit annotations the UI will render as Accept/Reject cards and a download link to the edited document.",
+        "Propose edits to a user-attached .docx as tracked changes: text substitutions in `edits`, paragraph alignment (for example justify, \"zarovnat do bloku\") in `alignment`, the font in `font`, or any combination. Each edit is a precise, minimal substitution of specific words/characters, NOT a whole-line or paragraph replacement; to remove a clause or section, delete its text (replace with an empty string), and to rewrite a passage, replace only the sentences that change. Use this for every revision of an existing .docx, including one you generated earlier in the chat and broad changes such as simplifying or shortening: the edits go into a draft the user then keeps as the document, saves as a new document, or downloads. Use read_document first unless this same document/version has already been read in the current response. Anchor each edit with short before/after context so it can be located unambiguously. Returns per-edit annotations the UI will render as Accept/Reject cards and a download link to the edited document.",
       parameters: {
         type: "object",
         properties: {
@@ -644,8 +644,53 @@ export const TOOLS = [
               required: ["find", "replace", "context_before", "context_after"],
             },
           },
+          alignment: {
+            type: "object",
+            description:
+              "Change paragraph alignment as one tracked formatting change the user can accept or reject. Use it whenever the user asks to align, justify (\"do bloku\"), center or left-align text; never say alignment cannot be changed.",
+            properties: {
+              value: {
+                type: "string",
+                enum: ["justify", "left", "center", "right"],
+                description: "justify = zarovnat do bloku.",
+              },
+              paragraphs: {
+                type: "array",
+                items: { type: "string" },
+                description:
+                  "Omit to align the whole body: every paragraph with text outside tables that is not centered or right-aligned now, so titles and centered headings keep their alignment. Otherwise the opening words of each paragraph to align, copied verbatim from read_document.",
+              },
+              reason: {
+                type: "string",
+                description: "Short explanation shown to the user on the card.",
+              },
+            },
+            required: ["value"],
+          },
+          font: {
+            type: "object",
+            description:
+              "Change the font (typeface) as one tracked formatting change the user can accept or reject, list numbers included. Use it whenever the user asks for another font (\"v Times New Roman\", \"změň písmo\"); never say the font cannot be changed.",
+            properties: {
+              name: {
+                type: "string",
+                description: "The font's name as Word spells it, e.g. Times New Roman, Calibri, Arial.",
+              },
+              paragraphs: {
+                type: "array",
+                items: { type: "string" },
+                description:
+                  "Omit to change the whole document body, tables included. Otherwise the opening words of each paragraph to change, copied verbatim from read_document.",
+              },
+              reason: {
+                type: "string",
+                description: "Short explanation shown to the user on the card.",
+              },
+            },
+            required: ["name"],
+          },
         },
-        required: ["doc_id", "edits"],
+        required: ["doc_id"],
       },
     },
   },

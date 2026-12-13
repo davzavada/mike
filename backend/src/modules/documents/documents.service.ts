@@ -52,6 +52,7 @@ export {
 export {
     getDraft,
     replaceWithDraft,
+    overwriteWithDraft,
     saveDraftAsNew,
     discardDraft,
 } from "./documents.drafts";
