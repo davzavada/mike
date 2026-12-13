@@ -1048,6 +1048,7 @@ const COMPLETES_TEXTLESS_TURN = {
   doc_replicated: true,
   workflow_applied: true,
   doc_edited: true,
+  doc_renamed: true,
   case_citation: false,
   courtlistener_search_case_law: false,
   courtlistener_get_cases: false,

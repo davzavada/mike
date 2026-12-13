@@ -27,6 +27,7 @@ export const DOCUMENT_MUTATING_TOOL_NAMES: ReadonlySet<string> = new Set([
   "generate_docx",
   "generate_excel",
   "generate_ppt",
+  "rename_document",
 ]);
 
 /** Read a tool schema's function name, whatever shape the entry arrived in. */
@@ -49,6 +50,30 @@ export function withoutDocumentMutatingTools<T>(tools: T[]): T[] {
 }
 
 export const PROJECT_EXTRA_TOOLS = [
+  {
+    type: "function",
+    function: {
+      name: "rename_document",
+      description:
+        "Rename a document in this project. Only its name changes: the content, versions and history stay. " +
+        "Use it whenever the user asks to rename a file, instead of copying the file under a new name. " +
+        "Keep the extension; one is added from the current name if you leave it out.",
+      parameters: {
+        type: "object",
+        properties: {
+          doc_id: {
+            type: "string",
+            description: "The document to rename (e.g. 'doc-0').",
+          },
+          new_filename: {
+            type: "string",
+            description: "The new name, e.g. 'Unicare – návrh smlouvy (listopad 2026).eml'.",
+          },
+        },
+        required: ["doc_id", "new_filename"],
+      },
+    },
+  },
   {
     type: "function",
     function: {

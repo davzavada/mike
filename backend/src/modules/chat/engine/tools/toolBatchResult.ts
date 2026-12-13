@@ -41,6 +41,8 @@ export type ToolCallBatchResult = {
   courtlistenerEvents: CourtlistenerToolEvent[];
   caseCitationEvents: CaseCitationEvent[];
   mcpEvents: McpToolEvent[];
+  /** Optional: a dispatcher stand-in in tests may leave it out. */
+  docsRenamed?: { document_id: string; old_filename: string; filename: string }[];
   /**
    * The request-scoped source each connector result registered, by tool call
    * id (see tools/externalSources.ts). A recorder that persists tool results
@@ -65,6 +67,7 @@ export function emptyToolCallBatchResult(): ToolCallBatchResult {
     courtlistenerEvents: [],
     caseCitationEvents: [],
     mcpEvents: [],
+    docsRenamed: [],
     externalSourceHandles: new Map(),
   };
 }

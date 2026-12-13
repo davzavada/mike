@@ -47,6 +47,7 @@ import {
     DocDownloadBlock,
     DocEditBlock,
     DocFindBlock,
+    DocRenamedBlock,
     DocReadBlock,
     DocReplicatedBlock,
     EventBlock,
@@ -537,6 +538,27 @@ function AssistantMessageImpl({
             return <WebReadBlock key={globalIdx} event={event}
                 isStreaming={event.isStreaming} interrupted={!!event.interrupted}
                 showConnector={showConnector} />;
+        }
+        if (event.type === "doc_renamed") {
+            return (
+                <DocRenamedBlock
+                    key={globalIdx}
+                    oldFilename={event.old_filename}
+                    filename={event.filename}
+                    showConnector={showConnector}
+                    onClick={
+                        onOpenDocument
+                            ? () =>
+                                  onOpenDocument({
+                                      documentId: event.document_id,
+                                      filename: event.filename,
+                                      versionId: null,
+                                      versionNumber: null,
+                                  })
+                            : undefined
+                    }
+                />
+            );
         }
         if (event.type === "doc_find") {
             return (

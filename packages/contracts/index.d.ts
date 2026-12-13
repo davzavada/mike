@@ -516,6 +516,13 @@ export type AssistantEvent =
       by_script?: true;
     }
   | {
+      /** The assistant renamed a project document (rename_document). */
+      type: "doc_renamed";
+      document_id: string;
+      old_filename: string;
+      filename: string;
+    }
+  | {
       type: "doc_find";
       filename: string;
       document_id?: string;
