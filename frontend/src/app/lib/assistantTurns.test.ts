@@ -9,6 +9,7 @@ import {
   loadAssistantChat,
   resumeAssistantTurn,
   withLiveTurn,
+  prefetchAssistantChat,
 } from "./assistantTurns";
 vi.mock("./mikeApi", () => ({ getChat: vi.fn(), streamChatTurn: vi.fn(), stopChatTurn: vi.fn() }));
 const getChatMock = vi.mocked(getChat);
@@ -27,6 +28,21 @@ const begin = (chatId: string | undefined, cancel = vi.fn()) =>
   beginAssistantTurn(chatId, { userMessage: user(), assistant: assistant(""), cancel });
 
 describe("assistant turn history loading", () => {
+  it("opens a chat from its read-ahead without reading it again", async () => {
+    getChatMock.mockReset();
+    getChatMock.mockResolvedValue(history);
+    try {
+      prefetchAssistantChat("prefetched");
+      prefetchAssistantChat("prefetched");
+      await expect(loadAssistantChat("prefetched")).resolves.toBe(history);
+      expect(getChatMock).toHaveBeenCalledTimes(1);
+      // Used once: the next open reads the chat afresh.
+      await loadAssistantChat("prefetched");
+      expect(getChatMock).toHaveBeenCalledTimes(2);
+    } finally { getChatMock.mockReset(); }
+  });
+
+
   it("returns the current history while a turn is still streaming into the chat", async () => {
     // A returning reader lays the live turn over this snapshot; making the
     // read wait for the stream to end is what left the thread on a loading

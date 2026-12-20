@@ -1,5 +1,6 @@
 "use client";
 
+import { prefetchAssistantChat } from "@/app/lib/assistantTurns";
 import { useMemo, type ReactNode } from "react";
 import { Maximize2, MessageSquare } from "lucide-react";
 import { displayFilename } from "@mike/client";
@@ -170,6 +171,8 @@ export function ProjectHome({
                                                 type="button"
                                                 className={ROW_CLASS}
                                                 onClick={() => onOpenChat(chat.id)}
+                                                onPointerEnter={() => prefetchAssistantChat(chat.id)}
+                                                onPointerDown={() => prefetchAssistantChat(chat.id)}
                                             >
                                                 <MessageSquare
                                                     aria-hidden="true"

@@ -569,6 +569,9 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                 // Like opening a matter in Legora: straight to its agent.
                 router.push(`/projects/${project.id}/assistant/chat`)
             }
+            onPrefetchProject={() =>
+                router.prefetch(`/projects/${project.id}/assistant/chat`)
+            }
             showRecentItems={false}
             pinned={pinned}
             canPin={pinnedProjectIds.length < MAX_PINNED_PROJECTS}
@@ -854,6 +857,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                 <button
                                     key={href}
                                     onClick={() => router.push(href)}
+                                    onPointerEnter={() => router.prefetch(href)}
                                     title={!isOpen ? label : ""}
                                     className={cn(
                                         "w-full h-7 flex items-center gap-2 px-1.5 rounded-md transition-colors text-left",

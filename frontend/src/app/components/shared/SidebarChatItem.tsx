@@ -1,5 +1,6 @@
 "use client";
 
+import { prefetchAssistantChat } from "@/app/lib/assistantTurns";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -149,6 +150,17 @@ export function SidebarChatItem({
                     type="button"
                     onClick={onSelect}
                     {...slideHandlers}
+                    // Read the chat while the pointer is on its way to the
+                    // click, so it opens without a loading state.
+                    onPointerEnter={() => {
+                        prefetchAssistantChat(chat.id);
+                        router.prefetch(
+                            chat.project_id
+                                ? `/projects/${chat.project_id}/assistant/chat/${chat.id}`
+                                : `/assistant/chat/${chat.id}`,
+                        );
+                    }}
+                    onPointerDown={() => prefetchAssistantChat(chat.id)}
                     // The row owns the hover fill, so it draws the ring.
                     data-focus-fill
                     className={cn(
