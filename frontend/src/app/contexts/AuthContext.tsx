@@ -81,6 +81,17 @@ function isTransientSessionFailure(error: unknown): boolean {
     return TRANSIENT_SESSION_KINDS.has(described.kind);
 }
 
+function sameUser(a: User | null, b: User | null): boolean {
+    if (a === b) return true;
+    if (!a || !b) return false;
+    return (
+        a.id === b.id &&
+        a.email === b.email &&
+        a.pendingEmail === b.pendingEmail &&
+        a.createdWithGoogle === b.createdWithGoogle
+    );
+}
+
 type AuthSyncMessage = {
     state: "signed-in" | "signed-out";
     nonce: string;
@@ -99,7 +110,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Every session-ending or identity-changing path must discard them.
         if (!nextUser || sessionUserIdRef.current !== nextUser.id) clearToasts();
         sessionUserIdRef.current = nextUser?.id ?? null;
-        setUser(nextUser);
+        // Coming back to the tab re-checks the session. The same account
+        // must keep the same object: a new one re-runs every effect keyed on
+        // `user` (the chat list, the profile, project data), which reloads
+        // the screen the person left.
+        setUser((previous) => (sameUser(previous, nextUser) ? previous : nextUser));
     }, []);
 
     const broadcastAuthState = useCallback(

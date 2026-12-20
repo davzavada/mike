@@ -120,6 +120,28 @@ describe("AuthProvider", () => {
         },
     );
 
+    it("keeps the same user object when returning to the tab", async () => {
+        getAuthSession.mockImplementation(async () => ({ ...user }));
+        const seen: unknown[] = [];
+        function Recorder() {
+            const { user: currentUser } = useAuth();
+            if (currentUser && seen.at(-1) !== currentUser) seen.push(currentUser);
+            return null;
+        }
+        render(
+            <AuthProvider>
+                <Recorder />
+            </AuthProvider>,
+        );
+        await waitFor(() => expect(seen).toHaveLength(1));
+
+        fireEvent(window, new Event("focus"));
+        await waitFor(() => expect(getAuthSession).toHaveBeenCalledTimes(2));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(seen).toHaveLength(1);
+    });
+
     it("clears stale in-memory auth when an API request returns 401", async () => {
         getAuthSession.mockResolvedValue(user);
         render(
