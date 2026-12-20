@@ -256,6 +256,42 @@ export function resumeAssistantTurn(
  * polling covers the window in which Stop has closed the socket before the
  * backend has written the cancellation row.
  */
+/**
+ * Chats read ahead because the person is about to open one (a pointer over
+ * its sidebar row). Kept for a few seconds only, and dropped as soon as a
+ * turn starts or finishes in that chat, so an opened chat never shows
+ * history older than what it would have read itself.
+ */
+const PREFETCH_TTL_MS = 10_000;
+const prefetchedChats = new Map<
+  string,
+  { at: number; read: Promise<Awaited<ReturnType<typeof getChat>>> }
+>();
+subscribeAssistantTurns((chatId) => {
+  prefetchedChats.delete(chatId);
+});
+
+/** Start reading a chat the person is likely to open next. */
+export function prefetchAssistantChat(chatId: string) {
+  if (!chatId || hasAssistantTurn(chatId)) return;
+  const existing = prefetchedChats.get(chatId);
+  if (existing && Date.now() - existing.at < PREFETCH_TTL_MS) return;
+  const read = getChat(chatId);
+  // An unused read that fails is nobody's error: the open reads again.
+  read.catch(() => {
+    if (prefetchedChats.get(chatId)?.read === read) prefetchedChats.delete(chatId);
+  });
+  prefetchedChats.set(chatId, { at: Date.now(), read });
+}
+
+/** The read-ahead for this chat if it is still fresh; used once. */
+function takePrefetchedChat(chatId: string) {
+  const entry = prefetchedChats.get(chatId);
+  prefetchedChats.delete(chatId);
+  if (!entry || Date.now() - entry.at >= PREFETCH_TTL_MS) return null;
+  return entry.read;
+}
+
 export async function loadAssistantChat(chatId: string) {
   let changed = false;
   const expectedMessages = new Set<string>();
@@ -268,11 +304,14 @@ export async function loadAssistantChat(chatId: string) {
       persistenceDeadline = Date.now() + 5000;
     }
   });
+  let prefetched = takePrefetchedChat(chatId);
   try {
     while (true) {
       changed = false;
       try {
-        const result = await getChat(chatId);
+        const read = prefetched ?? getChat(chatId);
+        prefetched = null;
+        const result = await read;
         if (changed) continue;
         // Stop closes the socket before the backend saves the cancellation.
         // A returning reader must not adopt the empty reserved row in that

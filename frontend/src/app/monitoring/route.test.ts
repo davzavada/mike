@@ -30,7 +30,7 @@ function parsedLines(bytes: Uint8Array | null): unknown[] {
 
 describe("route module", () => {
     it("exports only what Next accepts from a route file", () => {
-        expect(Object.keys(route).sort()).toEqual(["GET", "POST", "dynamic", "runtime"]);
+        expect(Object.keys(route).sort()).toEqual(["GET", "POST"]);
     });
 });
 

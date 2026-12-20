@@ -1,3 +1,4 @@
+import { cacheLife } from "next/cache";
 import { backendOrigin } from "@/app/lib/backendOrigin";
 
 /** Which provider buttons the sign-in screens should draw in their first paint. */
@@ -36,4 +37,18 @@ export async function readSignInProviderHint(): Promise<SignInProviderHint | nul
         // The browser's own check reports a failing API; this one stays quiet.
         return null;
     }
+}
+
+/**
+ * The hint as the sign-in layouts read it: rendered once and reused for
+ * SIGN_IN_PROVIDER_HINT_TTL_SECONDS, so the screens stay a cached response
+ * while their provider buttons follow the deployment.
+ */
+export async function cachedSignInProviderHint(): Promise<SignInProviderHint | null> {
+    "use cache";
+    cacheLife({
+        revalidate: SIGN_IN_PROVIDER_HINT_TTL_SECONDS,
+        expire: SIGN_IN_PROVIDER_HINT_TTL_SECONDS * 10,
+    });
+    return readSignInProviderHint();
 }

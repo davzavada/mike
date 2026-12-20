@@ -66,6 +66,8 @@ export function usePaginatedProjects(options: {
     // header checkbox disabled until the next full reload.
     const selectAllRequestRef = useRef(0);
     const loadingMoreRef = useRef(false);
+    const loadedQueryRef = useRef<string | null>(null);
+    const loadedBeyondFirstPageRef = useRef(false);
     const loadMoreControllerRef = useRef<AbortController | null>(null);
 
     // The active workspace narrows the list like any other filter: a change
@@ -129,17 +131,31 @@ export function usePaginatedProjects(options: {
     );
 
     useEffect(() => {
+        // Coming back to a page kept alive by client navigation re-runs this
+        // effect with the same query. The rows on screen stay and are
+        // refreshed quietly; only a new query clears them and shows the
+        // loading rows. A list paged beyond its first page is left as it is,
+        // so the refresh cannot cut it short under the person's scroll.
+        const requestKey = JSON.stringify([
+            search, workspace, scope, practiceFilter, ownerUserIdFilter, sortKey, sortDirection,
+        ]);
+        const retainRows = loadedQueryRef.current === requestKey;
+        if (retainRows && loadedBeyondFirstPageRef.current) return;
         const requestVersion = ++requestVersionRef.current;
         const controller = new AbortController();
         loadMoreControllerRef.current?.abort();
         loadMoreControllerRef.current = null;
         loadingMoreRef.current = false;
-        setProjects([]);
-        setHasMore(true);
         setLoadingMore(false);
-        setError(null);
         setLoadMoreError(null);
-        setLoading(true);
+        if (!retainRows) {
+            loadedQueryRef.current = null;
+            loadedBeyondFirstPageRef.current = false;
+            setProjects([]);
+            setHasMore(true);
+            setError(null);
+            setLoading(true);
+        }
 
         void listProjectsPage({
             limit: PAGE_SIZE + 1,
@@ -155,6 +171,7 @@ export function usePaginatedProjects(options: {
             .then((rows) => {
                 if (requestVersion !== requestVersionRef.current) return;
         const firstPage = splitOverfetchedPage(rows, PAGE_SIZE);
+                loadedQueryRef.current = requestKey;
                 setProjects(firstPage.rows);
                 setHasMore(firstPage.hasMore);
             })
@@ -164,6 +181,8 @@ export function usePaginatedProjects(options: {
                     requestVersion !== requestVersionRef.current
                 )
                     return;
+                // A quiet refresh that fails keeps the rows it had.
+                if (retainRows) return;
                 console.error("[projects] failed to load", error);
         setError(paginationError(error, "Unable to load projects"));
                 setHasMore(false);
@@ -219,6 +238,7 @@ export function usePaginatedProjects(options: {
 
       const nextPage = splitOverfetchedPage(rows, PAGE_SIZE);
       setProjects((current) => appendUniqueRows(current, nextPage.rows));
+            loadedBeyondFirstPageRef.current = true;
             setHasMore(nextPage.hasMore);
         } catch (error) {
             if (

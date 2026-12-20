@@ -42,6 +42,11 @@ const nextConfig: NextConfig = {
         // shared packages resolve; standalone output nests under frontend/.
         root: REPO_ROOT,
     },
+    // Keep recently visited pages mounted (hidden) on client navigation, so
+    // going back shows them at once with their state instead of reloading.
+    cacheComponents: true,
+    // Links keep prefetching as before; partial prefetching is a separate change.
+    partialPrefetching: false,
     experimental: {
         // Webpack builds (`next build --webpack`, used for the desktop app's
         // standalone server) transpile only files under this directory unless

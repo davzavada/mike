@@ -146,6 +146,7 @@ export function AssistantChatPane({
     useEffect(() => {
         // The chat the first answer just created: its messages are on screen.
         if (claimCreated(id)) {
+            loadedChatId.current = id;
             const firstUserMessage = messages.find(
                 (message) => message.role === "user",
             );
@@ -168,19 +169,27 @@ export function AssistantChatPane({
             if (handedOverMessages) setNewChatMessages(null);
             return;
         }
-        if (loadedChatId.current === id) return;
+        // Already loaded here: the page is coming back into view after a
+        // client navigation kept it alive. The thread stays on screen and is
+        // re-read quietly, unless an answer is streaming into it right now.
+        const quiet = loadedChatId.current === id;
+        if (quiet && isResponseLoading) return;
         loadedChatId.current = id;
         let cancelled = false;
-        // The composer stays closed until the load resolves, but through
-        // chatLoading rather than canSend: retiring the grant here made the
-        // read-only copy ("needs edit access") the message a reader saw while
-        // simply waiting for a thread.
-        setChatLoading(true);
-        setMessages([]);
+        let settled = false;
+        if (!quiet) {
+            // The composer stays closed until the load resolves, but through
+            // chatLoading rather than canSend: retiring the grant here made
+            // the read-only copy ("needs edit access") the message a reader
+            // saw while simply waiting for a thread.
+            setChatLoading(true);
+            setMessages([]);
+        }
 
         loadAssistantChat(id)
             .then(({ chat, messages: loaded }) => {
                 if (cancelled) return;
+                if (quiet && loaded.length === 0) return;
                 setChat(chat);
                 setChatModel(chat.model ?? null);
                 setChatReasoningLevel(chat.reasoning_level ?? null);
@@ -194,13 +203,18 @@ export function AssistantChatPane({
                 }
             })
             .catch(() => {
-                if (!cancelled) leaveMissingChat();
+                // A quiet re-read that fails keeps the thread it showed.
+                if (!cancelled && !quiet) leaveMissingChat();
+            })
+            .finally(() => {
+                if (!cancelled) settled = true;
             });
         return () => {
             cancelled = true;
             // StrictMode replays the effect, and the replacement load must
-            // be allowed after retiring the first one's callback.
-            loadedChatId.current = null;
+            // be allowed after retiring the first one's callback. A finished
+            // load is kept, so coming back to the page re-reads it quietly.
+            if (!settled && !quiet) loadedChatId.current = null;
         };
     }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 

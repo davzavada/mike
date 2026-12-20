@@ -58,7 +58,15 @@ export function useChatRoute(chatPath: string, newChatPath: string = chatPath) {
         id: null,
     });
     const [seenPathname, setSeenPathname] = useState(pathname);
-    if (pathname !== seenPathname) {
+    // A page kept alive (hidden) after navigating elsewhere still renders
+    // with the new pathname. Only this page's own paths may move its chat;
+    // another page's path would swap it for an empty new chat behind the
+    // scenes and show the person a reloading thread when they come back.
+    const ownPath =
+        pathname === chatPath ||
+        pathname === newChatPath ||
+        pathname.startsWith(`${chatPath}/`);
+    if (ownPath && pathname !== seenPathname) {
         const nextChatId = chatIdFromPath(pathname, chatPath);
         setSeenPathname(pathname);
         setChatId(nextChatId);

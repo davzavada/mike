@@ -14,8 +14,6 @@ import { type NextRequest, NextResponse } from "next/server";
 import { reportingDestination } from "@/app/lib/errorReporting";
 import { MAX_ENVELOPE_BYTES, rewriteEnvelope, tunnelDecision, browserReportBudget } from "@/app/lib/sentryTunnel";
 
-export const dynamic = "force-dynamic";
-export const runtime = "nodejs";
 
 let warnedUnreachable = false;
 

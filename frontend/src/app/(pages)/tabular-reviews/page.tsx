@@ -98,6 +98,8 @@ function TabularReviewsWorkspacePage({ workspace }: { workspace?: string }) {
         selectingAll,
         getReviewOwnerId,
     } = usePaginatedTabularReviews({
+        // Coming back to the page keeps the rows on screen while they refresh.
+        retainOnRefresh: true,
         projectId: projectFilter ?? undefined,
         scopeToWorkspace: true,
         search: debouncedSearch,

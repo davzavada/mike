@@ -266,6 +266,8 @@ interface Props {
     expanded: boolean;
     onExpandedChange: (expanded: boolean) => void;
     onOpenProject: () => void;
+    /** The pointer is on its way to open the project: read its page ahead. */
+    onPrefetchProject?: () => void;
     /**
      * List the project's recent chats and reviews under its pages. The main
      * sidebar leaves them out, as Legora does: they are under Chats.
@@ -286,6 +288,7 @@ export function SidebarProjectItem({
     expanded,
     onExpandedChange,
     onOpenProject,
+    onPrefetchProject,
     showRecentItems = true,
     pinned = false,
     canPin = true,
@@ -545,6 +548,7 @@ export function SidebarProjectItem({
                 <button
                     type="button"
                     onClick={onOpenProject}
+                    onPointerEnter={onPrefetchProject}
                     title={project.name}
                     // The row owns the hover fill, so it draws the ring.
                     data-focus-fill
