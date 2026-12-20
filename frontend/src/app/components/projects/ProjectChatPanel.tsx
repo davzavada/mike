@@ -363,6 +363,7 @@ export function ProjectChatPanel({
 
     const hasAutoSent = useRef(false);
     const hasInitialScrolled = useRef(false);
+    const loadedChatIdRef = useRef<string | null>(null);
     const { minHeight, scrollLatestUserToTop } = useAssistantMessageLayout({
         containerRef: messagesContainerRef,
         userMessageRef: latestUserMessageRef,
@@ -400,6 +401,7 @@ export function ProjectChatPanel({
 
     useEffect(() => {
         if (claimCreated(activeChatId)) {
+            loadedChatIdRef.current = activeChatId;
             const firstUserMessage = messages.find(
                 (message) => message.role === "user",
             );
@@ -407,13 +409,22 @@ export function ProjectChatPanel({
             setChatReasoningLevel(firstUserMessage?.reasoning ?? null);
             return;
         }
+        // Already loaded here: the page is coming back into view after a
+        // client navigation kept it alive. The thread stays on screen and is
+        // re-read quietly, unless an answer is streaming into it right now.
+        const quiet =
+            !!activeChatId && loadedChatIdRef.current === activeChatId;
+        if (quiet && isResponseLoading) return;
         let cancelled = false;
-        setChatLoaded(false);
-        setChatTitle(null);
-        setChatModel(undefined);
-        setChatReasoningLevel(undefined);
-        setMessages([]);
-        hasInitialScrolled.current = false;
+        if (!quiet) {
+            loadedChatIdRef.current = null;
+            setChatLoaded(false);
+            setChatTitle(null);
+            setChatModel(undefined);
+            setChatReasoningLevel(undefined);
+            setMessages([]);
+            hasInitialScrolled.current = false;
+        }
 
         if (!activeChatId) {
             setChatLoaded(true);
@@ -425,6 +436,7 @@ export function ProjectChatPanel({
         loadAssistantChat(activeChatId)
             .then(({ chat, messages: loaded }) => {
                 if (cancelled) return;
+                loadedChatIdRef.current = activeChatId;
                 setChatTitle(chat.title);
                 setChatModel(chat.model ?? null);
                 setChatReasoningLevel(chat.reasoning_level ?? null);
@@ -440,7 +452,8 @@ export function ProjectChatPanel({
                 });
             })
             .catch(() => {
-                if (cancelled) return;
+                // A quiet re-read that fails keeps the thread it showed.
+                if (cancelled || quiet) return;
                 // A chat that cannot be shown gives way: the side chat to a
                 // new one in place, the primary to the project's chat list.
                 if (isSideChat) openChat("");

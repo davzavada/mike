@@ -75,6 +75,8 @@ export default function ProjectTabularReviewsPage({ params }: Props) {
         selectingAll,
         getReviewOwnerId,
     } = usePaginatedTabularReviews({
+        // Coming back to the page keeps the rows on screen while they refresh.
+        retainOnRefresh: true,
         projectId,
         search: debouncedSearch,
         selectionKey: search,

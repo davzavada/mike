@@ -12,8 +12,6 @@ import {
     upstreamUnreachableCode,
 } from "./upstreamFailure";
 
-export const dynamic = "force-dynamic";
-export const runtime = "nodejs";
 
 type RouteContext = { params: Promise<{ path: string[] }> };
 

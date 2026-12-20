@@ -81,6 +81,8 @@ export function usePaginatedWorkflows(options: {
     // header checkbox disabled until the next full reload.
     const selectAllRequestRef = useRef(0);
     const loadingMoreRef = useRef(false);
+    const loadedQueryRef = useRef<string | null>(null);
+    const loadedBeyondFirstPageRef = useRef(false);
     const loadMoreControllerRef = useRef<AbortController | null>(null);
 
     // The active workspace narrows the list like any other filter: a change
@@ -158,22 +160,37 @@ export function usePaginatedWorkflows(options: {
     }, [systemEnabled]);
 
     useEffect(() => {
+        // Coming back to a page kept alive by client navigation re-runs this
+        // effect with the same query. The rows on screen stay and are
+        // refreshed quietly; only a new query clears them and shows the
+        // loading rows. A list paged beyond its first page is left as it is,
+        // so the refresh cannot cut it short under the person's scroll.
+        const requestKey = JSON.stringify([
+            type, scope, practiceFilter, languageFilter, jurisdictionFilter,
+            search, workspace, sortDirection, sortKey, dbEnabled,
+        ]);
+        const retainRows = dbEnabled && loadedQueryRef.current === requestKey;
+        if (retainRows && loadedBeyondFirstPageRef.current) return;
         const requestVersion = ++requestVersionRef.current;
         const controller = new AbortController();
         loadMoreControllerRef.current?.abort();
         loadMoreControllerRef.current = null;
         loadingMoreRef.current = false;
-        setDbWorkflows([]);
-        setHasMore(true);
         setLoadingMore(false);
-        setError(null);
         setLoadMoreError(null);
+        if (!retainRows) {
+            loadedQueryRef.current = null;
+            loadedBeyondFirstPageRef.current = false;
+            setDbWorkflows([]);
+            setHasMore(true);
+            setError(null);
+        }
     if (!dbEnabled) {
       setDbLoading(false);
       setHasMore(false);
       return;
     }
-        setDbLoading(true);
+        if (!retainRows) setDbLoading(true);
 
         void listWorkflowsPage({
             limit: PAGE_SIZE + 1,
@@ -191,6 +208,7 @@ export function usePaginatedWorkflows(options: {
             .then((rows) => {
                 if (requestVersion !== requestVersionRef.current) return;
         const firstPage = splitOverfetchedPage(rows, PAGE_SIZE);
+                loadedQueryRef.current = requestKey;
                 setDbWorkflows(firstPage.rows);
                 setHasMore(firstPage.hasMore);
             })
@@ -200,6 +218,8 @@ export function usePaginatedWorkflows(options: {
                     requestVersion !== requestVersionRef.current
                 )
                     return;
+                // A quiet refresh that fails keeps the rows it had.
+                if (retainRows) return;
                 console.error("[workflows] failed to load", error);
         setError(paginationError(error, "Unable to load workflows"));
                 setHasMore(false);
@@ -260,6 +280,7 @@ export function usePaginatedWorkflows(options: {
 
       const nextPage = splitOverfetchedPage(rows, PAGE_SIZE);
       setDbWorkflows((current) => appendUniqueRows(current, nextPage.rows));
+            loadedBeyondFirstPageRef.current = true;
             setHasMore(nextPage.hasMore);
         } catch (error) {
             if (
