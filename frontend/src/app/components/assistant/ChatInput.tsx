@@ -77,6 +77,15 @@ import { userFacingApiError } from "@/app/lib/userFacingError";
 import { serializeExcerpts, type MessageExcerpt, type NoModelsReason } from "@mike/client";
 import { useConfiguredModels } from "@/app/hooks/useConfiguredModels";
 
+/** A touch-only device, whose on-screen keyboard has no Shift+Enter. */
+function touchKeyboard(): boolean {
+    if (typeof window === "undefined" || !window.matchMedia) return false;
+    return (
+        window.matchMedia("(pointer: coarse)").matches &&
+        !window.matchMedia("(any-pointer: fine)").matches
+    );
+}
+
 export interface ChatInputHandle {
     addDoc: (doc: Document) => void;
     addFiles: (files: File[]) => void;
@@ -764,12 +773,14 @@ function ChatInputForChatImpl(
             setSlashMenuDismissed(true);
             return;
         }
-        // Cmd+Enter (Ctrl+Enter off the Mac) sends; a plain Enter is a new
-        // line, so a long message can be written without sending it early.
+        // Enter sends and Shift+Enter starts a new line, as in other chat
+        // apps. On a touch keyboard, which has no Shift+Enter, Enter stays a
+        // new line and the send button sends. Cmd+Enter (Ctrl+Enter off the
+        // Mac) sends everywhere.
         if (
             e.key === "Enter" &&
-            (e.metaKey || e.ctrlKey) &&
-            !e.nativeEvent.isComposing
+            !e.nativeEvent.isComposing &&
+            (e.metaKey || e.ctrlKey || (!e.shiftKey && !e.altKey && !touchKeyboard()))
         ) {
             e.preventDefault();
             handleSubmit();
@@ -1041,7 +1052,7 @@ function ChatInputForChatImpl(
                                 title={
                                     isLoading
                                         ? undefined
-                                        : "Send message (⌘/Ctrl + Enter)"
+                                        : "Send message (Enter)"
                                 }
                                 className={cn(
                                     COMPOSER_SEND_BUTTON_CLASS,

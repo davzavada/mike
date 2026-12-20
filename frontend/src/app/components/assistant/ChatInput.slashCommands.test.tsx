@@ -190,7 +190,7 @@ describe("ChatInput workflow slash commands", () => {
         );
     });
 
-    it("sends on Cmd+Enter or Ctrl+Enter and keeps a plain Enter for a new line", async () => {
+    it("sends on Enter, keeps Shift+Enter for a new line, and still sends on Cmd+Enter", async () => {
         const user = userEvent.setup();
         const onSubmit = vi.fn();
         render(
@@ -198,16 +198,39 @@ describe("ChatInput workflow slash commands", () => {
         );
         const textarea = screen.getByRole("combobox");
 
-        await user.type(textarea, "first line{Enter}second line");
+        await user.type(textarea, "first line{Shift>}{Enter}{/Shift}second line");
         expect(textarea).toHaveValue("first line\nsecond line");
         expect(onSubmit).not.toHaveBeenCalled();
 
-        await user.keyboard("{Meta>}{Enter}{/Meta}");
+        await user.keyboard("{Enter}");
         await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
 
         await user.type(textarea, "another");
-        await user.keyboard("{Control>}{Enter}{/Control}");
+        await user.keyboard("{Meta>}{Enter}{/Meta}");
         await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+    });
+
+    it("keeps Enter for a new line on a touch keyboard", async () => {
+        const matchMedia = window.matchMedia;
+        window.matchMedia = ((query: string) => ({
+            matches: query === "(pointer: coarse)",
+            media: query,
+            addEventListener() {},
+            removeEventListener() {},
+        })) as unknown as typeof window.matchMedia;
+        try {
+            const user = userEvent.setup();
+            const onSubmit = vi.fn();
+            render(
+                <ChatInput onSubmit={onSubmit} onCancel={vi.fn()} isLoading={false} />,
+            );
+            const textarea = screen.getByRole("combobox");
+            await user.type(textarea, "first{Enter}second");
+            expect(textarea).toHaveValue("first\nsecond");
+            expect(onSubmit).not.toHaveBeenCalled();
+        } finally {
+            window.matchMedia = matchMedia;
+        }
     });
 
     it("offers a command typed mid-message and keeps the rest of the draft", async () => {
