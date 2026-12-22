@@ -28,6 +28,11 @@ import {
   workspaceRpcArg,
   type WorkspaceFilter,
 } from "../../lib/workspace";
+import {
+  SELECTION_HAS_DOCUMENT_IN_WORD,
+  loadWordReservations,
+  reservedInWord,
+} from "../../lib/wordReservations";
 
 export type LibraryKind = "file" | "template";
 
@@ -437,6 +442,19 @@ export async function bulkDeleteLibraryDocuments(
     if (error) return internalErr(error);
     if (locked?.length) return err(403, SELECTION_HAS_LOCKED_DOCUMENTS);
   }
+  // Nor with one somebody has open in Word.
+  const held = await loadWordReservations(db, ids);
+  for (const batch of chunkArray([...held.keys()], ID_FILTER_BATCH_SIZE)) {
+    const { data: own, error } = await db
+      .from("documents")
+      .select("id")
+      .eq("user_id", userId)
+      .is("project_id", null)
+      .in("id", batch)
+      .limit(1);
+    if (error) return internalErr(error);
+    if (own?.length) return err(403, SELECTION_HAS_DOCUMENT_IN_WORD);
+  }
   const deletedIds: string[] = [];
   for (
     let offset = 0;
@@ -707,6 +725,8 @@ export async function deleteLibraryFolder(
     if (docs.some((doc) => doc.locked_at))
       return err(403, FOLDER_HAS_LOCKED_DOCUMENTS);
     docIds = docs.map((doc) => doc.id);
+    if (await reservedInWord(db, docIds))
+      return err(403, SELECTION_HAS_DOCUMENT_IN_WORD);
   } catch (error) {
     return internalErr(error);
   }

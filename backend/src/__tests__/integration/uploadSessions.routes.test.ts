@@ -12,6 +12,10 @@ const mocks = vi.hoisted(() => ({
   setOperation: vi.fn(),
 }));
 
+vi.mock("../../lib/wordReservations", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("../../lib/wordReservations")>()),
+    reservedInWord: async () => false,
+}));
 vi.mock("../../lib/observability/sentry", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/observability/sentry")>()),
   setOperation: mocks.setOperation,

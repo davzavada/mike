@@ -34,6 +34,9 @@ export async function getDocumentStatuses(db: Db, args: {
             });
             await attachLatestVersionNumbers(db, visible);
             await attachActiveVersionPaths(db, visible);
+            // Nobody replaces or deletes what Word has open.
+            for (const doc of visible as { word_session?: unknown; can_edit: boolean; can_delete: boolean }[])
+                if (doc.word_session) doc.can_edit = doc.can_delete = false;
             result.push(...visible);
         }
         return ok(result);

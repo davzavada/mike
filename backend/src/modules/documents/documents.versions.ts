@@ -27,6 +27,7 @@ import {
     DOCUMENT_EDIT_FORBIDDEN,
     DOCUMENT_LOCKED,
 } from "../../lib/permissions";
+import { DOCUMENT_IN_WORD, reservedInWord } from "../../lib/wordReservations";
 import {
     documentSuffix,
     shouldConvertToPdf,
@@ -150,6 +151,8 @@ export async function createVersionFromDocument(
             kind: "target_forbidden",
             detail: DOCUMENT_LOCKED,
         };
+    if (await reservedInWord(db, [documentId]))
+        return { ok: false, kind: "target_forbidden", detail: DOCUMENT_IN_WORD };
     const targetDoc = targetAccess.doc;
 
     const sourceAccess = await ensureDocumentAccess(
@@ -471,6 +474,8 @@ export async function deleteVersion(
             kind: "version_forbidden",
             detail: DOCUMENT_LOCKED,
         };
+    if (await reservedInWord(db, [documentId]))
+        return { ok: false, kind: "version_forbidden", detail: DOCUMENT_IN_WORD };
     const keys = await captureInlineDocumentCleanup(db, {
         versionIds: [versionId],
     });

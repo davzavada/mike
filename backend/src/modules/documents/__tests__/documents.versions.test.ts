@@ -29,6 +29,10 @@ vi.mock("../../../lib/storage", async (importOriginal) => ({
   uploadFile: mocks.uploadFile,
   versionStorageKey: () => "destination/key",
 }));
+vi.mock("../../../lib/wordReservations", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("../../../lib/wordReservations")>()),
+    reservedInWord: async () => false,
+}));
 vi.mock("../../../lib/queue/conversionQueue", () => ({
   enqueueConversion: mocks.enqueueConversion,
 }));

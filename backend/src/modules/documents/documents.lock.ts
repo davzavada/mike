@@ -14,6 +14,7 @@ import {
     ok,
     type ServiceResult,
 } from "../../lib/serviceResult";
+import { DOCUMENT_IN_WORD, reservedInWord } from "../../lib/wordReservations";
 import { ensureDocumentAccess } from "./documents.access";
 import type { Db } from "./documents.shared";
 
@@ -75,6 +76,9 @@ export async function setDocumentLock(
         locked_by: doc.locked_by ?? null,
     };
     if (!!doc.locked_at === args.locked) return ok(current);
+    // Locking under an open Word would leave that person unable to save.
+    if (args.locked && (await reservedInWord(db, [args.documentId])))
+        return failure("forbidden", DOCUMENT_IN_WORD);
 
     // `updated_at` stays as it is: locking is not a change to the document,
     // and the file list sorts by it.

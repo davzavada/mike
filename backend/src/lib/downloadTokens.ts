@@ -75,6 +75,30 @@ export function buildDownloadUrl(path: string, filename: string): string {
 }
 
 /**
+ * The token under which desktop Word reaches one document_word_sessions row.
+ * Signed from the row's id, so the database holds nothing that opens a
+ * document and the same row always gives the same link. Kept short: Word
+ * refuses addresses over about 255 characters.
+ */
+export function signWordSession(sessionId: string): string {
+    const id = Buffer.from(sessionId.replace(/-/g, ""), "hex");
+    const mac = crypto
+        .createHmac("sha256", getSecret())
+        .update(`word-session:${sessionId.toLowerCase()}`)
+        .digest()
+        .subarray(0, 16);
+    return b64urlEncode(Buffer.concat([id, mac]));
+}
+
+/** The session id a token stands for, or null when it was not signed here. */
+export function verifyWordSession(token: string): string | null {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+    const hex = b64urlDecode(token).subarray(0, 16).toString("hex");
+    const id = hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+    return timingSafeEqStr(token, signWordSession(id)) ? id : null;
+}
+
+/**
  * Expiring blob tokens — the filesystem storage driver's stand-in for S3
  * presigned URLs.
  *

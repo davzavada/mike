@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { selectAllByKey, selectInBatches } from "./batchedQuery";
 import type { Db } from "./supabase";
+import { attachWordSessions, type WordSessionInfo } from "./wordReservations";
 
 type Supa = Db;
 
@@ -55,6 +56,8 @@ interface VersionPathRow extends DocRow {
     timestamp_count?: number;
     /** An email whose attachments are documents of their own. */
     email_attachments_separate?: boolean;
+    /** Who has the document open in desktop Word, if anybody. */
+    word_session?: WordSessionInfo | null;
 }
 
 type SignatureCountRow = {
@@ -242,6 +245,7 @@ export async function attachActiveVersionPaths<T extends VersionPathRow>(
             d.timestamp_count = 0;
             d.content_sha256 = null;
             d.email_attachments_separate = false;
+            d.word_session = null;
         }
         return docs;
     }
@@ -332,7 +336,7 @@ export async function attachActiveVersionPaths<T extends VersionPathRow>(
         d.content_sha256 = v?.content_sha256 ?? null;
         d.email_attachments_separate = v?.email_attachments_separate ?? false;
     }
-    return docs;
+    return attachWordSessions(db, docs);
 }
 
 /**

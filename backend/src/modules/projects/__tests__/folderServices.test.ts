@@ -14,6 +14,9 @@ import {
   updateLibraryFolder,
   deleteLibraryFolder,
 } from "../../library/library.service";
+import { SELECTION_HAS_DOCUMENT_IN_WORD } from "../../../lib/wordReservations";
+
+const noReservation = { table: "document_word_sessions", data: [] };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -145,6 +148,7 @@ describe("folder callers retain their scope and failure policies", () => {
       const fake = scriptedDb([
         ...subtreeWalk(table),
         ...paged("documents", [{ id: "doc", user_id: "actor" }]),
+        noReservation,
         ...(library ? [{ table: "documents", data: [{ id: "doc" }] }] : []),
         {
           table: "documents",
@@ -181,6 +185,7 @@ describe("folder callers retain their scope and failure policies", () => {
         { id: "mine", user_id: "actor" },
         { id: "theirs", user_id: creator },
       ]),
+      noReservation,
     ]);
     expect(await deleteProjectFolder(fake.db, actor)).toEqual({
       ok: false,
@@ -192,11 +197,43 @@ describe("folder callers retain their scope and failure policies", () => {
     fake.done();
   });
 
+  it.each(["project", "library"])(
+    "keeps a %s folder with a document somebody has open in Word",
+    async (kind) => {
+      const library = kind === "library";
+      const fake = scriptedDb([
+        ...subtreeWalk(library ? "library_folders" : "project_subfolders"),
+        ...paged("documents", [{ id: "doc", user_id: "actor" }]),
+        {
+          table: "document_word_sessions",
+          data: [
+            {
+              id: "session",
+              document_id: "doc",
+              user_id: "colleague",
+              locked_at: "2026-12-22T10:00:00.000Z",
+              lock_expires_at: "2026-12-22T11:00:00.000Z",
+            },
+          ],
+        },
+      ]);
+      const result = library
+        ? await deleteLibraryFolder(fake.db, "actor", "file", "root")
+        : await deleteProjectFolder(fake.db, actor);
+      expect(result).toMatchObject({
+        ok: false,
+        detail: SELECTION_HAS_DOCUMENT_IN_WORD,
+      });
+      fake.done();
+    },
+  );
+
   it("lets an Owner clear a subtree holding colleagues' documents", async () => {
     mocks.access.mockResolvedValue({ ok: true, projectRole: "owner" });
     const fake = scriptedDb([
       ...subtree,
       ...paged("documents", [{ id: "theirs", user_id: "colleague" }]),
+      noReservation,
       {
         table: "documents",
         op: "delete",

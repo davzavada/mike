@@ -1,209 +1,406 @@
 import express from "express";
-import JSZip from "jszip";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { wordEditingRouter } from "../wordEditing.routes";
-import { wordEditTrial } from "../wordEditing.service";
+import { tableDb } from "../../../__tests__/helpers/tableDb";
 
-const TOKEN = "t".repeat(43);
-const FILE = `/word-edit/${TOKEN}/Zkouska-Mac.docx`;
-const WORD = "Microsoft Office Word/16.104 (Mac OS X)";
-const LOCK_BODY =
+const mocks = vi.hoisted(() => ({
+    db: { current: null as unknown },
+    user: { current: "david" },
+    role: { current: "editor" as "owner" | "editor" | "viewer" | null },
+    files: new Map<string, Buffer>(),
+    valid: { current: true },
+    updateVersion: vi.fn(),
+    createVersion: vi.fn(),
+    recordAudit: vi.fn(),
+}));
+
+vi.mock("../../../lib/supabase", () => ({
+    createServerSupabase: () => mocks.db.current,
+}));
+vi.mock("../../../middleware/auth", () => ({
+    requireAuth: (_req: unknown, res: express.Response, next: () => void) => {
+        res.locals.userId = mocks.user.current;
+        res.locals.userEmail = `${mocks.user.current}@example.com`;
+        next();
+    },
+}));
+vi.mock("../../../lib/access", () => ({
+    ensureDocAccess: async () =>
+        mocks.role.current
+            ? { ok: true, isCreator: false, projectRole: mocks.role.current }
+            : { ok: false },
+}));
+vi.mock("../../../lib/audit", () => ({ recordAudit: mocks.recordAudit }));
+vi.mock("../../../lib/extraction/isolated", () => ({
+    ExtractionBusyError: class extends Error {},
+    withExtractionRequest: (work: (extract: unknown) => unknown) =>
+        work(async () => ({ text: "", valid: mocks.valid.current })),
+}));
+vi.mock("../../../lib/storage", async (importOriginal) => ({
+    versionStorageKey: (await importOriginal<typeof import("../../../lib/storage")>())
+        .versionStorageKey,
+    downloadFile: async (key: string) => mocks.files.get(key) ?? null,
+    uploadFile: async (key: string, bytes: ArrayBuffer) =>
+        void mocks.files.set(key, Buffer.from(bytes)),
+    headFile: async () => null,
+    deleteFileBestEffort: async (key: string) => void mocks.files.delete(key),
+}));
+vi.mock("../../documents/documents.service", () => ({
+    updateDocumentVersion: mocks.updateVersion,
+    createDocumentVersion: mocks.createVersion,
+}));
+
+import { wordEditingRouter, wordSessionsRouter } from "../wordEditing.routes";
+import { wordFileName } from "../wordEditing.sessions";
+
+const WORD = "Microsoft Office Word/16.0";
+const lockBody = (owner: string) =>
     '<?xml version="1.0"?><D:lockinfo xmlns:D="DAV:"><D:lockscope><D:exclusive/></D:lockscope>' +
-    "<D:locktype><D:write/></D:locktype><D:owner><D:href>David &lt;Z&gt;</D:href></D:owner></D:lockinfo>";
+    `<D:locktype><D:write/></D:locktype><D:owner>${owner}</D:owner></D:lockinfo>`;
 
 const app = express();
 app.use("/word-edit", wordEditingRouter);
+app.use(express.json());
+app.use("/word-sessions", wordSessionsRouter);
 
-type Verb = "lock" | "unlock" | "propfind" | "proppatch";
-const dav = (verb: Verb, path = FILE) => request(app)[verb](path).set("User-Agent", WORD);
-const text = (response: request.Response) =>
-    response.text ?? (Buffer.isBuffer(response.body) ? response.body.toString("utf8") : "");
+type Row = Record<string, unknown>;
+let tables: Record<string, Row[]>;
+const sessions = () => tables.document_word_sessions;
+const versions = () => tables.document_versions;
+const current = () =>
+    versions().find((row) => row.id === tables.documents[0].current_version_id)!;
+const content = (row: Row) => mocks.files.get(row.storage_path as string)?.toString();
 
-async function reserve(): Promise<string> {
-    const response = await dav("lock").set("Timeout", "Second-180").send(LOCK_BODY);
+/** Open in Word as a person; the path the backend sees for the link. */
+async function open(user = "david", mode?: string) {
+    mocks.user.current = user;
+    const response = await request(app).post("/word-sessions/doc").send(mode ? { mode } : {});
     expect(response.status).toBe(200);
-    return response.headers["lock-token"];
+    const url = new URL(response.body.url);
+    expect(url.origin).toBe("https://word.example.com");
+    return {
+        path: url.pathname.replace(/^\/api/, ""),
+        url: response.body.url as string,
+        editable: response.body.editable as boolean,
+    };
+}
+const lock = (path: string, owner = "David") =>
+    request(app).lock(path).set("User-Agent", WORD).send(lockBody(owner));
+const refresh = (path: string, token: string) =>
+    request(app).lock(path).set("If", `(${token})`);
+const save = (path: string, text: string, token?: string) => {
+    const put = request(app).put(path).set("Content-Type", "application/octet-stream");
+    if (token) put.set("If", `(${token})`);
+    return put.send(Buffer.from(text));
+};
+async function openAndLock(user = "david", mode?: string) {
+    const { path } = await open(user, mode);
+    const locked = await lock(path, user);
+    expect(locked.status).toBe(200);
+    expect((await request(app).get(path)).status).toBe(200);
+    return { path, token: locked.headers["lock-token"] as string };
+}
+/** What a change made in Mike itself leaves behind. */
+function changeInMike(text: string) {
+    mocks.files.set("mike", Buffer.from(text));
+    Object.assign(current(), { storage_path: "mike", content_sha256: "mike" });
 }
 
-const save = (content: string, lock?: string) => {
-    const put = request(app).put(FILE).set("User-Agent", WORD).set("Content-Type", "application/octet-stream");
-    if (lock) put.set("If", `(${lock})`);
-    return put.send(Buffer.from(content));
-};
-const versions = async () => (await wordEditTrial.state()).documents[1].versions.map((v) => v.number);
-
 beforeEach(() => {
-    vi.stubEnv("WORD_EDIT_TRIAL_TOKEN", TOKEN);
-    wordEditTrial.reset();
+    vi.stubEnv("WORD_ADDIN_URL", "https://word.example.com");
+    vi.stubEnv("DOWNLOAD_SIGNING_SECRET", "test-secret");
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T10:00:00Z") });
+    mocks.role.current = "editor";
+    mocks.valid.current = true;
+    mocks.files.clear();
+    mocks.files.set("original", Buffer.from("first"));
+    mocks.recordAudit.mockReset();
+    const store = tableDb({
+        documents: [
+            {
+                id: "doc",
+                user_id: "david",
+                project_id: "project",
+                org_id: null,
+                workflow_id: null,
+                current_version_id: "v1",
+                archived_at: null,
+                locked_at: null,
+            },
+        ],
+        document_versions: [
+            {
+                id: "v1",
+                document_id: "doc",
+                storage_path: "original",
+                filename: "Kupní smlouva.docx",
+                file_type: "docx",
+                size_bytes: 5,
+                content_sha256: null,
+                created_at: "2026-12-20T10:00:00Z",
+                deleted_at: null,
+            },
+        ],
+        document_word_sessions: [],
+        user_profiles: [
+            { user_id: "david", email: "david@example.com", display_name: "David" },
+            { user_id: "anna", email: "anna@example.com", display_name: "Anna" },
+        ],
+    });
+    mocks.db.current = store.db;
+    tables = store.tables;
+    mocks.updateVersion.mockReset().mockImplementation(
+        async (_db, _doc, id, patch, options) => {
+            const row = versions().find(
+                (item) => item.id === id && item.storage_path === options.expectedStoragePath,
+            );
+            if (row) Object.assign(row, patch);
+            return { data: row ? { id } : null, error: null };
+        },
+    );
+    mocks.createVersion.mockReset().mockImplementation(async (_db, version) => {
+        const row = {
+            id: `v${versions().length + 1}`,
+            deleted_at: null,
+            created_at: new Date().toISOString(),
+            ...version,
+        };
+        versions().push(row);
+        tables.documents[0].current_version_id = row.id;
+        return { data: row, error: null };
+    });
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+});
 
-describe("word editing trial", () => {
-    it("does not exist without a token, or with a short one", async () => {
-        for (const value of ["", "short"]) {
-            vi.stubEnv("WORD_EDIT_TRIAL_TOKEN", value);
-            expect((await request(app).get(`/word-edit/${value || "x"}/`)).status).toBe(404);
-            expect((await request(app).options("/word-edit/")).status).toBe(404);
-        }
+describe("opening in Word", () => {
+    it("gives a link that keeps the document's name and works without a login", async () => {
+        const { path, editable } = await open();
+        expect(editable).toBe(true);
+        expect(decodeURIComponent(path)).toMatch(/^\/word-edit\/[\w-]{43}\/Kupní smlouva\.docx$/);
+        const response = await request(app).get(path).buffer(true);
+        expect(response.status).toBe(200);
+        expect(response.headers["cache-control"]).toContain("private");
+        expect(JSON.stringify(sessions())).not.toContain(path.split("/")[2]);
     });
 
-    it("refuses another token", async () => {
-        const wrong = FILE.replace(TOKEN, "x".repeat(43));
-        expect((await request(app).get(wrong)).status).toBe(404);
-        expect((await dav("lock", wrong).send(LOCK_BODY)).status).toBe(404);
-        expect((await request(app).put(wrong).send("x")).status).toBe(404);
+    it("gives the same link again, so Word brings the open window forward", async () => {
+        const first = await open();
+        await lock(first.path);
+        tables.document_versions[0].filename = "Přejmenovaná.docx";
+        expect((await open()).url).toBe(first.url);
+        expect((await open("anna")).url).not.toBe(first.url);
+        expect(sessions()).toHaveLength(2);
+    });
+
+    it("opens to read only when the person may not edit or somebody else is editing", async () => {
+        await openAndLock("anna");
+        expect((await open("david")).editable).toBe(false);
+        sessions().length = 0;
+        tables.documents[0].locked_at = "2026-12-22T09:00:00Z";
+        expect((await open()).editable).toBe(false);
+        tables.documents[0].locked_at = null;
+        mocks.role.current = "viewer";
+        const { path, editable } = await open();
+        expect(editable).toBe(false);
+        expect((await lock(path)).status).toBe(403);
+        expect((await save(path, "x")).status).toBe(403);
+        expect(content(current())).toBe("first");
+    });
+
+    it("refuses other files, strangers, unknown modes, and a server without the host", async () => {
+        const post = () => request(app).post("/word-sessions/doc").send({});
+        current().file_type = "pdf";
+        expect((await post()).status).toBe(400);
+        current().file_type = "docx";
+        expect(
+            (await request(app).post("/word-sessions/doc").send({ mode: "x" })).status,
+        ).toBe(400);
+        mocks.role.current = null;
+        expect((await post()).status).toBe(404);
+        mocks.role.current = "editor";
+        vi.stubEnv("WORD_ADDIN_URL", "");
+        expect((await post()).status).toBe(503);
+        expect((await request(app).options("/word-edit/")).status).toBe(404);
+    });
+});
+
+describe("the link", () => {
+    it("opens nothing when it is altered, renamed, expired, or access was taken away", async () => {
+        const { path } = await open();
+        const altered = path.replace(/\/([\w-])([\w-]{42})\//, (_m, first, rest) =>
+            `/${first === "A" ? "B" : "A"}${rest}/`,
+        );
+        expect((await request(app).get(altered)).status).toBe(404);
+        expect((await request(app).get(path.replace(".docx", "2.docx"))).status).toBe(404);
+        mocks.role.current = null;
+        expect((await request(app).get(path)).status).toBe(404);
+        mocks.role.current = "editor";
+        expect((await request(app).get(path)).status).toBe(200);
+        vi.setSystemTime(new Date("2026-12-30T10:00:00Z"));
+        expect((await request(app).get(path)).status).toBe(404);
+        // The next opening clears it away and starts with another one.
+        expect((await open()).path).not.toBe(path);
+        expect(sessions()).toHaveLength(1);
+    });
+
+    it("accepts a decomposed name, as macOS sends it", async () => {
+        const { path } = await open();
+        const name = decodeURIComponent(path.split("/")[3]).normalize("NFD");
+        const response = await request(app).get(
+            `/word-edit/${path.split("/")[2]}/${encodeURIComponent(name)}`,
+        );
+        expect(response.status).toBe(200);
     });
 
     it("advertises locking on the file and the folders above it", async () => {
-        for (const path of [FILE, `/word-edit/${TOKEN}/`, "/word-edit/"]) {
-            const response = await request(app).options(path);
+        const { path } = await open();
+        for (const url of [path, path.split("/").slice(0, 3).join("/"), "/word-edit/"]) {
+            const response = await request(app).options(url);
             expect(response.status).toBe(200);
             expect(response.headers.dav).toBe("1, 2");
-            expect(response.headers["ms-author-via"]).toBe("DAV");
         }
-        expect((await request(app).options(FILE)).headers.allow).toContain("LOCK");
+        const found = await request(app).propfind(path).set("Depth", "0");
+        expect(found.status).toBe(207);
+        expect(found.text ?? found.body.toString()).toContain("Kupní smlouva.docx");
+    });
+});
+
+describe("saving", () => {
+    it("writes every save into the version that was opened", async () => {
+        const { path, token } = await openAndLock();
+        expect((await save(path, "second", token)).status).toBe(204);
+        expect((await save(path, "third", token)).status).toBe(204);
+        expect(versions()).toHaveLength(1);
+        expect(content(current())).toBe("third");
+        expect(current()).toMatchObject({
+            filename: "Kupní smlouva.docx",
+            size_bytes: 5,
+            pdf_storage_path: null,
+        });
+        // One editing is one entry in the history.
+        expect(mocks.recordAudit).toHaveBeenCalledOnce();
+        expect(mocks.recordAudit.mock.calls[0][1]).toMatchObject({
+            action: "document.edited_in_word",
+            userId: "david",
+            userEmail: "david@example.com",
+            documentId: "doc",
+        });
     });
 
-    it("serves a readable .docx that shared caches must not keep", async () => {
-        const response = await request(app)
-            .get(FILE)
-            .buffer(true)
-            .parse((res, done) => {
-                const chunks: Buffer[] = [];
-                res.on("data", (chunk: Buffer) => chunks.push(chunk));
-                res.on("end", () => done(null, Buffer.concat(chunks)));
-            });
-        expect(response.status).toBe(200);
-        expect(response.headers["cache-control"]).toContain("private");
-        const zip = await JSZip.loadAsync(response.body as Buffer);
-        expect(await zip.file("word/document.xml")?.async("string")).toContain("Zkouska-Mac.docx");
-
-        const head = await request(app).head(FILE);
-        expect(head.headers["content-length"]).toBe(String((response.body as Buffer).length));
-        expect(head.headers.etag).toBe(response.headers.etag);
-        const again = await request(app).get(FILE).set("If-None-Match", response.headers.etag);
-        expect(again.status).toBe(304);
+    it("starts one new version when opened that way, and another next time", async () => {
+        const { path, token } = await openAndLock("david", "new_version");
+        await save(path, "second", token);
+        await save(path, "third", token);
+        expect(versions().map(content)).toEqual(["first", "third"]);
+        await request(app).unlock(path).set("Lock-Token", token);
+        const again = await openAndLock("david", "new_version");
+        await save(again.path, "fourth", again.token);
+        expect(versions().map(content)).toEqual(["first", "third", "fourth"]);
     });
 
-    it("answers the properties asked for and names the ones it lacks", async () => {
-        const all = await dav("propfind").set("Depth", "0");
-        expect(all.status).toBe(207);
-        expect(text(all)).toContain(`<D:href>/api${FILE}</D:href>`);
-        expect(text(all)).toContain("<D:supportedlock><D:lockentry>");
-
-        const some = await dav("propfind").send(
-            '<a:propfind xmlns:a="DAV:" xmlns:b="urn:schemas-microsoft-com:"><a:prop><a:getetag/><b:Win32FileAttributes/></a:prop></a:propfind>',
-        );
-        expect(text(some)).toContain("<D:getetag>&quot;");
-        expect(text(some)).not.toContain("getcontentlength");
-        expect(text(some)).toContain(
-            '<Win32FileAttributes xmlns="urn:schemas-microsoft-com:"/></D:prop><D:status>HTTP/1.1 404',
-        );
+    it("changes nothing when the content is the same", async () => {
+        const { path, token } = await openAndLock("david", "new_version");
+        await save(path, "second", token);
+        mocks.updateVersion.mockClear();
+        expect((await save(path, "second", token)).status).toBe(204);
+        expect(versions()).toHaveLength(2);
+        expect(mocks.updateVersion).not.toHaveBeenCalled();
     });
 
-    it("lists the samples in the folder", async () => {
-        const deep = await dav("propfind", `/word-edit/${TOKEN}/`).set("Depth", "1");
-        expect(text(deep)).toContain("<D:collection/>");
-        expect(text(deep)).toContain("Zkouska-Windows.docx");
-        const shallow = await dav("propfind", `/word-edit/${TOKEN}/`).set("Depth", "0");
-        expect(text(shallow)).not.toContain("Zkouska-Windows.docx");
+    it("never overwrites content this Word has not seen", async () => {
+        const { path, token } = await openAndLock();
+        changeInMike("somebody else's");
+        expect((await save(path, "mine", token)).status).toBe(204);
+        expect(versions().map(content)).toEqual(["somebody else's", "mine"]);
+        await save(path, "mine again", token);
+        expect(versions().map(content)).toEqual(["somebody else's", "mine again"]);
     });
 
-    it("reserves, saves into one new version and releases", async () => {
-        const modified = (await request(app).head(FILE)).headers["last-modified"];
-        const lock = await reserve();
-        expect(lock).toMatch(/^<opaquelocktoken:[0-9a-f-]{36}>$/);
-        // A changed date under a lock makes Word say somebody else edited it.
-        expect((await request(app).head(FILE)).headers["last-modified"]).toBe(modified);
-
-        expect((await save("first", lock)).status).toBe(204);
-        expect(await versions()).toEqual([1, 2]);
-        expect((await save("second", lock)).status).toBe(204);
-        expect((await save("second", lock)).status).toBe(204);
-        expect(await versions()).toEqual([1, 2]);
-
-        expect((await dav("unlock").set("Lock-Token", lock)).status).toBe(204);
-        expect((await wordEditTrial.state()).documents[1].lock).toBeNull();
-        expect((await save("third", await reserve())).status).toBe(204);
-        expect(await versions()).toEqual([1, 2, 3]);
+    it("keeps the work when the document changes during the save itself", async () => {
+        const { path, token } = await openAndLock();
+        mocks.updateVersion.mockResolvedValueOnce({ data: null, error: null });
+        expect((await save(path, "mine", token)).status).toBe(204);
+        expect(versions().map(content)).toEqual(["first", "mine"]);
     });
 
-    it("makes no version when Word closes without a change", async () => {
-        const lock = await reserve();
-        await dav("unlock").set("Lock-Token", lock);
-        expect(await versions()).toEqual([1]);
+    it("refuses an empty file and one that is not a Word document", async () => {
+        const { path, token } = await openAndLock();
+        expect((await save(path, "", token)).status).toBe(400);
+        mocks.valid.current = false;
+        expect((await save(path, "nonsense", token)).status).toBe(415);
+        expect(content(current())).toBe("first");
+        expect(mocks.files.size).toBe(1);
     });
 
-    it("keeps everybody else out while it is reserved", async () => {
-        const lock = await reserve();
-        const second = await dav("lock").send(LOCK_BODY);
-        expect(second.status).toBe(423);
-        expect(text(second)).not.toContain(lock.slice(1, -1));
-        expect((await save("intruder")).status).toBe(423);
-        expect((await save("intruder", "<opaquelocktoken:other>")).status).toBe(423);
-        expect((await dav("unlock").set("Lock-Token", "<opaquelocktoken:other>")).status).toBe(409);
-        expect(await versions()).toEqual([1]);
+    it("leaves no stray file behind when the version cannot be written", async () => {
+        const { path, token } = await openAndLock();
+        mocks.updateVersion.mockResolvedValueOnce({ data: null, error: new Error("down") });
+        expect((await save(path, "mine", token)).status).toBe(500);
+        expect([...mocks.files.keys()]).toEqual(["original"]);
+    });
+});
 
-        expect((await request(app).post(`${FILE}/release`)).status).toBe(204);
-        await reserve();
+describe("the reservation", () => {
+    it("ends when Word closes the document", async () => {
+        const { path, token } = await openAndLock();
+        expect((await request(app).unlock(path).set("Lock-Token", "<opaquelocktoken:x>")).status).toBe(409);
+        expect(sessions()[0].lock_expires_at).not.toBeNull();
+        expect((await request(app).unlock(path).set("Lock-Token", token)).status).toBe(204);
+        expect(sessions()[0].lock_expires_at).toBeNull();
     });
 
-    it("grants an hour whatever is asked, extends it, and lets it run out", async () => {
-        vi.useFakeTimers({ toFake: ["Date"] });
-        try {
-            vi.setSystemTime(new Date("2026-12-22T10:00:00Z"));
-            const lock = await reserve();
-            vi.setSystemTime(new Date("2026-12-22T10:43:00Z"));
-            const refreshed = await dav("lock").set("If", `(${lock})`);
-            expect(refreshed.status).toBe(200);
-            expect(text(refreshed)).toContain("<D:timeout>Second-3600</D:timeout>");
-            vi.setSystemTime(new Date("2026-12-22T11:42:00Z"));
-            expect((await dav("lock").send(LOCK_BODY)).status).toBe(423);
-            vi.setSystemTime(new Date("2026-12-22T11:43:01Z"));
-            expect((await dav("lock").set("If", `(${lock})`)).status).toBe(412);
-            await reserve();
-        } finally {
-            vi.useRealTimers();
-        }
+    it("keeps a save without its token out", async () => {
+        const { path } = await openAndLock();
+        expect((await save(path, "x")).status).toBe(423);
+        expect((await save(path, "x", "<opaquelocktoken:other>")).status).toBe(423);
+        const other = await open("anna");
+        expect((await save(other.path, "x")).status).toBe(423);
+        expect(content(current())).toBe("first");
     });
 
-    it("escapes the owner a client names", async () => {
-        await reserve();
-        const found = await dav("propfind");
-        expect(text(found)).toContain("<D:owner>David &lt;Z&gt;</D:owner>");
+    it("returns to the same person after a crash, not to another window", async () => {
+        const { path, token } = await openAndLock();
+        expect((await lock(path, "david")).headers["lock-token"]).toBe(token);
+        expect((await lock(path, "Notebook")).status).toBe(423);
     });
 
-    it("refuses an empty file, a stale one and a new name", async () => {
-        const lock = await reserve();
-        expect((await save("", lock)).status).toBe(400);
-        const stale = await request(app).put(FILE).set("If", `(${lock})`).set("If-Match", '"old"').send(Buffer.from("x"));
-        expect(stale.status).toBe(412);
-        const other = await request(app).put(`/word-edit/${TOKEN}/Jiny.docx`).send(Buffer.from("x"));
-        expect(other.status).toBe(403);
-        expect((await request(app).delete(FILE)).status).toBe(405);
-        expect(await versions()).toEqual([1]);
+    it("comes back after the computer slept through it, unless the document was taken", async () => {
+        const { path, token } = await openAndLock();
+        vi.setSystemTime(new Date("2026-12-22T12:00:00Z"));
+        expect((await refresh(path, token)).status).toBe(200);
+        expect(sessions()[0].lock_expires_at).toBe("2026-12-22T13:00:00.000Z");
+        vi.setSystemTime(new Date("2026-12-22T15:00:00Z"));
+        await openAndLock("anna");
+        expect((await save(path, "mine", token)).status).toBe(423);
     });
 
-    it("accepts the file times Word sets after a save", async () => {
-        const response = await dav("proppatch").send(
-            '<D:propertyupdate xmlns:D="DAV:" xmlns:Z="urn:schemas-microsoft-com:"><D:set><D:prop><Z:Win32LastModifiedTime>x</Z:Win32LastModifiedTime></D:prop></D:set></D:propertyupdate>',
-        );
-        expect(response.status).toBe(207);
-        expect(text(response)).toContain("Win32LastModifiedTime");
-        expect(text(response)).toContain("200 OK");
+    it("can be cancelled by anyone who may edit, and the open Word still saves safely", async () => {
+        const { path, token } = await openAndLock();
+        mocks.user.current = "anna";
+        mocks.role.current = "viewer";
+        expect((await request(app).delete("/word-sessions/doc")).status).toBe(403);
+        mocks.role.current = "editor";
+        expect((await request(app).delete("/word-sessions/doc")).status).toBe(200);
+        expect(mocks.recordAudit.mock.calls[0][1]).toMatchObject({
+            action: "document.word_released",
+            userId: "anna",
+        });
+        expect((await refresh(path, token)).status).toBe(412);
+        changeInMike("anna's");
+        expect((await save(path, "mine", token)).status).toBe(204);
+        expect(versions().map(content)).toEqual(["anna's", "mine"]);
     });
+});
 
-    it("shows what happened without the tokens", async () => {
-        const lock = await reserve();
-        await save("first", lock);
-        const state = await request(app).get(`/word-edit/${TOKEN}/state`);
-        expect(state.body.events.map((event: { method: string }) => event.method)).toEqual(["LOCK", "PUT"]);
-        expect(state.body.events[0].client).toBe("Word (Mac)");
-        expect(state.text).not.toContain("opaquelocktoken");
-        expect(state.text).not.toContain(TOKEN);
-        const page = await request(app).get(`/word-edit/${TOKEN}/`);
-        expect(page.headers["content-security-policy"]).toContain("script-src 'nonce-");
-        expect(page.text).not.toContain(TOKEN);
+describe("wordFileName", () => {
+    it("keeps the address short and free of what Word cannot open", () => {
+        expect(wordFileName("Smlouva č. 5/2026: návrh #2.docx")).toBe("Smlouva č. 5 2026 návrh 2.docx");
+        expect(encodeURIComponent(wordFileName(`${"ř".repeat(200)}.docx`)).length).toBeLessThan(140);
+        expect(wordFileName("🏠".repeat(60)).length).toBeGreaterThan(5);
+        expect(wordFileName(" ... .docx")).toBe("Dokument.docx");
+        expect(wordFileName(null)).toBe("Dokument.docx");
     });
 });

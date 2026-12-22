@@ -11,6 +11,7 @@ import {
   DOCS_ORGANIZE_FORBIDDEN,
   FOLDER_HAS_LOCKED_DOCUMENTS,
 } from "../../lib/permissions";
+import { SELECTION_HAS_DOCUMENT_IN_WORD, reservedInWord } from "../../lib/wordReservations";
 import {
   type Db,
   type RoleForbidden,
@@ -201,6 +202,17 @@ export async function deleteProjectFolder(
       kind: "role_forbidden",
       detail: FOLDER_HAS_LOCKED_DOCUMENTS,
     };
+  // Nor is one somebody has open in Word.
+  try {
+    if (await reservedInWord(db, docs.map((d) => d.id)))
+      return {
+        ok: false,
+        kind: "role_forbidden",
+        detail: SELECTION_HAS_DOCUMENT_IN_WORD,
+      };
+  } catch (error) {
+    return { ok: false, kind: "db_error", error: queryFailureCause(error) };
+  }
 
   if (!can(access.projectRole, "container.delete")) {
     const foreign = docs.some((d) => {
