@@ -1,36 +1,38 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
     AlertCircle,
     AlertTriangle,
     Check,
     Download,
-    Eye,
     FilePlus2,
     Loader2,
     Lock,
-    LockOpen,
     Pencil,
     Plus,
     Save,
     Signature,
     SquarePen,
-    Trash2,
     Upload,
 } from "lucide-react";
 import { ConfirmPopup } from "@/app/components/popups/ConfirmPopup";
 import { DeleteVersionConfirm } from "./DeleteVersionConfirm";
-import { FileTypeIcon } from "@/app/components/shared/FileTypeIcon";
 import { DocumentPaneTitle } from "@/app/components/shared/DocumentPaneTitle";
-import { LockedMark } from "@/app/components/shared/LockedMark";
+import {
+    DocumentVersionList,
+    formatVersionDate,
+    versionFilenameFor,
+    versionTitleFor,
+} from "@/app/components/shared/DocumentVersionList";
+import { RowActions } from "@/app/components/shared/RowActions";
 import { PdfView } from "@/app/components/shared/views/PdfView";
 import { DocxView } from "@/app/components/shared/views/DocxView";
 import type { DocxSaveState } from "@/app/components/shared/views/DocxRenderer.types";
 import { invalidateDocxBytes } from "@/app/hooks/useFetchDocxBytes";
 import { SpreadsheetView } from "@/app/components/shared/views/SpreadsheetView";
-import { CloseButton, PillButtonUI } from "@mike/ui";
+import { CloseButton, PillButtonUI, TextButtonUI } from "@mike/ui";
 import type { Document } from "@/app/components/shared/types";
 import type { DocumentVersion } from "@/app/lib/mikeApi";
 import { cn } from "@/app/lib/utils";
@@ -42,7 +44,6 @@ import { resolveDocumentViewType } from "@/app/lib/documentViewType";
 import { textLayerWarning } from "@/app/lib/textLayerWarning";
 import {
     LIQUID_FLOAT_PANEL_SURFACE_CLASS,
-    LIQUID_GLASS_FLAT_CLASS,
     LIQUID_GLASS_HOVER_CLASS,
     LIQUID_GLASS_SUBTLE_CLASS,
 } from "@/app/components/ui/liquid-surface";
@@ -58,10 +59,12 @@ const MIN_DATA_COLUMN_WIDTH = 280;
 const DEFAULT_DATA_COLUMN_WIDTH = 340;
 const RESIZER_WIDTH = 0;
 const MAX_PANEL_WIDTH = 1180;
-/** A footer row whose buttons are equally wide, however many there are. */
-const FOOTER_ROW_CLASS = "grid auto-cols-fr grid-flow-col gap-2";
-/** A footer button that fills its share of the row. */
-const FOOTER_BUTTON_CLASS = "min-w-0 flex-1 whitespace-nowrap";
+/** A row of actions whose buttons are equally wide, however many there are. */
+const ACTION_ROW_CLASS = "grid auto-cols-fr grid-flow-col gap-2";
+/** An action that fills its share of the row. */
+const ACTION_BUTTON_CLASS = "min-w-0 whitespace-nowrap";
+const SECTION_HEADING_CLASS = "mb-3 text-xs font-medium text-gray-900";
+const ICON_BUTTON_CLASS = `inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-gray-500 transition-colors hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 disabled:cursor-not-allowed disabled:opacity-40 ${LIQUID_GLASS_HOVER_CLASS}`;
 const DOCX_MIME =
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
@@ -342,7 +345,6 @@ export function DocumentSidePanel({
                 (a.version_number ?? -Infinity) ||
             b.created_at.localeCompare(a.created_at),
     );
-    const activeVersionCount = versions.length;
     const selectedVersion =
         versions.find((version) => version.id === versionId) ??
         versions.find((version) => version.id === currentVersionId) ??
@@ -721,6 +723,29 @@ export function DocumentSidePanel({
                             Details
                         </button>
                     </div>
+                    {!readOnly &&
+                        !editingDocx &&
+                        (deletingDocument ? (
+                            <span
+                                role="status"
+                                aria-label="Deleting"
+                                className="flex h-6 w-6 items-center justify-center text-gray-500"
+                            >
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            </span>
+                        ) : (
+                            <RowActions
+                                ariaLabel="Document actions"
+                                locked={locked}
+                                onDownload={() =>
+                                    void onDownloadDocument(doc.id)
+                                }
+                                onToggleLock={
+                                    onToggleLock && (() => onToggleLock(doc))
+                                }
+                                onDelete={requestDeleteDocument}
+                            />
+                        ))}
                     <CloseButton
                         onClick={() => leaveEdits(onClose)}
                         label="Close panel"
@@ -803,84 +828,239 @@ export function DocumentSidePanel({
                         mobilePane === "details" ? "flex" : "hidden md:flex",
                     )}
                 >
-                    <div className="mb-4 shrink-0">
-                        <div className="mb-3 text-xs font-medium text-gray-900">
-                            Name
-                        </div>
-                        {editingName ? (
-                            <div className="space-y-1.5">
-                                <div className="flex min-h-6 items-center gap-2">
-                                    <input
-                                        value={nameDraft}
-                                        onChange={(e) => {
-                                            setNameDraft(e.target.value);
-                                            setNameError(null);
-                                        }}
-                                        onKeyDown={(e) => {
-                                            if (e.key === "Enter") {
-                                                e.preventDefault();
-                                                void handleSaveName();
-                                            }
-                                            if (e.key === "Escape") {
-                                                setEditingName(false);
-                                                setNameError(null);
-                                            }
-                                        }}
-                                        className="h-6 min-w-0 flex-1 border-0 border-b border-gray-300 bg-transparent px-0 text-xs leading-6 text-gray-900 outline-none transition-colors focus:border-gray-500"
-                                        autoFocus
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => void handleSaveName()}
-                                        disabled={savingName}
-                                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-white/65 hover:text-gray-900 disabled:cursor-not-allowed disabled:opacity-40"
-                                        title="Save name"
+                    {/* What the file is opened for comes first; the rest
+                        scrolls below it. */}
+                    <div className="flex shrink-0 flex-col gap-2 empty:hidden">
+                        {readOnly ? (
+                            <div className={ACTION_ROW_CLASS}>
+                                <PillButtonUI
+                                    tone="white"
+                                    size="sm"
+                                    className={ACTION_BUTTON_CLASS}
+                                    onClick={() =>
+                                        void onDownloadDocument(doc.id)
+                                    }
+                                >
+                                    <Download className="h-3.5 w-3.5 shrink-0" />
+                                    Download
+                                </PillButtonUI>
+                                {onAdd && (
+                                    <PillButtonUI
+                                        tone="black"
+                                        size="sm"
+                                        className={ACTION_BUTTON_CLASS}
+                                        onClick={() => onAdd(doc)}
                                     >
-                                        {savingName ? (
-                                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                        ) : (
-                                            <Check className="h-3.5 w-3.5" />
-                                        )}
-                                    </button>
-                                </div>
-                                {nameError && (
-                                    <div className="text-xs text-red-600">
-                                        {nameError}
-                                    </div>
+                                        <Plus className="h-3.5 w-3.5 shrink-0" />
+                                        {addLabel}
+                                    </PillButtonUI>
                                 )}
                             </div>
-                        ) : (
-                            <div className="flex min-h-6 items-center gap-2">
-                                <div className="min-w-0 flex-1 truncate text-xs leading-6 text-gray-800">
-                                    {selectedFilename}
-                                </div>
-                                <LockedMark lockedAt={doc.locked_at} />
-                                {selectedVersionId && !readOnly && !locked && (
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setNameDraft(selectedFilename);
-                                            setEditingName(true);
-                                            setNameError(null);
-                                        }}
-                                        className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-white/65 hover:text-gray-900"
-                                        title="Edit name"
+                        ) : editingDocx ? (
+                            <>
+                                <PillButtonUI
+                                    tone="black"
+                                    size="sm"
+                                    className="w-full"
+                                    onClick={() => void saveEdits("version")}
+                                    disabled={
+                                        !unsavedEdits || savingEdits != null
+                                    }
+                                    loading={savingEdits === "version"}
+                                >
+                                    <FilePlus2 className="h-3.5 w-3.5 shrink-0" />
+                                    Save as new version
+                                </PillButtonUI>
+                                <div className={ACTION_ROW_CLASS}>
+                                    <PillButtonUI
+                                        tone="white"
+                                        size="sm"
+                                        className={ACTION_BUTTON_CLASS}
+                                        onClick={() =>
+                                            void saveEdits("replace")
+                                        }
+                                        disabled={
+                                            !unsavedEdits || savingEdits != null
+                                        }
+                                        loading={savingEdits === "replace"}
+                                        title="Save the changes to this version"
                                     >
-                                        <Pencil className="h-3.5 w-3.5" />
-                                    </button>
+                                        <Save className="h-3.5 w-3.5 shrink-0" />
+                                        Save
+                                    </PillButtonUI>
+                                    <PillButtonUI
+                                        tone="white"
+                                        size="sm"
+                                        className={ACTION_BUTTON_CLASS}
+                                        onClick={() => leaveEdits(stopEditing)}
+                                        disabled={savingEdits != null}
+                                    >
+                                        Cancel
+                                    </PillButtonUI>
+                                </div>
+                            </>
+                        ) : (
+                            (editableDocx || onSign) && (
+                                <div className={ACTION_ROW_CLASS}>
+                                    {editableDocx && (
+                                        <PillButtonUI
+                                            tone={locked ? "white" : "black"}
+                                            size="sm"
+                                            className={ACTION_BUTTON_CLASS}
+                                            onClick={() =>
+                                                onEdit
+                                                    ? onEdit(doc)
+                                                    : setEditing(true)
+                                            }
+                                            disabled={
+                                                locked ||
+                                                selectedVersionId == null
+                                            }
+                                        >
+                                            <SquarePen className="h-3.5 w-3.5 shrink-0" />
+                                            Edit
+                                        </PillButtonUI>
+                                    )}
+                                    {onSign && (
+                                        <PillButtonUI
+                                            tone={
+                                                editableDocx ? "white" : "black"
+                                            }
+                                            size="sm"
+                                            className={ACTION_BUTTON_CLASS}
+                                            onClick={() => onSign(doc)}
+                                        >
+                                            <Signature className="h-3.5 w-3.5 shrink-0" />
+                                            Sign
+                                        </PillButtonUI>
+                                    )}
+                                </div>
+                            )
+                        )}
+                        {locked && (
+                            <div className="flex min-h-6 items-center gap-2 text-xs text-gray-700">
+                                <Lock
+                                    aria-hidden="true"
+                                    className="h-3.5 w-3.5 shrink-0"
+                                />
+                                <span className="min-w-0 flex-1">
+                                    Locked against changes
+                                </span>
+                                {onToggleLock && !readOnly && (
+                                    <TextButtonUI
+                                        size="xs"
+                                        className="font-medium text-gray-900"
+                                        onClick={() => onToggleLock(doc)}
+                                    >
+                                        Unlock
+                                    </TextButtonUI>
                                 )}
+                            </div>
+                        )}
+                        {uploadError && (
+                            <div
+                                role="alert"
+                                className="flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-gray-900"
+                            >
+                                <AlertCircle
+                                    aria-hidden="true"
+                                    className="mt-px h-3.5 w-3.5 shrink-0 text-red-600"
+                                />
+                                <span>{uploadError}</span>
                             </div>
                         )}
                     </div>
 
-                    <div className="mb-3 shrink-0 text-xs font-medium text-gray-900">
-                        Document Data
-                    </div>
-                    <div className="shrink-0 rounded-xl py-2">
+                    <div className="-mx-2 mt-5 min-h-0 flex-1 overflow-y-auto px-2 pb-4 first:mt-0">
+                        <h3 className={SECTION_HEADING_CLASS}>
+                            Document Data
+                        </h3>
                         <div className="space-y-1.5">
+                            {editingName ? (
+                                <div>
+                                    <div className="flex min-h-6 items-center gap-1">
+                                        <input
+                                            value={nameDraft}
+                                            aria-label="Name"
+                                            onChange={(e) => {
+                                                setNameDraft(e.target.value);
+                                                setNameError(null);
+                                            }}
+                                            onKeyDown={(e) => {
+                                                if (e.key === "Enter") {
+                                                    e.preventDefault();
+                                                    void handleSaveName();
+                                                }
+                                                if (e.key === "Escape") {
+                                                    setEditingName(false);
+                                                    setNameError(null);
+                                                }
+                                            }}
+                                            className="h-6 min-w-0 flex-1 border-0 border-b border-gray-300 bg-transparent px-0 text-xs leading-6 text-gray-900 outline-none transition-colors focus:border-gray-500"
+                                            autoFocus
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                void handleSaveName()
+                                            }
+                                            disabled={savingName}
+                                            className={ICON_BUTTON_CLASS}
+                                            aria-label="Save name"
+                                            title="Save name"
+                                        >
+                                            {savingName ? (
+                                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                            ) : (
+                                                <Check className="h-3.5 w-3.5" />
+                                            )}
+                                        </button>
+                                    </div>
+                                    {nameError && (
+                                        <div
+                                            role="alert"
+                                            className="mt-1.5 text-xs text-red-600"
+                                        >
+                                            {nameError}
+                                        </div>
+                                    )}
+                                </div>
+                            ) : (
+                                <DataRow
+                                    label="Name"
+                                    value={selectedFilename}
+                                    fromDocument
+                                    action={
+                                        selectedVersionId &&
+                                        !readOnly &&
+                                        !locked && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setNameDraft(
+                                                        selectedFilename,
+                                                    );
+                                                    setEditingName(true);
+                                                    setNameError(null);
+                                                }}
+                                                className={cn(
+                                                    ICON_BUTTON_CLASS,
+                                                    // Level with the first line,
+                                                    // without making it taller.
+                                                    "-my-1",
+                                                )}
+                                                aria-label="Edit name"
+                                                title="Edit name"
+                                            >
+                                                <Pencil className="h-3.5 w-3.5" />
+                                            </button>
+                                        )
+                                    }
+                                />
+                            )}
                             <DataRow
                                 label="Type"
-                                value={selectedFileType ?? "—"}
+                                value={selectedFileType?.toUpperCase() ?? "—"}
                             />
                             <DataRow
                                 label="Size"
@@ -891,21 +1071,13 @@ export function DocumentSidePanel({
                                 }
                             />
                             <DataRow
-                                label="Version"
-                                value={
-                                    selectedVersionNumber != null
-                                        ? String(selectedVersionNumber)
-                                        : "—"
-                                }
+                                label="Uploaded by"
+                                value={ownerLabel}
+                                fromDocument
                             />
-                            <DataRow label="Uploaded by" value={ownerLabel} />
                             <DataRow
                                 label="Uploaded"
-                                value={
-                                    selectedUploadedAt
-                                        ? formatDateTime(selectedUploadedAt)
-                                        : "—"
-                                }
+                                value={formatVersionDate(selectedUploadedAt)}
                             />
                             {selectedTextLayerWarning && (
                                 <p className="flex items-start gap-1.5 rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
@@ -920,460 +1092,106 @@ export function DocumentSidePanel({
                                 onOpenDocument={onOpenDocument}
                             />
                         )}
-                    </div>
 
-                    {selectedFileType?.toLowerCase() === "pdf" && (
-                        <SignatureDetailsSection
-                            documentId={doc.id}
-                            versionId={selectedVersionId}
-                            expectSignatures={
-                                selectedIsCurrent &&
-                                (doc.signature_count ?? 0) +
-                                    (doc.timestamp_count ?? 0) >
-                                    0
-                            }
-                        />
-                    )}
-
-                    {!readOnly && (
-                        <>
-                            <div className="mb-2 mt-4 shrink-0 text-xs font-medium text-gray-900">
-                                Versions
-                            </div>
-                    <div className="-mx-2 min-h-24 flex-1 overflow-y-auto px-2 py-2">
-                            {versionsLoading && versions.length === 0 ? (
-                                <div className="space-y-1.5">
-                                    {Array.from({
-                                        length: versionSkeletonCount(
-                                            doc.active_version_number,
-                                        ),
-                                    }).map((_, index) => (
-                                        <VersionUploadSkeleton
-                                            key={`version-skeleton-${index}`}
-                                        />
-                                    ))}
-                                </div>
-                            ) : orderedVersions.length === 0 ? (
-                                <div className="py-2 text-xs text-gray-400">
-                                    No version history.
-                                </div>
-                            ) : (
-                                    <div className="space-y-1.5">
-                                        {uploading && <VersionUploadSkeleton />}
-                                        {orderedVersions.map((version) => {
-                                            const title =
-                                                versionTitleFor(version);
-                                            const filename =
-                                                versionFilenameFor(version);
-                                            const selected =
-                                                selectedVersionId ===
-                                                version.id;
-                                            const deleted =
-                                                version.deleted_at != null;
-                                            const versionDeleting =
-                                                deletingVersionId ===
-                                                version.id;
-                                            const versionReplacing =
-                                                replacingVersionId ===
-                                                version.id;
-                                            return (
-                                                <div
-                                                    key={version.id}
-                                                role="button"
-                                                tabIndex={0}
-                                                onClick={() => {
-                                                    if (deleted) return;
-                                                    leaveEdits(() => {
-                                                        setEditing(false);
-                                                        setUnsavedEdits(false);
-                                                        onSelectVersion(
-                                                            version.id,
-                                                            filename,
-                                                        );
-                                                    });
-                                                }}
-                                                    onKeyDown={(event) => {
-                                                        if (deleted) return;
-                                                        if (
-                                                            event.key !==
-                                                                "Enter" &&
-                                                            event.key !== " "
-                                                        )
-                                                            return;
-                                                    event.preventDefault();
-                                                    leaveEdits(() => {
-                                                        setEditing(false);
-                                                        setUnsavedEdits(false);
-                                                        onSelectVersion(
-                                                            version.id,
-                                                            filename,
-                                                        );
-                                                    });
-                                                }}
-                                                aria-disabled={deleted}
-                                                className={cn(
-                                                    `group relative flex w-full flex-col overflow-hidden rounded-lg px-3 py-2 ${LIQUID_GLASS_FLAT_CLASS} ${LIQUID_GLASS_HOVER_CLASS} transition-all`,
-                                                    deleted
-                                                        ? "cursor-not-allowed opacity-55"
-                                                        : "cursor-pointer",
-                                                )}
-                                            >
-                                                <div className="flex min-w-0 items-center gap-1.5">
-                                                    <FileTypeIcon
-                                                        fileType={filename}
-                                                        className="h-3 w-3 shrink-0"
-                                                    />
-                                                    <div
-                                                        className={cn(
-                                                            "min-w-0 flex-1 truncate text-xs font-medium text-gray-950",
-                                                        )}
-                                                    >
-                                                        {filename}
-                                                    </div>
-                                                    <span
-                                                        className={cn(
-                                                            "inline-flex shrink-0 items-center gap-1 text-[11px] font-normal",
-                                                            deleted
-                                                                ? "text-gray-300"
-                                                                : selected
-                                                                  ? "text-blue-500"
-                                                                  : "text-gray-400",
-                                                        )}
-                                                    >
-                                                        {selected &&
-                                                            !deleted && (
-                                                                <Eye className="h-3 w-3" />
-                                                            )}
-                                                        {title}
-                                                    </span>
-                                                </div>
-                                                <div className="flex min-w-0 items-center gap-2">
-                                                    <div className="min-w-0 flex-1 truncate text-[11px] text-gray-400">
-                                                        {version.created_at
-                                                            ? new Date(
-                                                                  version.created_at,
-                                                              ).toLocaleString()
-                                                            : "—"}
-                                                    </div>
-                                                        <div
-                                                            className={cn(
-                                                                "flex h-5 shrink-0 items-center gap-0.5 transition-opacity",
-                                                                deleted ||
-                                                                    selected
-                                                                    ? "opacity-100"
-                                                                    : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100",
-                                                            )}
-                                                    >
-                                                        {deleted ? (
-                                                            <span className="text-[11px] font-medium text-gray-800">
-                                                                Deleted
-                                                            </span>
-                                                        ) : (
-                                                            <>
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={(
-                                                                        event,
-                                                                    ) => {
-                                                                        event.stopPropagation();
-                                                                        requestReplaceVersion(
-                                                                            version,
-                                                                        );
-                                                                    }}
-                                                                    disabled={
-                                                                        locked ||
-                                                                        replacingVersionId !=
-                                                                            null ||
-                                                                        deletingVersionId !=
-                                                                            null
-                                                                    }
-                                                                    className="inline-flex h-5 w-5 items-center justify-center rounded-full text-blue-500 transition-colors hover:bg-blue-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40"
-                                                                    aria-label={`Replace ${title}`}
-                                                                    title="Replace version file"
-                                                                >
-                                                                    {versionReplacing ? (
-                                                                        <Loader2 className="h-3 w-3 animate-spin" />
-                                                                    ) : (
-                                                                        <Upload className="h-3 w-3" />
-                                                                    )}
-                                                                </button>
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={(
-                                                                        event,
-                                                                    ) => {
-                                                                        event.stopPropagation();
-                                                                        void onDownloadVersion(
-                                                                            doc.id,
-                                                                            version.id,
-                                                                            filename,
-                                                                        );
-                                                                    }}
-                                                                    className="inline-flex h-5 w-5 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
-                                                                    aria-label={`Download ${title}`}
-                                                                    title="Download version"
-                                                                >
-                                                                    <Download className="h-3 w-3" />
-                                                                </button>
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={(
-                                                                        event,
-                                                                    ) => {
-                                                                        event.stopPropagation();
-                                                                        requestDeleteVersion(
-                                                                            version,
-                                                                        );
-                                                                    }}
-                                                                    disabled={
-                                                                        locked ||
-                                                                        (canDelete &&
-                                                                            activeVersionCount <=
-                                                                                1) ||
-                                                                        deletingVersionId !=
-                                                                            null
-                                                                    }
-                                                                    className={cn(
-                                                                        "inline-flex h-5 w-5 items-center justify-center rounded-full text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40",
-                                                                        !canDelete &&
-                                                                            "cursor-not-allowed opacity-40 hover:bg-transparent hover:text-red-500",
-                                                                    )}
-                                                                    aria-label={`Delete ${title}`}
-                                                                    title={
-                                                                        canDelete
-                                                                            ? "Delete version"
-                                                                            : "Only the person who uploaded this document can delete its versions"
-                                                                    }
-                                                                >
-                                                                    {versionDeleting ? (
-                                                                        <Loader2 className="h-3 w-3 animate-spin" />
-                                                                    ) : (
-                                                                        <Trash2 className="h-3 w-3" />
-                                                                    )}
-                                                                </button>
-                                                            </>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                    </div>
-                                )}
-                            </div>
-                        </>
-                    )}
-
-                    {uploadError && (
-                        <div className="mx-4 mb-2 flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-gray-900">
-                            <AlertCircle className="h-3.5 w-3.5 shrink-0 text-red-600" />
-                            <span>{uploadError}</span>
-                        </div>
-                    )}
-
-                    {readOnly ? (
-                        // No versions list fills the column, so the actions
-                        // are pinned to the bottom themselves.
-                        <div className="mt-auto flex shrink-0 items-center justify-between gap-2 py-3">
-                            <PillButtonUI
-                                tone="white"
-                                size="normal"
-                                onClick={() => void onDownloadDocument(doc.id)}
-                                className={onAdd ? undefined : "ml-auto"}
-                            >
-                                <Download className="h-3.5 w-3.5 shrink-0" />
-                                Download
-                            </PillButtonUI>
-                            {onAdd && (
-                                <PillButtonUI
-                                    tone="blue"
-                                    size="normal"
-                                    onClick={() => onAdd(doc)}
-                                >
-                                    <Plus className="h-3.5 w-3.5 shrink-0" />
-                                    {addLabel}
-                                </PillButtonUI>
-                            )}
-                        </div>
-                    ) : (
-                        // Two rows of full-width buttons: the column is too
-                        // narrow for every action side by side, and a row
-                        // that wraps on its own leaves them misaligned.
-                        <div className="flex shrink-0 flex-col gap-2 py-3">
-                            <input
-                                ref={fileInputRef}
-                                type="file"
-                                accept={newVersionAccept}
-                                className="hidden"
-                                onChange={handleUpload}
+                        {selectedFileType?.toLowerCase() === "pdf" && (
+                            <SignatureDetailsSection
+                                documentId={doc.id}
+                                versionId={selectedVersionId}
+                                expectSignatures={
+                                    selectedIsCurrent &&
+                                    (doc.signature_count ?? 0) +
+                                        (doc.timestamp_count ?? 0) >
+                                        0
+                                }
                             />
-                            <input
-                                ref={replaceFileInputRef}
-                                type="file"
-                                accept={replaceVersionAccept}
-                                className="hidden"
-                                onChange={handleReplaceFileInputChange}
-                            />
-                            {editingDocx ? (
-                                <>
-                                    <div className={FOOTER_ROW_CLASS}>
-                                        <PillButtonUI
-                                            tone="white"
-                                            size="normal"
-                                            className={FOOTER_BUTTON_CLASS}
-                                            onClick={() =>
-                                                leaveEdits(stopEditing)
-                                            }
-                                            disabled={savingEdits != null}
-                                        >
-                                            Cancel
-                                        </PillButtonUI>
-                                        <PillButtonUI
-                                            tone="white"
-                                            size="normal"
-                                            className={FOOTER_BUTTON_CLASS}
-                                            onClick={() =>
-                                                void saveEdits("replace")
-                                            }
-                                            disabled={
-                                                !unsavedEdits ||
-                                                savingEdits != null
-                                            }
-                                            loading={savingEdits === "replace"}
-                                            title="Save the changes to this version"
-                                        >
-                                            <Save className="h-3.5 w-3.5 shrink-0" />
-                                            Save
-                                        </PillButtonUI>
-                                    </div>
-                                    <PillButtonUI
-                                        tone="blue"
-                                        size="normal"
-                                        className="w-full"
-                                        onClick={() => void saveEdits("version")}
-                                        disabled={
-                                            !unsavedEdits || savingEdits != null
-                                        }
-                                        loading={savingEdits === "version"}
-                                    >
-                                        <FilePlus2 className="h-3.5 w-3.5 shrink-0" />
-                                        Save as new version
-                                    </PillButtonUI>
-                                </>
-                            ) : (
-                                <>
-                                    {(editableDocx || onSign) && (
-                                        <div className={FOOTER_ROW_CLASS}>
-                                            {editableDocx && (
-                                                <PillButtonUI
-                                                    tone="white"
-                                                    size="normal"
-                                                    className={
-                                                        FOOTER_BUTTON_CLASS
-                                                    }
-                                                    onClick={() =>
-                                                        onEdit
-                                                            ? onEdit(doc)
-                                                            : setEditing(true)
-                                                    }
-                                                    disabled={
-                                                        locked ||
-                                                        selectedVersionId ==
-                                                            null
-                                                    }
-                                                >
-                                                    <SquarePen className="h-3.5 w-3.5 shrink-0" />
-                                                    Edit
-                                                </PillButtonUI>
-                                            )}
-                                            {onSign && (
-                                                <PillButtonUI
-                                                    tone="white"
-                                                    size="normal"
-                                                    className={
-                                                        FOOTER_BUTTON_CLASS
-                                                    }
-                                                    onClick={() => onSign(doc)}
-                                                >
-                                                    <Signature className="h-3.5 w-3.5 shrink-0" />
-                                                    Sign
-                                                </PillButtonUI>
-                                            )}
-                                        </div>
-                                    )}
-                                    <div className="flex gap-2">
-                                        <PillButtonUI
-                                            tone="white"
-                                            size="normal"
-                                            aria-label="Delete"
-                                            onClick={requestDeleteDocument}
-                                            disabled={deletingDocument || locked}
-                                            loading={deletingDocument}
-                                            className={cn(
-                                                "w-8 shrink-0 px-0 text-red-600 has-[svg]:pl-0",
-                                                !canDelete &&
-                                                    "cursor-not-allowed opacity-45 active:scale-100",
-                                            )}
-                                            title={
-                                                locked
-                                                    ? "Unlock the document to delete it"
-                                                    : canDelete
-                                                      ? "Delete document"
-                                                      : "Only the person who uploaded this document can delete it"
-                                            }
-                                        >
-                                            <Trash2
-                                                aria-hidden="true"
-                                                className="h-3.5 w-3.5 shrink-0"
-                                            />
-                                        </PillButtonUI>
-                                        {onToggleLock && (
-                                            <PillButtonUI
-                                                tone="white"
-                                                size="normal"
-                                                aria-label={
-                                                    locked ? "Unlock" : "Lock"
-                                                }
-                                                aria-pressed={locked}
-                                                onClick={() => onToggleLock(doc)}
-                                                className="w-8 shrink-0 px-0 has-[svg]:pl-0"
-                                                title={
-                                                    locked
-                                                        ? "Unlock the document"
-                                                        : "Lock the document against changes"
-                                                }
-                                            >
-                                                {locked ? (
-                                                    <Lock
-                                                        aria-hidden="true"
-                                                        className="h-3.5 w-3.5 shrink-0"
-                                                    />
-                                                ) : (
-                                                    <LockOpen
-                                                        aria-hidden="true"
-                                                        className="h-3.5 w-3.5 shrink-0"
-                                                    />
-                                                )}
-                                            </PillButtonUI>
-                                        )}
-                                        <PillButtonUI
-                                            tone="blue"
-                                            size="normal"
-                                            className={FOOTER_BUTTON_CLASS}
+                        )}
+
+                        {!readOnly && (
+                            <section className="mt-5">
+                                <div className="mb-1 flex min-h-6 items-center justify-between gap-2">
+                                    <h3 className="text-xs font-medium text-gray-900">
+                                        Versions
+                                    </h3>
+                                    {!editingDocx && (
+                                        <TextButtonUI
+                                            size="xs"
+                                            className="-mr-1.5"
                                             onClick={() =>
                                                 fileInputRef.current?.click()
                                             }
                                             disabled={uploading || locked}
                                             loading={uploading}
                                         >
-                                            <Upload className="h-3.5 w-3.5 shrink-0" />
+                                            <Upload
+                                                aria-hidden="true"
+                                                className="h-3.5 w-3.5 shrink-0"
+                                            />
                                             Upload new version
-                                        </PillButtonUI>
-                                    </div>
-                                </>
-                            )}
-                        </div>
-                    )}
+                                        </TextButtonUI>
+                                    )}
+                                </div>
+                                {/* The rows' own inset lines their text up
+                                    with the headings. */}
+                                <div className="-mx-2">
+                                    <DocumentVersionList
+                                        versions={orderedVersions}
+                                        loading={versionsLoading}
+                                        skeletonCount={versionSkeletonCount(
+                                            doc.active_version_number,
+                                        )}
+                                        uploading={uploading}
+                                        selectedId={selectedVersionId}
+                                        currentId={
+                                            currentVersionId ??
+                                            orderedVersions[0]?.id ??
+                                            null
+                                        }
+                                        locked={locked}
+                                        busyId={
+                                            replacingVersionId ??
+                                            deletingVersionId
+                                        }
+                                        canDelete={
+                                            !canDelete || versions.length > 1
+                                        }
+                                        onSelect={(version) =>
+                                            leaveEdits(() => {
+                                                setEditing(false);
+                                                setUnsavedEdits(false);
+                                                onSelectVersion(
+                                                    version.id,
+                                                    versionFilenameFor(version),
+                                                );
+                                            })
+                                        }
+                                        onDownload={(version) =>
+                                            void onDownloadVersion(
+                                                doc.id,
+                                                version.id,
+                                                versionFilenameFor(version),
+                                            )
+                                        }
+                                        onReplace={requestReplaceVersion}
+                                        onDelete={requestDeleteVersion}
+                                    />
+                                </div>
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    accept={newVersionAccept}
+                                    className="hidden"
+                                    onChange={handleUpload}
+                                />
+                                <input
+                                    ref={replaceFileInputRef}
+                                    type="file"
+                                    accept={replaceVersionAccept}
+                                    className="hidden"
+                                    onChange={handleReplaceFileInputChange}
+                                />
+                            </section>
+                        )}
+                    </div>
                 </aside>
             </div>
             <ConfirmPopup
@@ -1441,31 +1259,31 @@ export function DocumentSidePanel({
     );
 }
 
-function DataRow({ label, value }: { label: string; value: string }) {
+/** A label with its value; a long value wraps instead of being cut. */
+function DataRow({
+    label,
+    value,
+    fromDocument = false,
+    action,
+}: {
+    label: string;
+    value: string;
+    /** The value is a name somebody chose, never the interface's own words. */
+    fromDocument?: boolean;
+    action?: ReactNode;
+}) {
     return (
         <div className="grid grid-cols-[112px_minmax(0,1fr)] gap-2 text-xs">
             <span className="text-gray-600">{label}</span>
-            <span className="truncate text-gray-800">{value}</span>
-        </div>
-    );
-}
-
-function VersionUploadSkeleton() {
-    return (
-        <div className={`rounded-lg px-3 py-2 ${LIQUID_GLASS_FLAT_CLASS}`}>
-            <div className="animate-pulse space-y-2">
-                <div className="flex items-center justify-between gap-3">
-                    <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                        <div className="h-3 w-3 shrink-0 rounded bg-gray-200" />
-                        <div className="h-3 w-3/5 rounded-full bg-gray-200" />
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1">
-                        <div className="h-3 w-3 rounded bg-gray-200" />
-                        <div className="h-[11px] w-12 rounded-full bg-gray-200" />
-                    </div>
-                </div>
-                <div className="h-2.5 w-2/5 rounded-full bg-gray-200" />
-            </div>
+            <span className="flex min-w-0 items-start gap-1 text-gray-800">
+                <span
+                    className="min-w-0 flex-1 break-words"
+                    {...(fromDocument ? { "data-no-translate": true } : {})}
+                >
+                    {value}
+                </span>
+                {action}
+            </span>
         </div>
     );
 }
@@ -1479,22 +1297,6 @@ function versionSkeletonCount(activeVersionNumber: number | null | undefined) {
         return Math.min(activeVersionNumber, 8);
     }
     return 2;
-}
-
-function versionTitleFor(version: DocumentVersion | null) {
-    if (!version) return "this version";
-    if (
-        typeof version.version_number === "number" &&
-        version.version_number >= 1
-    ) {
-        return `Version ${version.version_number}`;
-    }
-    return "Version";
-}
-
-function versionFilenameFor(version: DocumentVersion) {
-    if (version.filename?.trim()) return version.filename.trim();
-    return version.source === "upload" ? "Original" : "—";
 }
 
 function fileTypeForVersion(version: DocumentVersion, fallback: string | null) {
@@ -1518,14 +1320,4 @@ function hasExtensionChange(previous: string, next: string) {
         filenameExtension(next)?.toLowerCase() !==
         previousExtension.toLowerCase()
     );
-}
-
-function formatDateTime(iso: string) {
-    return new Date(iso).toLocaleString(undefined, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-    });
 }

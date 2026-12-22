@@ -326,14 +326,14 @@ function SignatureEntry({ signature }: { signature: SignatureValidation }) {
     );
 }
 
-const HEADING_CLASS = "mb-3 mt-4 shrink-0 text-xs font-medium text-gray-900";
+const HEADING_CLASS = "mb-3 mt-5 shrink-0 text-xs font-medium text-gray-900";
 
 function Skeleton() {
     return (
         <div
             role="status"
             aria-label="Checking signatures"
-            className="shrink-0 animate-pulse space-y-2 py-2 motion-reduce:animate-none"
+            className="shrink-0 animate-pulse space-y-2 motion-reduce:animate-none"
         >
             <div className="h-3.5 w-2/5 rounded-full bg-gray-200" />
             {["w-3/5", "w-2/5", "w-4/5", "w-3/5", "w-1/2"].map((width, index) => (
@@ -408,7 +408,7 @@ export function SignatureDetailsSection({
         return (
             <>
                 <div className={HEADING_CLASS}>Signature Data</div>
-                <div className="shrink-0 space-y-1.5 py-2 text-xs text-gray-600">
+                <div className="shrink-0 space-y-1.5 text-xs text-gray-600">
                     <p>The signatures could not be checked.</p>
                     <button
                         type="button"
@@ -426,9 +426,7 @@ export function SignatureDetailsSection({
     return (
         <>
             <div className={HEADING_CLASS}>Signature Data</div>
-            {/* Takes the room it needs and scrolls when the column runs
-                out, so the versions below keep theirs. */}
-            <div className="min-h-24 shrink overflow-y-auto py-2">
+            <div>
                 <ul className="space-y-4">
                     {current.data.signatures.map((signature, index) => (
                         <SignatureEntry
