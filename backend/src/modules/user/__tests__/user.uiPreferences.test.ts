@@ -32,6 +32,7 @@ describe("validateUiPreferencesPayload", () => {
                     recentChats: 3,
                 },
                 language: "cs",
+                wordSave: "new-version",
             }),
         ).toEqual({
             ok: true,
@@ -45,6 +46,7 @@ describe("validateUiPreferencesPayload", () => {
                     recentChats: 3,
                 },
                 language: "cs",
+                wordSave: "new-version",
             },
         });
     });

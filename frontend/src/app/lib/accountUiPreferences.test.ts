@@ -49,6 +49,11 @@ import {
     getInterfaceLanguage,
     saveInterfaceLanguage,
 } from "./i18n/interfaceLanguage";
+import {
+    getWordSavePreference,
+    resetWordSavePreference,
+    saveWordSavePreference,
+} from "./wordSavePreference";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -106,6 +111,19 @@ describe("account appearance preferences", () => {
         stop = startAccountUiPreferencesSync("u1");
         await flush();
         expect(api.update).not.toHaveBeenCalled();
+    });
+
+    it("keeps what a double click on a Word document does with the account", async () => {
+        resetWordSavePreference();
+        api.get.mockResolvedValue({ wordSave: "new-version" });
+        stop = startAccountUiPreferencesSync("u1");
+        await flush();
+        expect(getWordSavePreference()).toBe("new-version");
+        expect(api.update).not.toHaveBeenCalled();
+        vi.useFakeTimers();
+        saveWordSavePreference("same-version");
+        vi.advanceTimersByTime(500);
+        expect(api.update).toHaveBeenCalledWith({ wordSave: "same-version" });
     });
 
     it("saves a later change to the account", async () => {

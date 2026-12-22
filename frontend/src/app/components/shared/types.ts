@@ -94,6 +94,13 @@ export interface Project {
   review_count?: number;
 }
 
+/** A document reserved by desktop Word until it is closed there. */
+export type WordSession = {
+  user_id: string;
+  user_name: string | null;
+  since: string;
+};
+
 export interface Document {
   /** Server-computed permissions on GET /single-documents/:id; absent fails closed. */
   can_edit?: boolean;
@@ -133,6 +140,8 @@ export interface Document {
    */
   locked_at?: string | null;
   locked_by?: string | null;
+  /** Who has the document open in desktop Word right now, if anybody. */
+  word_session?: WordSession | null;
   structure_tree: StructureNode[] | null;
   status: "pending" | "processing" | "ready" | "error";
   created_at: string | null;

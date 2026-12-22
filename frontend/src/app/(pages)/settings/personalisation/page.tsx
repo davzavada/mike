@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CustomInstructionsSection } from "@/app/components/settings/CustomInstructionsSection";
+import { WordDocumentsSection } from "@/app/components/settings/WordDocumentsSection";
 import { ResponseStyleSection } from "@/app/components/settings/ResponseStyleSection";
 import { GlassCardUI } from "@mike/ui";
 import { SettingsHeading } from "@/app/components/settings/SettingsHeading";
@@ -169,6 +170,8 @@ function PersonalisationForm({
       <ResponseStyleSection />
 
       <CustomInstructionsSection />
+
+      <WordDocumentsSection />
     </div>
   );
 }
