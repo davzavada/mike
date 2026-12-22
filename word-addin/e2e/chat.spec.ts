@@ -87,6 +87,34 @@ test("shows frontend-style quick actions before any message is sent", async ({
   // No bubbles yet: the message list isn't rendered.
 });
 
+test("leaves the quick actions out when they are turned off in Settings", async ({
+  addin,
+  page,
+}) => {
+  await page.route("**/user/profile", (route, request) => {
+    if (request.method() !== "GET") return route.fallback();
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        displayName: "Test User",
+        quickActionsVisible: false,
+      }),
+    });
+  });
+  await addin.gotoTaskpane();
+  await addin.expectAuthedShell();
+
+  await expect(page.getByRole("heading", { name: "Hi, Test" })).toBeVisible();
+  await expect(page.getByText("Quick actions", { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Proofread agreement" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Review tracked changes" }),
+  ).toHaveCount(0);
+});
+
 test("uses a floating icon header with no logo, tabs, or visible sign-out button", async ({
   addin,
   page,
