@@ -57,6 +57,8 @@ export default function DocxRenderer({ bytes, mode, toolbarVisible = true, filen
     return (
         <div ref={host} className={`${styles.host} relative flex h-full min-h-0 flex-col`} data-docx-renderer="eigenpal"
             data-toolbar-visible={toolbarVisible}
+            // A press moves on from the change the app was pointing at.
+            onPointerDownCapture={() => host.current?.removeAttribute("data-revision-focus")}
             onKeyDownCapture={(event) => {
                 if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
                     event.preventDefault();
@@ -84,7 +86,9 @@ export default function DocxRenderer({ bytes, mode, toolbarVisible = true, filen
                 menu={false}
                 navigation={{ toggle: false, open: navigationOpen, onOpenChange: setNavigationOpen }}
                 rulers={false}
-                contextMenu
+                // A preview is for reading and selecting text; the browser's own
+                // menu then offers Copy.
+                contextMenu={toolbarVisible}
                 className="min-h-0 flex-1 overflow-auto"
                 zoomMode={{ type: "fit", fit: "pageWidth", minZoom: 0.1, maxZoom: 1 }}
                 onFontError={() => setFontWarning(true)}
@@ -126,6 +130,7 @@ export default function DocxRenderer({ bytes, mode, toolbarVisible = true, filen
                                 const result = editor.setActiveReviewItem(revision.key, { reveal: "center" });
                                 if (!result.ok) return false;
                                 activeRevision.current = revision.key;
+                                host.current?.setAttribute("data-revision-focus", "");
                                 revisionSelection.current = null;
                                 editor.clearHighlights(CITATION_HIGHLIGHT);
                                 return true;
@@ -162,6 +167,7 @@ export default function DocxRenderer({ bytes, mode, toolbarVisible = true, filen
                             }
                             const key = activeRevision.current;
                             activeRevision.current = null;
+                            host.current?.removeAttribute("data-revision-focus");
                             // Do not dismiss a different review item the user opened.
                             if (key && editor.getReviewItems().some((item) => item.key === key && item.isActive)) {
                                 editor.setActiveReviewItem(null);
@@ -188,7 +194,7 @@ export default function DocxRenderer({ bytes, mode, toolbarVisible = true, filen
                     else onError();
                 }}
             >
-                <DocxReviewPanel editor={reviewEditor} author={reviewAuthor} toolbar={toolbar} surface={reviewSurface} rail={reviewRail} />
+                <DocxReviewPanel editor={reviewEditor} author={reviewAuthor} toolbar={toolbar} surface={reviewSurface} rail={reviewRail} preview={!toolbarVisible} />
             </DocxEditor>
             {toolbar && <DocxNavigationMenu toolbar={toolbar} open={navigationOpen} editor={reviewEditor}
                 onToggle={() => setNavigationOpen((open) => !open)} />}

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createPortal } from "react-dom";
 import { expect, it, vi } from "vitest";
 import type { Document } from "@/app/components/shared/types";
@@ -31,25 +32,30 @@ function renderPanel(
         readOnly?: boolean;
         versions?: DocumentVersion[];
         onSign?: (doc: Document) => void;
+        doc?: Document;
+        onSelectVersion?: (versionId: string, label: string) => void;
+        onDownloadVersion?: () => void;
+        onToggleLock?: (doc: Document) => void;
     } = {},
 ) {
     render(
         <DocumentSidePanel
-            doc={doc}
+            doc={options.doc ?? doc}
             readOnly={options.readOnly ?? true}
             versions={options.versions ?? []}
             versionsLoading={false}
             onClose={onClose}
             onLoadVersions={vi.fn()}
-            onSelectVersion={vi.fn()}
+            onSelectVersion={options.onSelectVersion ?? vi.fn()}
             onDownloadDocument={vi.fn()}
-            onDownloadVersion={vi.fn()}
+            onDownloadVersion={options.onDownloadVersion ?? vi.fn()}
             onRenameVersion={vi.fn()}
             onDeleteVersion={vi.fn()}
             onUploadNewVersion={vi.fn()}
             onReplaceVersion={vi.fn()}
             onDelete={vi.fn()}
             onSign={options.onSign}
+            onToggleLock={options.onToggleLock}
         />,
     );
     return onClose;
@@ -89,16 +95,16 @@ it("titles the document view and lists the latest version first", () => {
     expect(screen.queryByText("V3")).not.toBeInTheDocument();
     expect(
         screen
-            .getAllByRole("button", { name: /^Download Version/ })
+            .getAllByRole("button", { name: /^Actions for Version/ })
             .map((button) => button.getAttribute("aria-label")),
     ).toEqual([
-        "Download Version 3",
-        "Download Version 2",
-        "Download Version 1",
+        "Actions for Version 3",
+        "Actions for Version 2",
+        "Actions for Version 1",
     ]);
 });
 
-it("offers Sign beside the upload when the document can be signed", () => {
+it("offers Sign when the document can be signed", () => {
     const onSign = vi.fn();
     renderPanel(vi.fn(), { readOnly: false, onSign });
 
@@ -115,4 +121,81 @@ it("does not offer Sign where nothing can be signed", () => {
 it("does not offer Sign in a read-only panel", () => {
     renderPanel(vi.fn(), { readOnly: true, onSign: vi.fn() });
     expect(screen.queryByRole("button", { name: "Sign" })).not.toBeInTheDocument();
+});
+
+const twoVersions: DocumentVersion[] = [2, 1].map((n) => ({
+    id: `v${n}`,
+    version_number: n,
+    source: "upload",
+    created_at: `2026-09-0${n}T00:00:00Z`,
+    filename: n === 2 ? "agreement.docx" : "draft.docx",
+}));
+
+it("marks the version on view and the current one, and shows another when chosen", async () => {
+    const user = userEvent.setup();
+    const onSelectVersion = vi.fn();
+    renderPanel(vi.fn(), {
+        readOnly: false,
+        versions: twoVersions,
+        onSelectVersion,
+    });
+
+    const latest = screen.getByRole("button", { name: /^Version 2/ });
+    expect(latest).toHaveAttribute("aria-current", "true");
+    expect(latest).toHaveTextContent("Current");
+    // Only a name that differs from the latest version's is repeated.
+    expect(latest).not.toHaveTextContent("agreement.docx");
+    const older = screen.getByRole("button", { name: /^Version 1/ });
+    expect(older).toHaveTextContent("draft.docx");
+    expect(older).not.toHaveAttribute("aria-current");
+
+    await user.click(older);
+    expect(onSelectVersion).toHaveBeenCalledExactlyOnceWith("v1", "draft.docx");
+});
+
+it("keeps the panel open and the version unchanged while its menu is used", async () => {
+    const user = userEvent.setup();
+    const onSelectVersion = vi.fn();
+    const onDownloadVersion = vi.fn();
+    const onClose = renderPanel(vi.fn(), {
+        readOnly: false,
+        versions: twoVersions,
+        onSelectVersion,
+        onDownloadVersion,
+    });
+
+    await user.click(
+        screen.getByRole("button", { name: "Actions for Version 1" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Download" }));
+
+    expect(onDownloadVersion).toHaveBeenCalledExactlyOnceWith(
+        "doc-1",
+        "v1",
+        "draft.docx",
+    );
+    expect(onSelectVersion).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+});
+
+it("says that a locked document cannot be changed, and unlocks it", async () => {
+    const user = userEvent.setup();
+    const onToggleLock = vi.fn();
+    const locked = { ...doc, locked_at: "2026-12-22T10:00:00Z" };
+    renderPanel(vi.fn(), {
+        readOnly: false,
+        doc: locked,
+        versions: twoVersions,
+        onToggleLock,
+    });
+
+    expect(screen.getByText("Locked against changes")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Edit" })).toBeDisabled();
+    expect(
+        screen.getByRole("button", { name: "Upload new version" }),
+    ).toBeDisabled();
+    expect(screen.queryByTitle("Edit name")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Unlock" }));
+    expect(onToggleLock).toHaveBeenCalledExactlyOnceWith(locked);
 });

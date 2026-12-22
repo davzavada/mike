@@ -72,6 +72,26 @@ function renderPanel(overrides: Record<string, unknown> = {}) {
     return props;
 }
 
+/** The document's own actions live in the menu at the top of the panel. */
+async function chooseDocumentAction(
+    user: ReturnType<typeof userEvent.setup>,
+    name: string,
+) {
+    await user.click(screen.getByRole("button", { name: "Document actions" }));
+    await user.click(await screen.findByRole("menuitem", { name }));
+}
+
+async function chooseVersionAction(
+    user: ReturnType<typeof userEvent.setup>,
+    version: number,
+    name: string,
+) {
+    await user.click(
+        screen.getByRole("button", { name: `Actions for Version ${version}` }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name }));
+}
+
 describe("DocumentSidePanel failures", () => {
     beforeEach(() => clearToasts());
     afterEach(() => clearToasts());
@@ -83,7 +103,7 @@ describe("DocumentSidePanel failures", () => {
         );
         renderPanel({ onDelete });
 
-        await user.click(screen.getByRole("button", { name: /^Delete$/ }));
+        await chooseDocumentAction(user, "Delete");
 
         const alert = await screen.findByRole("alert");
         expect(alert).toHaveTextContent("Couldn't delete this document");
@@ -98,7 +118,7 @@ describe("DocumentSidePanel failures", () => {
             .mockResolvedValueOnce(undefined);
         const { onClose } = renderPanel({ onDelete });
 
-        await user.click(screen.getByRole("button", { name: /^Delete$/ }));
+        await chooseDocumentAction(user, "Delete");
         await user.click(await screen.findByRole("button", { name: "Retry" }));
 
         expect(onDelete).toHaveBeenCalledTimes(2);
@@ -118,9 +138,7 @@ describe("DocumentSidePanel failures", () => {
             onDeleteVersion,
         });
 
-        await user.click(
-            screen.getByRole("button", { name: "Delete Version 2" }),
-        );
+        await chooseVersionAction(user, 2, "Delete version");
         // Nothing is deleted on the first click: the file would be gone for good.
         expect(onDeleteVersion).not.toHaveBeenCalled();
         const dialog = await screen.findByRole("dialog", { name: "Delete V2?" });
@@ -144,7 +162,7 @@ describe("DocumentSidePanel failures", () => {
             ],
         });
 
-        expect(screen.getByRole("button", { name: "Delete Version 1" })).toBeTruthy();
+        expect(screen.getByText("Version 1")).toBeTruthy();
         expect(screen.queryByText("Version 2")).toBeNull();
         expect(screen.queryByText("Deleted")).toBeNull();
     });
@@ -160,9 +178,7 @@ describe("DocumentSidePanel failures", () => {
             onDeleteVersion,
         });
 
-        await user.click(
-            screen.getByRole("button", { name: "Delete Version 2" }),
-        );
+        await chooseVersionAction(user, 2, "Delete version");
         const dialog = await screen.findByRole("dialog", { name: "Delete V2?" });
         await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
@@ -209,7 +225,7 @@ describe("DocumentSidePanel failures", () => {
     const user = userEvent.setup();
     const onDelete = vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce(undefined);
     renderPanel({ versions: [version(), version({id: "version-2", version_number: 2})], onDelete });
-    await user.click(screen.getByRole("button", {name: /^Delete$/}));
+    await chooseDocumentAction(user, "Delete");
     const dialog = await screen.findByRole("dialog", {name: "Delete document?"});
     await user.click(within(dialog).getByRole("button", {name: /^Delete$/}));
     await screen.findByRole("alert");
