@@ -40,8 +40,11 @@ it("locks the native editor when Edit is off without replacing its document", ()
     const { rerender } = render(<DocxRenderer {...props} toolbarVisible={false} />);
     const document = state.props.document;
     expect(state.props.mode).toBe("view");
+    // Reading selects text; the browser's own menu offers Copy.
+    expect(state.props.contextMenu).toBe(false);
     rerender(<DocxRenderer {...props} toolbarVisible />);
     expect(state.props.mode).toBe("edit");
+    expect(state.props.contextMenu).toBe(true);
     expect(state.props.document).toBe(document);
     rerender(<DocxRenderer {...props} toolbarVisible={false} />);
     expect(state.props.mode).toBe("view");
@@ -85,7 +88,8 @@ it("toggles navigation from More and follows the panel close action", async () =
 
 it("activates the exact native body revision, including paired replacements, and clears only its own highlight", () => {
     const onReady = vi.fn();
-    render(<DocxRenderer bytes={new ArrayBuffer(1)} mode="edit" onReady={onReady} onError={vi.fn()} />);
+    const { container } = render(<DocxRenderer bytes={new ArrayBuffer(1)} mode="edit" onReady={onReady} onError={vi.fn()} />);
+    const host = container.querySelector("[data-docx-renderer]")!;
     const revision = (key: string, ids: string[], partName: string, paragraphId: string) => ({
         kind: "revision", key, isActive: false,
         item: { addresses: ids.map((id) => ({ id })), ranges: [{ partName, start: { paragraphId } }] },
@@ -106,6 +110,10 @@ it("activates the exact native body revision, including paired replacements, and
     const surface = onReady.mock.calls[0][0];
     expect(surface.activateRevision({ ins: "8", del: "7" })).toBe(true);
     expect(editor.setActiveReviewItem).toHaveBeenLastCalledWith("replacement", { reveal: "center" });
+    // A preview picks out this change, until the reader presses elsewhere.
+    expect(host).toHaveAttribute("data-revision-focus");
+    fireEvent.pointerDown(host);
+    expect(host).not.toHaveAttribute("data-revision-focus");
     // The edit replaces any citation the viewer was showing.
     expect(editor.clearHighlights).toHaveBeenLastCalledWith("citation");
     expect(surface.activateRevision({ ins: "18" })).toBe(true);

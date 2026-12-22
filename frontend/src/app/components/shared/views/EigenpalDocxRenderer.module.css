@@ -207,6 +207,24 @@
     display: none !important;
 }
 
+/* A preview is for reading: the change or comment under a click is not picked
+   out, only one the app itself points at (`data-revision-focus`). */
+.host[data-toolbar-visible="false"]:not([data-revision-focus]) {
+    :global(.docx-revision-band--active) {
+        background: transparent !important;
+    }
+
+    :global(.docx-comment-band--active) {
+        background: color-mix(in srgb, var(--doc-comment-bg) 80%, transparent) !important;
+        box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--doc-comment-border) 55%, transparent) !important;
+    }
+
+    :global(.docx-comment-band--resolved-active) {
+        background: transparent !important;
+        box-shadow: none !important;
+    }
+}
+
 .host :global(.docx-editor) > div:has(:global(.docx-toolbar)) > div:first-child {
     display: none !important;
 }

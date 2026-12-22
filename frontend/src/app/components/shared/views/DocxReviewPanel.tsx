@@ -34,6 +34,7 @@ export function DocxReviewPanel({
     toolbar = null,
     surface = null,
     rail = null,
+    preview = false,
 }: {
     editor: Editor | null;
     author?: string;
@@ -41,6 +42,8 @@ export function DocxReviewPanel({
     surface?: HTMLElement | null;
     /** Flex row holding the viewport; the column is appended after it. */
     rail?: HTMLElement | null;
+    /** Only shown for reading: clicking a change or a comment offers nothing. */
+    preview?: boolean;
 }) {
     const [column, setColumn] = useState<HTMLElement | null>(null);
     useEditorSnapshot(editor);
@@ -87,7 +90,7 @@ export function DocxReviewPanel({
                 toolbar={toolbar}
                 surface={surface}
             />
-            {surface && (
+            {surface && !preview && (
                 <DocxReviewActions
                     editor={editor}
                     surface={surface}

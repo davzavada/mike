@@ -114,7 +114,7 @@ function fixture(open = true) {
     };
     return editor;
 }
-function view(editor: ReturnType<typeof fixture>) {
+function view(editor: ReturnType<typeof fixture>, preview = false) {
     return (
         <DocxReviewPanel
             editor={editor as unknown as Editor}
@@ -122,6 +122,7 @@ function view(editor: ReturnType<typeof fixture>) {
             toolbar={toolbar}
             surface={surface}
             rail={rail}
+            preview={preview}
         />
     );
 }
@@ -492,4 +493,33 @@ it("opens for an announced request made in the same step as an edit", () => {
         screen.getByRole("complementary", { name: "Document comments" }),
     ).toBeVisible();
     expect(editor.snapshot().reviewPaneOpen).toBe(true);
+});
+
+it("offers nothing on a tracked change while the document is only previewed", () => {
+    const editor = fixture(false);
+    editor.getReviewItems = () =>
+        [
+            {
+                kind: "revision",
+                key: "revision-one",
+                item: {
+                    addresses: [{ id: "8", author: "Author", date: "date" }],
+                    ranges: [{ partName: "/word/document.xml" }],
+                },
+            },
+        ] as unknown as ReviewItemPlacement[];
+    surface.innerHTML =
+        '<span data-paragraph-id="/word/document.xml#p2" data-revision-id="8" data-review-author="Author" data-revision-date="date">Inserted</span>';
+    const { rerender } = render(view(editor, true));
+
+    fireEvent.click(screen.getByText("Inserted"));
+    // Left to the browser, whose own menu offers Copy.
+    expect(fireEvent.contextMenu(screen.getByText("Inserted"))).toBe(true);
+    expect(screen.queryByRole("menu")).toBeNull();
+
+    rerender(view(editor));
+    fireEvent.click(screen.getByText("Inserted"));
+    expect(
+        screen.getByRole("menuitem", { name: "Accept tracked change" }),
+    ).toBeVisible();
 });
