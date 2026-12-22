@@ -101,6 +101,7 @@ export {
   getLibrary,
   getLibraryFolderChildren,
   getProjectDirectoryLevel,
+  getOrgPreferences,
   getUserProfile,
   getWorkflowAssetUrl,
   listOrgs,

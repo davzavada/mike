@@ -354,6 +354,21 @@ export async function listOrgs(): Promise<Org[]> {
   return apiRequest<Org[]>("organizations.list", "/orgs");
 }
 
+/** The organization's Features the pane acts on; the server sends more. */
+export interface OrgPreferences {
+  quick_actions_visible: boolean;
+}
+
+/** The settings an organization governs work in its workspace with. */
+export async function getOrgPreferences(
+  orgId: string,
+): Promise<OrgPreferences> {
+  return apiRequest<OrgPreferences>(
+    "organizations.preferences",
+    `/orgs/${encodeURIComponent(orgId)}/preferences`,
+  );
+}
+
 export async function listProjects(pagination?: {
   limit?: number;
   offset?: number;
@@ -385,6 +400,8 @@ interface UserProfile extends Partial<RouterProfileLists> {
   lastSelectedChatModel: string | null;
   lastSelectedReasoningLevel: ReasoningLevel;
   mfaOnLogin: boolean;
+  /** Settings > Features in the web app; absent from an older server. */
+  quickActionsVisible?: boolean;
   apiKeyStatus: ApiKeyStatus;
 }
 

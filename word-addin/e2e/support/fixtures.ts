@@ -415,6 +415,17 @@ export const test = base.extend<{ addin: Addin }>({
       });
     });
 
+    // In an organization's workspace its Features decide whether the empty
+    // chat shows the quick actions.
+    await page.route("**/orgs/*/preferences", (route, request) => {
+      if (request.method() !== "GET") return route.fallback();
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ quick_actions_visible: true }),
+      });
+    });
+
     // Chat history preloads on every authenticated Assistant mount. Keep that
     // eager GET hermetic so unrelated specs never leak to a developer's live
     // backend (where a 401 can clear the seeded test session). History specs

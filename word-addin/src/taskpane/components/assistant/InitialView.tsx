@@ -1,9 +1,10 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import quickActionsIcon from "@icons/features/quick-actions.svg";
-import { greetingName } from "@mike/client";
-import { getUserProfile } from "../../api/mikeApi";
+import { greetingName, workspaceOrgId } from "@mike/client";
+import { getOrgPreferences, getUserProfile } from "../../api/mikeApi";
 import { MikeIcon } from "../../../shared/chat/mike-icon";
 import type { QuickAction } from "../../types";
+import { useAddinWorkspace } from "../../lib/addinWorkspace";
 import { useQuickActions } from "../../lib/quickActionStore";
 import { quickActionDisplayName } from "../../lib/quickActions";
 
@@ -38,6 +39,14 @@ export function InitialView({
   const [loaded, setLoaded] = useState(false);
   const [iconOffset, setIconOffset] = useState(0);
   const [textOffset, setTextOffset] = useState(0);
+  const { workspaceId } = useAddinWorkspace();
+  const orgId = workspaceOrgId(workspaceId);
+  // Whether the quick actions row is on, as set under Settings > Features in
+  // the web app: the person's own setting in Personal, the organization's in
+  // its workspace. `null` until known, so a row turned off never flashes by.
+  const [personalVisible, setPersonalVisible] = useState<boolean | null>(null);
+  const [orgVisible, setOrgVisible] = useState<boolean | null>(null);
+  const quickActionsVisible = orgId ? orgVisible : personalVisible;
   const quickActions = useQuickActions();
   const textRef = useRef<HTMLHeadingElement>(null);
 
@@ -45,17 +54,39 @@ export function InitialView({
     let cancelled = false;
     void getUserProfile()
       .then((profile) => {
-        if (!cancelled) setName(greetingName(profile.displayName));
+        if (cancelled) return;
+        setName(greetingName(profile.displayName));
+        setPersonalVisible(profile.quickActionsVisible !== false);
       })
       .catch(() => {
-        // Only the greeting's name is at stake; "Hi there" is a complete
-        // greeting, so a failed profile read needs no interruption.
-        if (!cancelled) setName("there");
+        // "Hi there" is a complete greeting and the quick actions are on by
+        // default, so a failed profile read needs no interruption.
+        if (cancelled) return;
+        setName("there");
+        setPersonalVisible(true);
       });
     return () => {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    setOrgVisible(null);
+    if (!orgId) return;
+    let cancelled = false;
+    void getOrgPreferences(orgId)
+      .then((preferences) => {
+        if (!cancelled) setOrgVisible(preferences.quick_actions_visible);
+      })
+      .catch(() => {
+        // As in the web app: the organization may have turned them off, so
+        // they stay out while its setting cannot be read.
+        if (!cancelled) setOrgVisible(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [orgId]);
 
   useLayoutEffect(() => {
     const text = textRef.current;
@@ -131,41 +162,45 @@ export function InitialView({
           {notice}
         </p>
       )}
-      <div className="flex h-5 items-center justify-center">
-        <span className="flex items-center gap-1.5 text-xs font-medium text-gray-800">
-          <img
-            src={quickActionsIcon}
-            alt=""
-            aria-hidden="true"
-            draggable={false}
-            className="h-3.5 w-3.5 shrink-0 object-contain"
-          />
-          Quick actions
-        </span>
-      </div>
-      <div className="mt-3 flex flex-wrap justify-center gap-2 text-xs">
-        {onPrompt && (
-          <button
-            type="button"
-            onClick={() => onPrompt(REVIEW_MARKUP_PROMPT)}
-            className={CHIP_CLASS}
-          >
-            Review tracked changes
-          </button>
-        )}
-        {quickActions
-          .filter((action) => action.enabled)
-          .map((action) => (
-            <button
-              key={action.id}
-              type="button"
-              onClick={() => onSelect(action)}
-              className={CHIP_CLASS}
-            >
-              {quickActionDisplayName(action)}
-            </button>
-          ))}
-      </div>
+      {quickActionsVisible !== false && (
+        <div className={quickActionsVisible ? undefined : "invisible"}>
+          <div className="flex h-5 items-center justify-center">
+            <span className="flex items-center gap-1.5 text-xs font-medium text-gray-800">
+              <img
+                src={quickActionsIcon}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                className="h-3.5 w-3.5 shrink-0 object-contain"
+              />
+              Quick actions
+            </span>
+          </div>
+          <div className="mt-3 flex flex-wrap justify-center gap-2 text-xs">
+            {onPrompt && (
+              <button
+                type="button"
+                onClick={() => onPrompt(REVIEW_MARKUP_PROMPT)}
+                className={CHIP_CLASS}
+              >
+                Review tracked changes
+              </button>
+            )}
+            {quickActions
+              .filter((action) => action.enabled)
+              .map((action) => (
+                <button
+                  key={action.id}
+                  type="button"
+                  onClick={() => onSelect(action)}
+                  className={CHIP_CLASS}
+                >
+                  {quickActionDisplayName(action)}
+                </button>
+              ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

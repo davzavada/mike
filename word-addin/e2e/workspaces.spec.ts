@@ -128,6 +128,31 @@ test("a chat started in an organization lists and starts there", async ({
   await expect(page.getByText("No chats saved for this document")).toBeVisible();
 });
 
+test("an organization's setting decides on the quick actions in its workspace", async ({
+  addin,
+  page,
+}) => {
+  await mockOrgs(page, [[FIRM]]);
+  await page.route(`**/orgs/${ORG}/preferences`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ quick_actions_visible: false }),
+    }),
+  );
+  await addin.gotoTaskpane({ token: TOKEN });
+  await addin.expectAuthedShell();
+  const quickActions = page.getByText("Quick actions", { exact: true });
+  await expect(quickActions).toBeVisible();
+
+  await chooseWorkspace(page, "Firm LLP");
+  await expect(page.getByRole("heading", { name: "Hi, Test" })).toBeVisible();
+  await expect(quickActions).toHaveCount(0);
+
+  await chooseWorkspace(page, "Personal");
+  await expect(quickActions).toBeVisible();
+});
+
 test("an organization with chats on the device explains, and the server's refusal shows", async ({
   addin,
   page,
