@@ -145,6 +145,22 @@ Načtení do Wordu: manifest je na `https://word.davidzavada.cz/manifest.xml`.
 - **Word pro Windows:** sdílená složka jako důvěryhodný katalog doplňků
   (Centrum zabezpečení → Důvěryhodné katalogy doplňků).
 
+### Zkouška: úpravy ve Wordu přímo z prohlížeče
+
+Dvojklik v prohlížeči otevře dokument v desktopovém Wordu a uložení se vrátí
+rovnou do Mikea (WebDAV, `backend/src/modules/word-editing`). Zatím jen na
+vzorových souborech v paměti backendu, databáze ani úložiště se netýká.
+Zapíná se v `/opt/mike/.env` a po restartu backendu běží na
+`https://word.davidzavada.cz/api/word-edit/<token>/`:
+
+```bash
+WORD_EDIT_TRIAL_TOKEN=<openssl rand -hex 32>
+```
+
+Kdo má odkaz, může vzorové soubory měnit. Vypnutí: řádek smazat a backend
+znovu spustit. Přes `mike.davidzavada.cz` to nejde, Next.js metody WebDAV
+odmítá.
+
 ## Zálohy a místo
 
 - Před větší změnou: `ssh pve pct snapshot 105 pred-<zmena>`. Návrat:

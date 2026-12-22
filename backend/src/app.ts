@@ -28,6 +28,7 @@ import { authRouter } from "./modules/auth/auth.routes";
 import { uploadSessionsRouter } from "./modules/uploads/uploads.routes";
 import { importsRouter } from "./modules/imports/imports.routes";
 import { signingRouter } from "./modules/signing/signing.routes";
+import { wordEditingRouter } from "./modules/word-editing/wordEditing.routes";
 import {
   projectMemoryRouter,
   userMemoryRouter,
@@ -227,6 +228,15 @@ app.use(
     referrerPolicy: { policy: "no-referrer" },
   }),
 );
+
+// Desktop Word talking WebDAV (off unless WORD_EDIT_TRIAL_TOKEN is set). Ahead
+// of cors(), which would answer Word's OPTIONS itself, and of the shared
+// limiter: opening and saving one document takes a dozen requests.
+const wordEditLimiter = makeLimiter({
+  windowMs: minutes(envInt("RATE_LIMIT_WORD_EDIT_WINDOW_MINUTES", 15)),
+  max: envInt("RATE_LIMIT_WORD_EDIT_MAX", 1500),
+});
+app.use("/word-edit", wordEditLimiter, wordEditingRouter);
 
 export { configuredAllowedOrigins } from "./lib/origins";
 
