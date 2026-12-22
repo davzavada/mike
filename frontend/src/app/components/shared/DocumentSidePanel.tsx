@@ -8,6 +8,7 @@ import {
     Check,
     Download,
     FilePlus2,
+    FileText,
     Loader2,
     Lock,
     Pencil,
@@ -26,6 +27,10 @@ import {
     versionFilenameFor,
     versionTitleFor,
 } from "@/app/components/shared/DocumentVersionList";
+import {
+    WordSessionMark,
+    wordSessionLabel,
+} from "@/app/components/shared/WordSessionMark";
 import { RowActions } from "@/app/components/shared/RowActions";
 import { PdfView } from "@/app/components/shared/views/PdfView";
 import { DocxView } from "@/app/components/shared/views/DocxView";
@@ -127,6 +132,12 @@ interface DocumentSidePanelProps {
      * either way.
      */
     onToggleLock?: (doc: Document) => void;
+    /** Opens the current version in desktop Word. */
+    onOpenInWord?: (doc: Document) => void;
+    /** Frees a document somebody has open in Word. */
+    onCancelReservation?: (doc: Document) => void;
+    /** The signed-in person, to tell their own reservation from others'. */
+    ownUserId?: string;
 }
 
 export function DocumentSidePanel({
@@ -156,6 +167,9 @@ export function DocumentSidePanel({
     startEditing = false,
     onEdit,
     onToggleLock,
+    onOpenInWord,
+    onCancelReservation,
+    ownUserId,
 }: DocumentSidePanelProps) {
     const [mounted, setMounted] = useState(false);
     const [uploading, setUploading] = useState(false);
@@ -392,13 +406,16 @@ export function DocumentSidePanel({
         doc.owner_display_name?.trim() || doc.owner_email?.trim() || "—";
     // A locked document is read-only here until somebody unlocks it.
     const locked = !!doc.locked_at;
+    // So is one somebody has open in Word, until they close it.
+    const reserved = doc.word_session ?? null;
+    const frozen = locked || !!reserved;
     // Only a stored .docx can be edited; a .doc is shown through a conversion.
     const editableDocx =
         !readOnly &&
         !displayUrl &&
         selectedViewType === "docx" &&
         /\.docx$/i.test(selectedFilename);
-    const canEditDocx = editableDocx && !locked;
+    const canEditDocx = editableDocx && !frozen;
     // The viewer remounts once the version list names the version on screen,
     // so editing waits for it rather than lose what was typed before.
     const editingDocx = editing && canEditDocx && selectedVersionId != null;
@@ -737,6 +754,7 @@ export function DocumentSidePanel({
                             <RowActions
                                 ariaLabel="Document actions"
                                 locked={locked}
+                                reserved={!!reserved}
                                 onDownload={() =>
                                     void onDownloadDocument(doc.id)
                                 }
@@ -904,7 +922,7 @@ export function DocumentSidePanel({
                                 <div className={ACTION_ROW_CLASS}>
                                     {editableDocx && (
                                         <PillButtonUI
-                                            tone={locked ? "white" : "black"}
+                                            tone={frozen ? "white" : "black"}
                                             size="sm"
                                             className={ACTION_BUTTON_CLASS}
                                             onClick={() =>
@@ -913,7 +931,7 @@ export function DocumentSidePanel({
                                                     : setEditing(true)
                                             }
                                             disabled={
-                                                locked ||
+                                                frozen ||
                                                 selectedVersionId == null
                                             }
                                         >
@@ -921,6 +939,22 @@ export function DocumentSidePanel({
                                             Edit
                                         </PillButtonUI>
                                     )}
+                                    {editableDocx &&
+                                        onOpenInWord &&
+                                        selectedIsCurrent && (
+                                            <PillButtonUI
+                                                tone="white"
+                                                size="sm"
+                                                className={ACTION_BUTTON_CLASS}
+                                                onClick={() =>
+                                                    onOpenInWord(doc)
+                                                }
+                                                title="Open in Word"
+                                            >
+                                                <FileText className="h-3.5 w-3.5 shrink-0" />
+                                                Word
+                                            </PillButtonUI>
+                                        )}
                                     {onSign && (
                                         <PillButtonUI
                                             tone={
@@ -953,6 +987,26 @@ export function DocumentSidePanel({
                                         onClick={() => onToggleLock(doc)}
                                     >
                                         Unlock
+                                    </TextButtonUI>
+                                )}
+                            </div>
+                        )}
+                        {reserved && (
+                            <div className="flex min-h-6 items-center gap-2 text-xs text-gray-700">
+                                <WordSessionMark
+                                    session={reserved}
+                                    ownUserId={ownUserId}
+                                />
+                                <span className="min-w-0 flex-1">
+                                    {wordSessionLabel(reserved, ownUserId)}
+                                </span>
+                                {onCancelReservation && !readOnly && (
+                                    <TextButtonUI
+                                        size="xs"
+                                        className="font-medium text-gray-900"
+                                        onClick={() => onCancelReservation(doc)}
+                                    >
+                                        Cancel reservation
                                     </TextButtonUI>
                                 )}
                             </div>
@@ -1033,7 +1087,7 @@ export function DocumentSidePanel({
                                     action={
                                         selectedVersionId &&
                                         !readOnly &&
-                                        !locked && (
+                                        !frozen && (
                                             <button
                                                 type="button"
                                                 onClick={() => {
@@ -1119,7 +1173,7 @@ export function DocumentSidePanel({
                                             onClick={() =>
                                                 fileInputRef.current?.click()
                                             }
-                                            disabled={uploading || locked}
+                                            disabled={uploading || frozen}
                                             loading={uploading}
                                         >
                                             <Upload
@@ -1146,7 +1200,7 @@ export function DocumentSidePanel({
                                             orderedVersions[0]?.id ??
                                             null
                                         }
-                                        locked={locked}
+                                        locked={frozen}
                                         busyId={
                                             replacingVersionId ??
                                             deletingVersionId

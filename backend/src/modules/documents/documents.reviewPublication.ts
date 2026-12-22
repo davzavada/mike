@@ -8,6 +8,7 @@ import { contentSha256 } from "../../lib/documentVersions";
 import { deleteFileBestEffort, downloadFile, uploadFile } from "../../lib/storage";
 import type { Db } from "../../lib/supabase";
 import { profileAttributionName } from "../../lib/userLookup";
+import { reservedInWord } from "../../lib/wordReservations";
 import { processDocumentTextInline } from "./documents.indexing";
 import { logError } from "../../lib/log";
 import { safeError } from "../../lib/safeError";
@@ -83,8 +84,8 @@ export async function prepareDocumentReviewEdits(db: Db, args: {
     .eq("id", args.documentId).maybeSingle();
   if (docError) throw docError;
   if (!doc) return null;
-  // A locked document takes no review edits either.
-  if (doc.locked_at) return null;
+  // A locked document takes no review edits either, nor one open in Word.
+  if (doc.locked_at || (await reservedInWord(db, [args.documentId]))) return null;
   const access = await ensureDocAccess(doc, args.userId, args.userEmail, strictAccessReads(db));
   if (!access.ok || !can(access.projectRole, "content.edit")) return null;
   if (doc.current_version_id !== args.expectedVersion.id) return null;

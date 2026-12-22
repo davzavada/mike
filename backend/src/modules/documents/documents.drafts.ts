@@ -27,6 +27,7 @@ import {
     versionStorageKey,
 } from "../../lib/storage";
 import { contentSha256 } from "../../lib/documentVersions";
+import { DOCUMENT_IN_WORD, reservedInWord } from "../../lib/wordReservations";
 import { contentTypeForDocumentType, shouldConvertToPdf } from "../../lib/documentTypes";
 import { ensureDocumentAccess, getDocument } from "./documents.access";
 import {
@@ -217,6 +218,8 @@ export async function replaceWithDraft(
     if (state === "discarded") return failure("conflict", DISCARDED);
     // Saving the draft as a new document and discarding it stay open.
     if (loaded.doc.locked_at) return failure("forbidden", DOCUMENT_LOCKED);
+    if (await reservedInWord(db, [actor.documentId]))
+        return failure("forbidden", DOCUMENT_IN_WORD);
 
     // activate_document_version clears is_draft in the same transaction.
     const activation = await activateDocumentVersion(
@@ -253,6 +256,8 @@ export async function overwriteWithDraft(
     if (state === "discarded") return failure("conflict", DISCARDED);
     if (state === "replaced") return failure("conflict", ALREADY_REPLACED);
     if (doc.locked_at) return failure("forbidden", DOCUMENT_LOCKED);
+    if (await reservedInWord(db, [actor.documentId]))
+        return failure("forbidden", DOCUMENT_IN_WORD);
     if (!row.storage_path) return failure("not_found", DRAFT_NOT_FOUND);
 
     const current = await loadActiveVersion(actor.documentId, db);

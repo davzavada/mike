@@ -4,7 +4,6 @@
 export {
     DOCUMENT_METHODS,
     FOLDER_METHODS,
-    LOCK_SECONDS,
     lockGranted,
     lockedError,
     multistatus,
@@ -15,10 +14,17 @@ export {
     requestedProperties,
 } from "./wordEditing.dav";
 export {
-    DOCX_TYPE,
-    MAX_TRIAL_BYTES,
-    isTrialToken,
-    trialEnabled,
-    wordEditTrial,
-} from "./wordEditing.trial";
-export { trialPage } from "./wordEditing.trialPage";
+    cancelWordReservation,
+    describeSession,
+    isWordEditMode,
+    lockSession,
+    noteContentSeen,
+    openInWord,
+    readContent,
+    refreshLock,
+    resolveWordSession,
+    saveFromWord,
+    unlockSession,
+    wordEditBaseUrl,
+} from "./wordEditing.sessions";
+export type { WordSession } from "./wordEditing.sessions";

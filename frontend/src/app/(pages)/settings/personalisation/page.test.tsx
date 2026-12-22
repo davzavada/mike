@@ -61,7 +61,7 @@ describe("PersonalisationPage", () => {
     // Four background rows plus the four response style rows.
     expect(
       container.querySelectorAll('[data-slot="settings-row"]'),
-    ).toHaveLength(8);
+    ).toHaveLength(9);
 
     await user.click(screen.getByRole("button", { name: "Title" }));
     await user.click(

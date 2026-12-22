@@ -1085,6 +1085,7 @@ export type AccountUiPreferences = {
     font?: { reading?: string; interface?: string };
     sidebar?: { nav?: string[]; sections?: string[]; hidden?: string[] };
     language?: string;
+    wordSave?: string;
 };
 
 export async function getAccountUiPreferences(
@@ -2952,6 +2953,31 @@ export async function renameDocumentVersion(
             body: JSON.stringify({ filename }),
         },
     );
+}
+
+/** What a save in desktop Word does with the document's current version. */
+export type WordEditMode = "same_version" | "new_version";
+
+/**
+ * The address desktop Word opens the document under. It works without a
+ * login, for this person and this document only.
+ */
+export async function openWordSession(
+    documentId: string,
+    mode: WordEditMode,
+): Promise<{ url: string; editable: boolean }> {
+    return apiRequest("documents.directory", `/word-sessions/${encodeURIComponent(documentId)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode }),
+    });
+}
+
+/** Free a document somebody has open in Word. */
+export async function cancelWordSession(documentId: string): Promise<{ id: string }> {
+    return apiRequest("documents.directory", `/word-sessions/${encodeURIComponent(documentId)}`, {
+        method: "DELETE",
+    });
 }
 
 /** Lock a document against changes, or unlock it. */

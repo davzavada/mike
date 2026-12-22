@@ -53,6 +53,7 @@ const enrichedFields = {
   textless_page_count: activeVersion.textless_page_count,
   content_sha256: activeVersion.content_sha256,
   email_attachments_separate: false,
+  word_session: null,
   signature_count: 0,
   timestamp_count: 0,
 };
@@ -75,7 +76,10 @@ describe.each(paths)("rename response compatibility: %s", (path) => {
         data: { filename: "new.pdf" },
       },
       ...(isProject
-        ? [{ table: "document_versions", data: [activeVersion] }]
+        ? [
+            { table: "document_versions", data: [activeVersion] },
+            { table: "document_word_sessions", data: [] },
+          ]
         : []),
     ]);
     state.db = fake.db;

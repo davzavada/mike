@@ -29,6 +29,7 @@ import { deleteFileBestEffort, downloadFile, uploadFile } from "../../lib/storag
 import { reportError } from "../../lib/observability/sentry";
 import type { Db } from "../../lib/supabase";
 import { profileAttributionName } from "../../lib/userLookup";
+import { reservedInWord } from "../../lib/wordReservations";
 import {
   activateDocumentVersion,
   createDocumentVersion,
@@ -38,6 +39,10 @@ import {
 /** What the assistant is told about a locked document, with its way forward. */
 const DOCUMENT_LOCKED_FOR_ASSISTANT =
   "This document is locked against changes and cannot be edited. Tell the user it is locked. If they want an edited version, use replicate_document to make an editable copy and edit the copy.";
+
+/** Likewise for one a person has open in Word; a draft is still possible. */
+const DOCUMENT_IN_WORD_FOR_ASSISTANT =
+  "Somebody has this document open in Word, so it cannot be changed now. Tell the user to close it in Word first.";
 
 /**
  * Resolve the current .docx bytes for a document, preferring the active
@@ -152,6 +157,9 @@ export async function applyTrackedEditsToDocument(params: {
   // a person says the file must stay exactly as it is.
   if ((doc as { locked_at?: string | null }).locked_at)
     return { ok: false, error: DOCUMENT_LOCKED_FOR_ASSISTANT };
+  // A draft does not touch the content Word holds, so it stays possible.
+  if (!asDraft && (await reservedInWord(db, [documentId])))
+    return { ok: false, error: DOCUMENT_IN_WORD_FOR_ASSISTANT };
 
   // With drafts, further edits build on the open draft's bytes, not on the
   // active version the draft started from.

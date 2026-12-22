@@ -31,6 +31,7 @@ import {
     uploadOutcomeNeedsRetry,
     renameDocumentVersion,
     setDocumentLock,
+    type WordEditMode,
     type DocumentVersion,
     type UploadOutcome,
     type UploadProgress,
@@ -132,6 +133,12 @@ import {
 } from "@/app/components/signing/SignDocumentHost";
 import { SignedMark } from "@/app/components/signing/SignedMark";
 import { LockedMark } from "@/app/components/shared/LockedMark";
+import { WordSessionMark } from "@/app/components/shared/WordSessionMark";
+import { useWordEditing } from "@/app/hooks/useWordEditing";
+import {
+    WORD_EDIT_MODES,
+    getWordSavePreference,
+} from "@/app/lib/wordSavePreference";
 import { TableLoadMoreRow } from "@/app/components/shared/TableLoadMoreRow";
 import { LibrarySkeuoIcon } from "@/app/components/shared/AppSidebarSkeuoIcons";
 import { EmptyState } from "@/app/components/ui/empty-state";
@@ -164,6 +171,8 @@ import {
 // and should download instantly, while a large one risks an out-of-memory or a
 // gateway timeout and is worth the polling round trips.
 const ASYNC_ZIP_THRESHOLD = 10;
+/** How long a click on a Word document waits for a second one. */
+const DOUBLE_CLICK_WAIT_MS = 300;
 const DOC_TABLE_STICKY_CELL_CLASS = "table-sticky-cell";
 
 /**
@@ -504,6 +513,10 @@ export function DocTable({
     const { user } = useAuth();
     const ownProfile = useOptionalUserProfile()?.profile;
     const [viewingDoc, setViewingDoc] = useState<Document | null>(null);
+    const previewTimerRef = useRef<number | undefined>(undefined);
+    useEffect(() => () => window.clearTimeout(previewTimerRef.current), []);
+    const [reservationToCancel, setReservationToCancel] =
+        useState<Document | null>(null);
     // The document a row's Edit opened: its panel starts with editing on.
     const [editingDocId, setEditingDocId] = useState<string | null>(null);
     const [viewingDocVersion, setViewingDocVersion] = useState<{
@@ -915,6 +928,22 @@ export function DocTable({
         }
     }
 
+    /** Something was saved in Word: a history already on screen follows it. */
+    function refreshVersionsQuietly(docId: string) {
+        if (!versionsByDocId.has(docId)) return;
+        void listDocumentVersions(docId).then(
+            (res) =>
+                setVersionsByDocId((prev) =>
+                    new Map(prev).set(docId, {
+                        currentVersionId: res.current_version_id,
+                        versions: res.versions,
+                    }),
+                ),
+            // Nobody asked for it; opening the history reads it again.
+            () => {},
+        );
+    }
+
     async function refreshDocumentVersionState(docId: string) {
         // Refresh the collection so doc.active_version_number and filename advance.
         await operations.refreshCollection();
@@ -1213,6 +1242,11 @@ export function DocTable({
     }, []);
 
     useDocumentConversionPolling(documents, setDocuments);
+    const { openInWord, cancelReservation } = useWordEditing(
+        documents,
+        setDocuments,
+        refreshVersionsQuietly,
+    );
 
     // Scroll new-folder input into view whenever it appears
     useEffect(() => {
@@ -2764,8 +2798,64 @@ export function DocTable({
             void downloadDoc(doc.id);
             return;
         }
-        setViewingDocVersion(null);
-        setViewingDoc(doc);
+        const preview = () => {
+            setViewingDocVersion(null);
+            setViewingDoc(doc);
+        };
+        window.clearTimeout(previewTimerRef.current);
+        if (!opensOnDoubleClick(event, doc)) {
+            preview();
+            return;
+        }
+        // The preview would cover the row and take the second click.
+        previewTimerRef.current = window.setTimeout(
+            preview,
+            DOUBLE_CLICK_WAIT_MS,
+        );
+    }
+
+    function opensOnDoubleClick(
+        event: React.MouseEvent<HTMLDivElement>,
+        doc: Document,
+    ): boolean {
+        return (
+            canEditDocument(doc) &&
+            // Two quick clicks on a checkbox or a button are just that.
+            !(event.target as HTMLElement).closest("button, input, a") &&
+            // Desktop Word is not on a phone or a tablet.
+            window.matchMedia("(pointer: fine)").matches
+        );
+    }
+
+    /** A double click opens a Word document in desktop Word. */
+    function handleDocumentRowDoubleClick(
+        event: React.MouseEvent<HTMLDivElement>,
+        doc: Document,
+    ) {
+        if (event.shiftKey || event.ctrlKey || event.metaKey) return;
+        if (!opensOnDoubleClick(event, doc)) return;
+        window.clearTimeout(previewTimerRef.current);
+        // The browser marked the word under the pointer.
+        window.getSelection()?.removeAllRanges();
+        void openInWord(doc, WORD_EDIT_MODES[getWordSavePreference()]);
+    }
+
+    function wordActionsFor(doc: Document) {
+        return {
+            onOpenInWord: canEditDocument(doc)
+                ? (mode: WordEditMode) => void openInWord(doc, mode)
+                : undefined,
+            reserved: !!doc.word_session,
+            onCancelReservation: () => requestCancelReservation(doc),
+        };
+    }
+
+    /** Another person's reservation is cancelled only after a question. */
+    function requestCancelReservation(doc: Document) {
+        if (!requireCapability("content.edit", "cancel the reservation", "editor"))
+            return;
+        if (doc.word_session?.user_id === user?.id) void cancelReservation(doc);
+        else setReservationToCancel(doc);
     }
 
     function catalogAddActions(targets: Document[]) {
@@ -2954,6 +3044,9 @@ export function DocTable({
                                 onClick={(event) =>
                                     handleDocumentRowClick(event, doc)
                                 }
+                                onDoubleClick={(event) =>
+                                    handleDocumentRowDoubleClick(event, doc)
+                                }
                                 onContextMenu={(e) => {
                                     e.preventDefault();
                                     e.stopPropagation();
@@ -3049,6 +3142,11 @@ export function DocTable({
                                                                 lockedAt={doc.locked_at}
                                                                 className="ml-1.5"
                                                             />
+                                                            <WordSessionMark
+                                                                session={doc.word_session}
+                                                                ownUserId={user?.id}
+                                                                className="ml-1.5"
+                                                            />
                                                         </>
                                                     )}
                                                     {renamingDocumentId !== doc.id && !isProcessing && agentRowButton(doc)}
@@ -3100,6 +3198,7 @@ export function DocTable({
                                                                     ? () => chooseNewVersionFile(doc)
                                                                     : undefined
                                                             }
+                                                            {...wordActionsFor(doc)}
                                                             onToggleLock={() => void toggleDocumentLock(doc)}
                                                             locked={!!doc.locked_at}
                                                             onRename={() => {
@@ -4338,6 +4437,7 @@ export function DocTable({
                         ? () => chooseNewVersionFile(menuDoc)
                         : undefined
                 }
+                {...wordActionsFor(menuDoc)}
                 onToggleLock={() => void toggleDocumentLock(menuDoc)}
                 locked={!!menuDoc.locked_at}
                 onRename={() => {
@@ -4555,6 +4655,18 @@ export function DocTable({
                 open={!!documentRenameWarning}
                 onClose={() => setDocumentRenameWarning(null)}
                 message={documentRenameWarning}
+            />
+            <ConfirmPopup
+                open={reservationToCancel !== null}
+                title="Cancel the reservation?"
+                message={`${reservationToCancel?.word_session?.user_name ?? "Somebody"} still has the document open in Word. What they save there later is kept, as a new version if the document has changed by then.`}
+                confirmLabel="Cancel reservation"
+                cancelLabel="Keep"
+                onConfirm={() => {
+                    if (reservationToCancel) void cancelReservation(reservationToCancel);
+                    setReservationToCancel(null);
+                }}
+                onCancel={() => setReservationToCancel(null)}
             />
             <ConfirmPopup
                 open={!!folderUploadConflict}
@@ -4927,6 +5039,9 @@ export function DocTable({
                                                                     doc,
                                                                 )
                                                             }
+                                                            onDoubleClick={(event) =>
+                                                                handleDocumentRowDoubleClick(event, doc)
+                                                            }
                                                             onContextMenu={(e) => {
                                                                 e.preventDefault();
                                                                 e.stopPropagation();
@@ -5017,6 +5132,11 @@ export function DocTable({
                                                                                 lockedAt={doc.locked_at}
                                                                                 className="ml-1.5"
                                                                             />
+                                                                            <WordSessionMark
+                                                                                session={doc.word_session}
+                                                                                ownUserId={user?.id}
+                                                                                className="ml-1.5"
+                                                                            />
                                                                         </>
                                                                     )}
                                                                     {renamingDocumentId !== doc.id &&
@@ -5072,6 +5192,7 @@ export function DocTable({
                                                                                     ? () => chooseNewVersionFile(doc)
                                                                                     : undefined
                                                                             }
+                                                                            {...wordActionsFor(doc)}
                                                                             onToggleLock={() => void toggleDocumentLock(doc)}
                                                                             locked={!!doc.locked_at}
                                                                             onRename={() => {
@@ -5228,6 +5349,17 @@ export function DocTable({
                 onToggleLock={
                     catalog ? undefined : (doc) => void toggleDocumentLock(doc)
                 }
+                onOpenInWord={
+                    sidePanelDoc && canEditDocument(sidePanelDoc)
+                        ? (doc) =>
+                              void openInWord(
+                                  doc,
+                                  WORD_EDIT_MODES[getWordSavePreference()],
+                              )
+                        : undefined
+                }
+                onCancelReservation={requestCancelReservation}
+                ownUserId={user?.id}
             />
         </div>
     );

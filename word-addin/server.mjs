@@ -101,7 +101,8 @@ function proxyApi(req, res, backend) {
 
   upstream.on("error", (error) => {
     console.error("[word-addin/proxy] upstream request failed", {
-      path: upstreamPath,
+      // The token in a Word editing link opens the document by itself.
+      path: upstreamPath.replace(/^(\/word-edit\/)[^/]+/, "$1…"),
       error: error instanceof Error ? error.message : String(error),
     });
     if (res.headersSent) {

@@ -440,6 +440,8 @@ describe("attachActiveVersionPaths at project scale", () => {
         const fake = tableDb({ document_versions: versions });
         await attachActiveVersionPaths(fake.db, docs as TestDoc[]);
         expect(docs.filter((d) => (d as TestDoc).storage_path).length).toBe(120);
-        expect(fake.calls.map((c) => c.inSizes[0])).toEqual([50, 50, 20]);
+        expect(fake.calls
+            .filter((c) => c.table === "document_versions")
+            .map((c) => c.inSizes[0])).toEqual([50, 50, 20]);
     });
 });

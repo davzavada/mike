@@ -16,6 +16,10 @@ const indexing = vi.hoisted(() => ({ processDocumentTextInline: vi.fn() }));
 const logging = vi.hoisted(() => ({ logError: vi.fn() }));
 vi.mock("../../../lib/storage", () => storage);
 vi.mock("../documents.indexing", () => indexing);
+vi.mock("../../../lib/wordReservations", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("../../../lib/wordReservations")>()),
+    reservedInWord: async () => false,
+}));
 vi.mock("../../../lib/log", () => logging);
 
 // Keep access, permissions, Supabase's query builders, and the DOCX matcher real.

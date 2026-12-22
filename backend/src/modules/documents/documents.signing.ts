@@ -25,6 +25,7 @@ import {
     versionStorageKey,
 } from "../../lib/storage";
 import type { Db } from "../../lib/supabase";
+import { DOCUMENT_IN_WORD, reservedInWord } from "../../lib/wordReservations";
 import { ensureDocumentAccess } from "./documents.access";
 import { createDocumentVersion } from "./documents.lifecycle";
 import { recordVersionSignatures } from "./documents.signatures";
@@ -220,6 +221,8 @@ export async function saveSignedPdfVersion(
         return failure("forbidden", DOCUMENT_EDIT_FORBIDDEN);
     // A signed copy stored as a separate document does not come through here.
     if (access.doc.locked_at) return failure("forbidden", DOCUMENT_LOCKED);
+    if (await reservedInWord(db, [params.documentId]))
+        return failure("forbidden", DOCUMENT_IN_WORD);
     if (await loadOpenDraftVersion(params.documentId, db))
         return failure("conflict", OPEN_DRAFT_DETAIL);
 

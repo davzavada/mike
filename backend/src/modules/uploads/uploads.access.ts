@@ -19,6 +19,7 @@ import {
 } from "../../lib/access";
 import { DOCUMENT_LOCKED } from "../../lib/permissions";
 import type { Db } from "../../lib/supabase";
+import { DOCUMENT_IN_WORD, reservedInWord } from "../../lib/wordReservations";
 import type { ParsedUploadSessionRequest } from "./uploads.manifest";
 import {
   failure,
@@ -174,6 +175,8 @@ export async function validateDestinationAccess(
       });
     // A locked document takes neither a new version nor a replaced one.
     if (document.locked_at) return failure(403, { detail: DOCUMENT_LOCKED });
+    if (await reservedInWord(db, [documentId]))
+      return failure(403, { detail: DOCUMENT_IN_WORD });
     if (manifest.purpose === "document_version_create") return { ok: true };
 
     const { data: version, error: versionError } = await db

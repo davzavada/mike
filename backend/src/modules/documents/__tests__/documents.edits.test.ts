@@ -23,6 +23,10 @@ vi.mock("../../../lib/storage", () => ({
 vi.mock("../../../lib/dbq/enqueue", () => dbq);
 vi.mock("../../../lib/docxTrackedChanges", () => docx);
 vi.mock("../../../lib/access", () => access);
+vi.mock("../../../lib/wordReservations", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("../../../lib/wordReservations")>()),
+    reservedInWord: async () => false,
+}));
 vi.mock("../../../lib/permissions", () => ({ can: () => true }));
 vi.mock("../../../lib/downloadTokens", () => ({
   buildDownloadUrl: () => "https://example.test/download",

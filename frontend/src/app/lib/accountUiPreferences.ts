@@ -1,5 +1,6 @@
 // Keeps the appearance choices (Settings → Appearance: fonts, sidebar,
-// interface language) with the account, so they follow the person to every
+// interface language) and what a double click on a Word document does
+// (Settings → Personalisation) with the account, so they follow the person to every
 // browser. Each choice still lives in its own store, cached in this browser's
 // localStorage so the page paints with it before anything loads; this module
 // brings the stores in step with the account once signed in, and saves every
@@ -34,8 +35,16 @@ import {
     type InterfaceLanguage,
 } from "@/app/lib/i18n/interfaceLanguage";
 
+import {
+    DEFAULT_WORD_SAVE_PREFERENCE,
+    getWordSavePreference,
+    isWordSavePreference,
+    saveWordSavePreference,
+    subscribeWordSavePreference,
+} from "@/app/lib/wordSavePreference";
+
 type Field = keyof AccountUiPreferences;
-const FIELDS: Field[] = ["font", "sidebar", "language"];
+const FIELDS: Field[] = ["font", "sidebar", "language", "wordSave"];
 const SAVE_DELAY_MS = 400;
 // Whose choices this browser's cache holds, so one person's choices are not
 // copied into another account that signs in here.
@@ -70,6 +79,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 function current(field: Field) {
     if (field === "font") return getFontPreference();
     if (field === "sidebar") return getSidebarPreference();
+    if (field === "wordSave") return getWordSavePreference();
     return getInterfaceLanguage();
 }
 
@@ -77,6 +87,9 @@ function isDefault(field: Field): boolean {
     if (field === "font") return same(getFontPreference(), DEFAULT_FONT_PREFERENCE);
     if (field === "sidebar") {
         return same(getSidebarPreference(), DEFAULT_SIDEBAR_PREFERENCE);
+    }
+    if (field === "wordSave") {
+        return getWordSavePreference() === DEFAULT_WORD_SAVE_PREFERENCE;
     }
     return getInterfaceLanguage() === DEFAULT_INTERFACE_LANGUAGE;
 }
@@ -90,6 +103,13 @@ function apply(field: Field, saved: AccountUiPreferences): void {
         if (!saved.sidebar) return;
         const sidebar = normaliseSidebarPreference(saved.sidebar);
         if (!same(sidebar, getSidebarPreference())) saveSidebarPreference(sidebar);
+    } else if (field === "wordSave") {
+        if (
+            isWordSavePreference(saved.wordSave) &&
+            saved.wordSave !== getWordSavePreference()
+        ) {
+            saveWordSavePreference(saved.wordSave);
+        }
     } else {
         const language = languageFromAccount(saved.language);
         if (language && language !== getInterfaceLanguage()) {
@@ -158,6 +178,7 @@ export function startAccountUiPreferencesSync(userId: string): () => void {
         subscribeFontPreference(() => changed("font")),
         subscribeSidebarPreference(() => changed("sidebar")),
         subscribeInterfaceLanguage(() => changed("language")),
+        subscribeWordSavePreference(() => changed("wordSave")),
     ];
 
     const cacheIsMine = readOwner() === userId || readOwner() === null;

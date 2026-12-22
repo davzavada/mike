@@ -36,6 +36,8 @@ function renderPanel(
         onSelectVersion?: (versionId: string, label: string) => void;
         onDownloadVersion?: () => void;
         onToggleLock?: (doc: Document) => void;
+        onOpenInWord?: (doc: Document) => void;
+        onCancelReservation?: (doc: Document) => void;
     } = {},
 ) {
     render(
@@ -56,6 +58,8 @@ function renderPanel(
             onDelete={vi.fn()}
             onSign={options.onSign}
             onToggleLock={options.onToggleLock}
+            onOpenInWord={options.onOpenInWord}
+            onCancelReservation={options.onCancelReservation}
         />,
     );
     return onClose;
@@ -198,4 +202,37 @@ it("says that a locked document cannot be changed, and unlocks it", async () => 
 
     await user.click(screen.getByRole("button", { name: "Unlock" }));
     expect(onToggleLock).toHaveBeenCalledExactlyOnceWith(locked);
+});
+
+it("shows who has the document open in Word and holds changes back", async () => {
+    const user = userEvent.setup();
+    const onCancelReservation = vi.fn();
+    const onOpenInWord = vi.fn();
+    const reserved = {
+        ...doc,
+        word_session: {
+            user_id: "anna",
+            user_name: "Anna",
+            since: new Date().toISOString(),
+        },
+    };
+    renderPanel(vi.fn(), {
+        readOnly: false,
+        doc: reserved,
+        versions: twoVersions,
+        onCancelReservation,
+        onOpenInWord,
+    });
+
+    expect(screen.getByText(/^Anna has it open in Word since /)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Edit" })).toBeDisabled();
+    expect(
+        screen.getByRole("button", { name: "Upload new version" }),
+    ).toBeDisabled();
+    // Whoever has it open gets their window back; others read it.
+    await user.click(screen.getByRole("button", { name: "Word" }));
+    expect(onOpenInWord).toHaveBeenCalledExactlyOnceWith(reserved);
+
+    await user.click(screen.getByRole("button", { name: "Cancel reservation" }));
+    expect(onCancelReservation).toHaveBeenCalledExactlyOnceWith(reserved);
 });

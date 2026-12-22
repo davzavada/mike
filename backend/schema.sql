@@ -10034,6 +10034,40 @@ create table if not exists public.document_version_signatures (
 alter table public.document_version_signatures enable row level security;
 revoke all on public.document_version_signatures from public, anon, authenticated;
 grant select, insert, update, delete on public.document_version_signatures to service_role;
+
+-- Links under which desktop Word edits a document, and who holds it now.
+create table if not exists public.document_word_sessions (
+  id uuid primary key default gen_random_uuid(),
+  document_id uuid not null references public.documents(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  mode text not null check (mode in ('same_version', 'new_version')),
+  file_name text not null,
+  base_version_id uuid,
+  base_storage_path text,
+  saved_version_id uuid,
+  lock_token text,
+  lock_owner text,
+  locked_at timestamptz,
+  lock_expires_at timestamptz,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  unique (document_id, user_id)
+);
+
+create unique index if not exists document_word_sessions_one_holder_idx
+  on public.document_word_sessions (document_id)
+  where lock_expires_at is not null;
+
+create index if not exists document_word_sessions_user_idx
+  on public.document_word_sessions (user_id);
+
+create index if not exists document_word_sessions_expires_idx
+  on public.document_word_sessions (expires_at);
+
+alter table public.document_word_sessions enable row level security;
+revoke all on public.document_word_sessions from public, anon, authenticated;
+grant select, insert, update, delete on public.document_word_sessions to service_role;
+
 create extension if not exists pg_trgm;
 -- Managed Supabase may install extensions outside public.
 do $$
@@ -12836,5 +12870,6 @@ insert into public.schema_migrations (filename) values
   ('20261209_02_document_signing.sql'),
   ('20261209_03_document_version_signatures.sql'),
   ('20261210_01_signing_add_timestamp.sql'),
-  ('20261210_02_document_lock.sql')
+  ('20261210_02_document_lock.sql'),
+  ('20261222_01_document_word_sessions.sql')
 on conflict (filename) do nothing;

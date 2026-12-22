@@ -35,12 +35,14 @@ export type UiPreferences = {
         projectColors?: Record<string, string>;
     };
     language?: string;
+    /** What saving in desktop Word does after a double click on a document. */
+    wordSave?: string;
 };
 export type UiPreferenceField = keyof UiPreferences;
 
 const COLUMN = "ui_preferences";
 const MERGE_FUNCTION = "merge_user_ui_preferences";
-const FIELDS: UiPreferenceField[] = ["font", "sidebar", "language"];
+const FIELDS: UiPreferenceField[] = ["font", "sidebar", "language", "wordSave"];
 const MAX_TOKEN_LENGTH = 40;
 const MAX_LIST_LENGTH = 30;
 const MAX_COUNT = 50;
@@ -115,7 +117,8 @@ function readField(
     field: UiPreferenceField,
     value: unknown,
 ): UiPreferences[UiPreferenceField] | undefined {
-    if (field === "language") return isToken(value) ? value : undefined;
+    if (field === "language" || field === "wordSave")
+        return isToken(value) ? value : undefined;
     if (!isRecord(value)) return undefined;
     if (field === "font") {
         const font: NonNullable<UiPreferences["font"]> = {};

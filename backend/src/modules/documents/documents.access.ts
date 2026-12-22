@@ -7,6 +7,7 @@ import {
 } from "../../lib/documentVersions";
 import { creatorScopedAllowed, ensureDocAccess } from "../../lib/access";
 import { can, DOCUMENT_LOCKED, type ProjectRole } from "../../lib/permissions";
+import { DOCUMENT_IN_WORD, reservedInWord } from "../../lib/wordReservations";
 import { deleteDocumentAndVersionFiles, type Db } from "./documents.shared";
 
 
@@ -115,7 +116,9 @@ export async function getDocument(
     await attachActiveVersionPaths(db, docs);
     // A locked document is read-only for everybody until it is unlocked.
     const canReplace =
-        canManageDocument(access, access.doc) && !access.doc.locked_at;
+        canManageDocument(access, access.doc) &&
+        !access.doc.locked_at &&
+        !(docs[0] as { word_session?: unknown }).word_session;
     return { ok: true, doc: {
         ...docs[0],
         can_edit: canReplace,
@@ -159,6 +162,8 @@ export async function deleteDocument(
         };
     if ((doc as DocRow).locked_at)
         return { ok: false, kind: "forbidden", detail: DOCUMENT_LOCKED };
+    if (await reservedInWord(db, [documentId]))
+        return { ok: false, kind: "forbidden", detail: DOCUMENT_IN_WORD };
 
     const result = await deleteDocumentAndVersionFiles(db, documentId);
     if (result.error) return { ok: false, error: result.error };

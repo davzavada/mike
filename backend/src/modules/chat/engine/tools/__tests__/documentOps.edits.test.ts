@@ -12,6 +12,10 @@ const mocks = vi.hoisted(() => ({
 }));
 // Only the verdict is stubbed; `can` stays real so the role policy under test
 // is the production one.
+vi.mock("../../../../../lib/wordReservations", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("../../../../../lib/wordReservations")>()),
+    reservedInWord: async () => false,
+}));
 vi.mock("../../../../../lib/observability/sentry", async original => ({
   ...(await original<typeof import("../../../../../lib/observability/sentry")>()),
   reportError: mocks.reportError,

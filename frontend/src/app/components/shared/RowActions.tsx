@@ -7,6 +7,8 @@ import {
     Eye,
     EyeOff,
     Eraser,
+    FilePlus2,
+    FileText as WordIcon,
     FolderMinus,
     Hash,
     History,
@@ -70,6 +72,15 @@ interface Props {
     onRemoveFromFolder?: () => void;
     onShowAllVersions?: () => void;
     onUploadNewVersion?: () => void;
+    /** Opens the row's document in desktop Word, by what a save there does. */
+    onOpenInWord?: (mode: "same_version" | "new_version") => void;
+    /**
+     * Desktop Word holds the row's document: whatever would change it is
+     * disabled, as in a locked row. Renaming is not a change to the file.
+     */
+    reserved?: boolean;
+    /** Frees a reserved document. */
+    onCancelReservation?: () => void;
     /**
      * Locks the row's document against changes, or unlocks it when `locked`.
      * A locked row still offers Edit, Upload new version, Rename and Delete,
@@ -128,6 +139,9 @@ export function RowActionMenuItems({
     onRemoveFromFolder,
     onShowAllVersions,
     onUploadNewVersion,
+    onOpenInWord,
+    reserved = false,
+    onCancelReservation,
     onToggleLock,
     locked = false,
     onNewSubfolder,
@@ -196,14 +210,40 @@ export function RowActionMenuItems({
                     {viewLabel}
                 </DropdownItem>
             )}
+            {onOpenInWord && (
+                <>
+                    <DropdownItem
+                        onSelect={run(() => onOpenInWord("same_version"))}
+                    >
+                        <WordIcon className="h-3.5 w-3.5" />
+                        Open in Word
+                    </DropdownItem>
+                    <DropdownItem
+                        disabled={locked}
+                        onSelect={run(() => onOpenInWord("new_version"))}
+                    >
+                        <FilePlus2 className="h-3.5 w-3.5" />
+                        Open in Word as a new version
+                    </DropdownItem>
+                </>
+            )}
+            {reserved && onCancelReservation && (
+                <DropdownItem onSelect={run(onCancelReservation)}>
+                    <LockOpen className="h-3.5 w-3.5" />
+                    Cancel reservation
+                </DropdownItem>
+            )}
             {onEdit && (
-                <DropdownItem disabled={locked} onSelect={run(onEdit)}>
+                <DropdownItem disabled={locked || reserved} onSelect={run(onEdit)}>
                     <SquarePen className="h-3.5 w-3.5" />
                     Edit
                 </DropdownItem>
             )}
             {onUploadNewVersion && (
-                <DropdownItem disabled={locked} onSelect={run(onUploadNewVersion)}>
+                <DropdownItem
+                    disabled={locked || reserved}
+                    onSelect={run(onUploadNewVersion)}
+                >
                     <Upload className="h-3.5 w-3.5" />
                     {uploadNewVersionLabel}
                 </DropdownItem>
@@ -271,7 +311,10 @@ export function RowActionMenuItems({
                 </DropdownItem>
             )}
             {onToggleLock && (
-                <DropdownItem onSelect={run(onToggleLock)}>
+                <DropdownItem
+                    disabled={reserved && !locked}
+                    onSelect={run(onToggleLock)}
+                >
                     {locked ? (
                         <LockOpen className="h-3.5 w-3.5" />
                     ) : (
@@ -313,7 +356,7 @@ export function RowActionMenuItems({
             {onDelete && (
                 <DropdownItem
                     variant="destructive"
-                    disabled={deleting || deleteDisabled || locked}
+                    disabled={deleting || deleteDisabled || locked || reserved}
                     onSelect={run(() => { void runDelete(); })}
                 >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -325,7 +368,7 @@ export function RowActionMenuItems({
 }
 
 /** Width shared by the row button menu and the right-click menu. */
-export const ROW_ACTION_MENU_CLASS = "w-48";
+export const ROW_ACTION_MENU_CLASS = "w-56";
 
 function CustomRowActionItems({
     renderItems,

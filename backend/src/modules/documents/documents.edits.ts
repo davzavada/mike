@@ -13,6 +13,7 @@ import {
     DOCUMENT_EDIT_FORBIDDEN,
     DOCUMENT_LOCKED,
 } from "../../lib/permissions";
+import { DOCUMENT_IN_WORD, reservedInWord } from "../../lib/wordReservations";
 import { downloadFilenameForVersion, type Db } from "./documents.shared";
 import { updateDocumentVersion } from "./documents.lifecycle";
 // devLog comes from lib/chat/types (a leaf file — importing the whole chat
@@ -166,6 +167,8 @@ async function resolveEditOnce(
     // as a new document while the original stays locked.
     if (target.kind !== "draft" && doc.locked_at)
         return { ok: false, status: 403, detail: DOCUMENT_LOCKED };
+    if (target.kind !== "draft" && (await reservedInWord(db, [documentId])))
+        return { ok: false, status: 403, detail: DOCUMENT_IN_WORD };
     const active = target.kind === "draft"
         ? await loadActiveVersion(documentId, db, target.versionId)
         : await loadActiveVersion(documentId, db);
