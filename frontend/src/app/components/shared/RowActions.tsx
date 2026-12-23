@@ -7,6 +7,7 @@ import {
     Eye,
     EyeOff,
     Eraser,
+    FilePen,
     FilePlus2,
     FileText as WordIcon,
     FolderMinus,
@@ -55,6 +56,8 @@ interface Props {
     onView?: () => void;
     /** Opens the row's Word document with editing on. */
     onEdit?: () => void;
+    /** The same, but what is saved becomes a new version. */
+    onEditAsNewVersion?: () => void;
     /** Copies the row into the caller's own collection; `addLabel` names it. */
     onAdd?: () => void;
     addLabel?: string;
@@ -125,6 +128,7 @@ export function RowActionMenuItems({
     onDeselect,
     onView,
     onEdit,
+    onEditAsNewVersion,
     onAdd,
     addLabel = "Add",
     addStatus,
@@ -183,6 +187,15 @@ export function RowActionMenuItems({
         }
     }
 
+    const editItem = onEdit && (
+        <DropdownItem disabled={locked || reserved} onSelect={run(onEdit)}>
+            <SquarePen className="h-3.5 w-3.5" />
+            Edit
+        </DropdownItem>
+    );
+    // A Word document can be edited in several ways, kept together.
+    const inOwnSection = !!(onEditAsNewVersion || onOpenInWord);
+
     return (
         <>
             {onAddToAgent && (
@@ -198,6 +211,44 @@ export function RowActionMenuItems({
                 </DropdownItem>
             )}
             {(onAddToAgent || onAddToReview) && <DropdownSeparator />}
+            {inOwnSection && (
+                <>
+                    {editItem}
+                    {onEditAsNewVersion && (
+                        <DropdownItem
+                            disabled={locked || reserved}
+                            onSelect={run(onEditAsNewVersion)}
+                        >
+                            <FilePen className="h-3.5 w-3.5" />
+                            Edit in a new version
+                        </DropdownItem>
+                    )}
+                    {onOpenInWord && (
+                        <>
+                            <DropdownItem
+                                onSelect={run(() => onOpenInWord("same_version"))}
+                            >
+                                <WordIcon className="h-3.5 w-3.5" />
+                                Open in Word
+                            </DropdownItem>
+                            <DropdownItem
+                                disabled={locked}
+                                onSelect={run(() => onOpenInWord("new_version"))}
+                            >
+                                <FilePlus2 className="h-3.5 w-3.5" />
+                                Open in Word as a new version
+                            </DropdownItem>
+                        </>
+                    )}
+                    {reserved && onCancelReservation && (
+                        <DropdownItem onSelect={run(onCancelReservation)}>
+                            <LockOpen className="h-3.5 w-3.5" />
+                            Cancel reservation
+                        </DropdownItem>
+                    )}
+                    <DropdownSeparator />
+                </>
+            )}
             {onDeselect && (
                 <DropdownItem onSelect={run(onDeselect)}>
                     <X className="h-3.5 w-3.5" />
@@ -210,35 +261,7 @@ export function RowActionMenuItems({
                     {viewLabel}
                 </DropdownItem>
             )}
-            {onOpenInWord && (
-                <>
-                    <DropdownItem
-                        onSelect={run(() => onOpenInWord("same_version"))}
-                    >
-                        <WordIcon className="h-3.5 w-3.5" />
-                        Open in Word
-                    </DropdownItem>
-                    <DropdownItem
-                        disabled={locked}
-                        onSelect={run(() => onOpenInWord("new_version"))}
-                    >
-                        <FilePlus2 className="h-3.5 w-3.5" />
-                        Open in Word as a new version
-                    </DropdownItem>
-                </>
-            )}
-            {reserved && onCancelReservation && (
-                <DropdownItem onSelect={run(onCancelReservation)}>
-                    <LockOpen className="h-3.5 w-3.5" />
-                    Cancel reservation
-                </DropdownItem>
-            )}
-            {onEdit && (
-                <DropdownItem disabled={locked || reserved} onSelect={run(onEdit)}>
-                    <SquarePen className="h-3.5 w-3.5" />
-                    Edit
-                </DropdownItem>
-            )}
+            {!inOwnSection && editItem}
             {onUploadNewVersion && (
                 <DropdownItem
                     disabled={locked || reserved}
@@ -368,7 +391,7 @@ export function RowActionMenuItems({
 }
 
 /** Width shared by the row button menu and the right-click menu. */
-export const ROW_ACTION_MENU_CLASS = "w-56";
+export const ROW_ACTION_MENU_CLASS = "w-60";
 
 function CustomRowActionItems({
     renderItems,

@@ -293,7 +293,7 @@ interface DocTableProps {
     /** Opens the project's agent with these documents attached. */
     onAddToAgent?: (documentIds: string[]) => void;
     /** Edit a Word file somewhere other than the popup, such as the project workspace. */
-    onEditDocument?: (doc: Document) => void;
+    onEditDocument?: (doc: Document, mode: WordEditMode) => void;
     /** Starts a tabular review with these documents preselected. */
     onAddToReview?: (documentIds: string[]) => void;
     /**
@@ -518,7 +518,10 @@ export function DocTable({
     const [reservationToCancel, setReservationToCancel] =
         useState<Document | null>(null);
     // The document a row's Edit opened: its panel starts with editing on.
-    const [editingDocId, setEditingDocId] = useState<string | null>(null);
+    const [editingDoc, setEditingDoc] = useState<{
+        id: string;
+        mode: WordEditMode;
+    } | null>(null);
     const [viewingDocVersion, setViewingDocVersion] = useState<{
         id: string;
         label: string;
@@ -820,13 +823,13 @@ export function DocTable({
         return !catalog && doc.status === "ready" && /\.docx$/i.test(doc.filename);
     }
 
-    function editDocument(doc: Document) {
+    function editDocument(doc: Document, mode: WordEditMode) {
         if (onEditDocument) {
-            onEditDocument(doc);
+            onEditDocument(doc, mode);
             return;
         }
         setViewingDocVersion(null);
-        setEditingDocId(doc.id);
+        setEditingDoc({ id: doc.id, mode });
         setViewingDoc(doc);
     }
 
@@ -2840,8 +2843,14 @@ export function DocTable({
         void openInWord(doc, WORD_EDIT_MODES[getWordSavePreference()]);
     }
 
-    function wordActionsFor(doc: Document) {
+    function editActionsFor(doc: Document) {
         return {
+            onEdit: canEditDocument(doc)
+                ? () => editDocument(doc, "same_version")
+                : undefined,
+            onEditAsNewVersion: canEditDocument(doc)
+                ? () => editDocument(doc, "new_version")
+                : undefined,
             onOpenInWord: canEditDocument(doc)
                 ? (mode: WordEditMode) => void openInWord(doc, mode)
                 : undefined,
@@ -3188,17 +3197,12 @@ export function DocTable({
                                                                 setViewingDocVersion(null);
                                                                 setViewingDoc(doc);
                                                             }}
-                                                            onEdit={
-                                                                canEditDocument(doc)
-                                                                    ? () => editDocument(doc)
-                                                                    : undefined
-                                                            }
                                                             onUploadNewVersion={
                                                                 canUploadNewVersion(doc)
                                                                     ? () => chooseNewVersionFile(doc)
                                                                     : undefined
                                                             }
-                                                            {...wordActionsFor(doc)}
+                                                            {...editActionsFor(doc)}
                                                             onToggleLock={() => void toggleDocumentLock(doc)}
                                                             locked={!!doc.locked_at}
                                                             onRename={() => {
@@ -4427,17 +4431,12 @@ export function DocTable({
                     setViewingDocVersion(null);
                     setViewingDoc(menuDoc);
                 }}
-                onEdit={
-                    canEditDocument(menuDoc)
-                        ? () => editDocument(menuDoc)
-                        : undefined
-                }
                 onUploadNewVersion={
                     canUploadNewVersion(menuDoc)
                         ? () => chooseNewVersionFile(menuDoc)
                         : undefined
                 }
-                {...wordActionsFor(menuDoc)}
+                {...editActionsFor(menuDoc)}
                 onToggleLock={() => void toggleDocumentLock(menuDoc)}
                 locked={!!menuDoc.locked_at}
                 onRename={() => {
@@ -5182,17 +5181,12 @@ export function DocTable({
                                                                                 setViewingDocVersion(null);
                                                                                 setViewingDoc(doc);
                                                                             }}
-                                                                            onEdit={
-                                                                                canEditDocument(doc)
-                                                                                    ? () => editDocument(doc)
-                                                                                    : undefined
-                                                                            }
                                                                             onUploadNewVersion={
                                                                                 canUploadNewVersion(doc)
                                                                                     ? () => chooseNewVersionFile(doc)
                                                                                     : undefined
                                                                             }
-                                                                            {...wordActionsFor(doc)}
+                                                                            {...editActionsFor(doc)}
                                                                             onToggleLock={() => void toggleDocumentLock(doc)}
                                                                             locked={!!doc.locked_at}
                                                                             onRename={() => {
@@ -5319,13 +5313,18 @@ export function DocTable({
                 versions={sidePanelDoc ? (versionsByDocId.get(sidePanelDoc.id)?.versions ?? []) : []}
                 versionsLoading={sidePanelDoc ? loadingVersionDocIds.has(sidePanelDoc.id) : false}
                 startEditing={
-                    sidePanelDoc != null && editingDocId === sidePanelDoc.id
+                    sidePanelDoc != null && editingDoc?.id === sidePanelDoc.id
+                        ? editingDoc.mode
+                        : undefined
                 }
-                onEdit={onEditDocument}
+                onEdit={
+                    onEditDocument &&
+                    ((doc) => onEditDocument(doc, "same_version"))
+                }
                 onClose={() => {
                     setViewingDoc(null);
                     setViewingDocVersion(null);
-                    setEditingDocId(null);
+                    setEditingDoc(null);
                 }}
                 onLoadVersions={(docId) => loadDocumentVersions(docId)}
                 onSelectVersion={(versionId, label) => setViewingDocVersion({ id: versionId, label })}

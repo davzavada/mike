@@ -29,8 +29,8 @@ vi.mock("@/app/lib/mikeApi", async (importOriginal) => ({
 }));
 vi.mock("@/app/lib/launchWord", () => ({ launchWord: vi.fn() }));
 vi.mock("@/app/components/shared/DocumentSidePanel", () => ({
-    DocumentSidePanel: ({ doc }: { doc: Document | null }) =>
-        doc ? <div data-testid="preview" /> : null,
+    DocumentSidePanel: ({ doc, startEditing }: { doc: Document | null; startEditing?: string }) =>
+        doc ? <div data-testid="preview">{startEditing}</div> : null,
 }));
 
 const DATE = "2026-01-01T00:00:00.000Z";
@@ -174,6 +174,18 @@ describe("DocTable editing in desktop Word", () => {
         expect(openWordSession).toHaveBeenCalledExactlyOnceWith("doc-1", "new_version");
     });
 
+    it("edits here into the same version or into a new one", async () => {
+        const { unmount } = render(<Harness initialDocuments={[document()]} />);
+        await (await openRowMenu()).click(screen.getByRole("menuitem", { name: "Edit" }));
+        expect(screen.getByTestId("preview")).toHaveTextContent("same_version");
+        unmount();
+        render(<Harness initialDocuments={[document()]} />);
+        await (await openRowMenu()).click(
+            screen.getByRole("menuitem", { name: "Edit in a new version" }),
+        );
+        expect(screen.getByTestId("preview")).toHaveTextContent("new_version");
+    });
+
     it("marks the row while Word holds it and follows it when it closes", async () => {
         render(<Harness initialDocuments={[document({ content_sha256: "a" })]} />);
         fireEvent.doubleClick(row());
@@ -213,7 +225,7 @@ describe("DocTable editing in desktop Word", () => {
             screen.getByRole("img", { name: /^Anna has it open in Word since/ }),
         ).toBeVisible();
         const user = await openRowMenu();
-        for (const name of ["Edit", "Upload new version", "Lock", "Delete"])
+        for (const name of ["Edit", "Edit in a new version", "Upload new version", "Lock", "Delete"])
             expect(screen.getByRole("menuitem", { name })).toHaveAttribute("data-disabled");
         await user.click(screen.getByRole("menuitem", { name: "Cancel reservation" }));
         expect(cancelWordSession).not.toHaveBeenCalled();

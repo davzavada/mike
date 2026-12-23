@@ -523,3 +523,41 @@ it("offers nothing on a tracked change while the document is only previewed", ()
         screen.getByRole("menuitem", { name: "Accept tracked change" }),
     ).toBeVisible();
 });
+
+it("shows the comments of a preview for reading, and brings them back after closing", () => {
+    Object.defineProperty(rail, "clientWidth", { value: 900 });
+    const editor = fixture(false);
+    render(view(editor, true));
+    expect(
+        screen.getByRole("complementary", { name: "Document comments" }),
+    ).toBeVisible();
+    expect(screen.getByText("Keep this comment")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Actions for/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close comments" }));
+    expect(screen.queryByText("Keep this comment")).toBeNull();
+    act(() => editor.emit());
+    expect(screen.queryByText("Keep this comment")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Comments" }));
+    expect(screen.getByText("Keep this comment")).toBeVisible();
+});
+
+it("leaves a narrow preview to the page until Comments is pressed", () => {
+    Object.defineProperty(rail, "clientWidth", { value: 360 });
+    render(view(fixture(false), true));
+    expect(screen.queryByText("Keep this comment")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Comments" }));
+    expect(screen.getByText("Keep this comment")).toBeVisible();
+});
+
+it("offers no comments button while editing or without comments", () => {
+    Object.defineProperty(rail, "clientWidth", { value: 900 });
+    const { rerender } = render(view(fixture(false)));
+    expect(screen.queryByRole("button", { name: "Comments" })).toBeNull();
+    const empty = fixture(false);
+    empty.getReviewItems = () => [];
+    rerender(view(empty, true));
+    expect(screen.queryByRole("button", { name: "Comments" })).toBeNull();
+});

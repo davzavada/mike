@@ -194,7 +194,8 @@ export default function DocxRenderer({ bytes, mode, toolbarVisible = true, filen
                     else onError();
                 }}
             >
-                <DocxReviewPanel editor={reviewEditor} author={reviewAuthor} toolbar={toolbar} surface={reviewSurface} rail={reviewRail} preview={!toolbarVisible} />
+                <DocxReviewPanel editor={reviewEditor} author={reviewAuthor} toolbar={toolbar} surface={reviewSurface} rail={reviewRail} preview={!toolbarVisible}
+                    onReveal={() => host.current?.setAttribute("data-revision-focus", "")} />
             </DocxEditor>
             {toolbar && <DocxNavigationMenu toolbar={toolbar} open={navigationOpen} editor={reviewEditor}
                 onToggle={() => setNavigationOpen((open) => !open)} />}

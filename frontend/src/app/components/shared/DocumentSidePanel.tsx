@@ -123,7 +123,7 @@ interface DocumentSidePanelProps {
     /** Opens the Sign dialog for the document. Without it Sign is not offered. */
     onSign?: (doc: Document) => void;
     /** Opens a Word document with editing already on, as the row's Edit does. */
-    startEditing?: boolean;
+    startEditing?: "same_version" | "new_version";
     /** Edit the Word document somewhere else instead of in this popup. */
     onEdit?: (doc: Document) => void;
     /**
@@ -164,7 +164,7 @@ export function DocumentSidePanel({
     addLabel = "Add",
     onOpenDocument,
     onSign,
-    startEditing = false,
+    startEditing,
     onEdit,
     onToggleLock,
     onOpenInWord,
@@ -205,7 +205,11 @@ export function DocumentSidePanel({
     );
     // Editing a Word file here never saves on its own: the person chooses
     // between this version and a new one, so nothing is overwritten unasked.
-    const [editing, setEditing] = useState(startEditing);
+    const [editing, setEditing] = useState(!!startEditing);
+    // Editing asked for in a new version leaves this one alone.
+    const [newVersionOnly, setNewVersionOnly] = useState(
+        startEditing === "new_version",
+    );
     const [unsavedEdits, setUnsavedEdits] = useState(false);
     const [savingEdits, setSavingEdits] = useState<
         "version" | "replace" | null
@@ -258,7 +262,8 @@ export function DocumentSidePanel({
     }, [doc?.id, readOnly]);
 
     useEffect(() => {
-        setEditing(startEditing);
+        setEditing(!!startEditing);
+        setNewVersionOnly(startEditing === "new_version");
         setUnsavedEdits(false);
         setDiscardThen(null);
         // Opening another document decides this; `startEditing` is read then.
@@ -429,6 +434,7 @@ export function DocumentSidePanel({
 
     function stopEditing() {
         setEditing(false);
+        setNewVersionOnly(false);
         setUnsavedEdits(false);
         // Put the stored file back on screen in place of the edited one.
         setViewerRevision((revision) => revision + 1);
@@ -810,7 +816,11 @@ export function DocumentSidePanel({
                                 autosave={false}
                                 onExportReady={handleExportReady}
                                 onSaveStateChange={handleSaveState}
-                                onSaveRequest={() => void saveEdits("replace")}
+                                onSaveRequest={() =>
+                                    void saveEdits(
+                                        newVersionOnly ? "version" : "replace",
+                                    )
+                                }
                                 filename={selectedFilename}
                                 key={viewerKey}
                                 documentId={doc.id}
@@ -890,22 +900,25 @@ export function DocumentSidePanel({
                                     Save as new version
                                 </PillButtonUI>
                                 <div className={ACTION_ROW_CLASS}>
-                                    <PillButtonUI
-                                        tone="white"
-                                        size="sm"
-                                        className={ACTION_BUTTON_CLASS}
-                                        onClick={() =>
-                                            void saveEdits("replace")
-                                        }
-                                        disabled={
-                                            !unsavedEdits || savingEdits != null
-                                        }
-                                        loading={savingEdits === "replace"}
-                                        title="Save the changes to this version"
-                                    >
-                                        <Save className="h-3.5 w-3.5 shrink-0" />
-                                        Save
-                                    </PillButtonUI>
+                                    {!newVersionOnly && (
+                                        <PillButtonUI
+                                            tone="white"
+                                            size="sm"
+                                            className={ACTION_BUTTON_CLASS}
+                                            onClick={() =>
+                                                void saveEdits("replace")
+                                            }
+                                            disabled={
+                                                !unsavedEdits ||
+                                                savingEdits != null
+                                            }
+                                            loading={savingEdits === "replace"}
+                                            title="Save the changes to this version"
+                                        >
+                                            <Save className="h-3.5 w-3.5 shrink-0" />
+                                            Save
+                                        </PillButtonUI>
+                                    )}
                                     <PillButtonUI
                                         tone="white"
                                         size="sm"

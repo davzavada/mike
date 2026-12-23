@@ -19,13 +19,16 @@ import {
     useEditorSnapshot,
     useEditorState,
 } from "@docx-editor.dev/react";
-import { X } from "lucide-react";
-import { TextButtonUI } from "@mike/ui";
+import { MessageSquareText, X } from "lucide-react";
+import { PillButtonUI, TextButtonUI } from "@mike/ui";
 import { DocxCommentComposer } from "./DocxCommentComposer";
 import { groupCommentThreads } from "./commentThreads";
 import { DocxReviewActions } from "./DocxReviewActions";
 import { DocxCommentCard } from "./DocxCommentCard";
 import { openReviewPane, useRequestedReviewPane } from "./docxReviewPane";
+
+/** A narrower viewer keeps its width for the page until Comments is pressed. */
+const PREVIEW_COLUMN_MIN_WIDTH = 720;
 
 /** Host-owned comment column, docked beside the editor viewport like its navigation pane. */
 export function DocxReviewPanel({
@@ -35,6 +38,7 @@ export function DocxReviewPanel({
     surface = null,
     rail = null,
     preview = false,
+    onReveal,
 }: {
     editor: Editor | null;
     author?: string;
@@ -42,8 +46,13 @@ export function DocxReviewPanel({
     surface?: HTMLElement | null;
     /** Flex row holding the viewport; the column is appended after it. */
     rail?: HTMLElement | null;
-    /** Only shown for reading: clicking a change or a comment offers nothing. */
+    /**
+     * Only shown for reading: clicking a change or a comment offers nothing.
+     * Without the toolbar's Comments button, comments open by themselves.
+     */
     preview?: boolean;
+    /** The reader chose a comment in the column; its place is on view. */
+    onReveal?: () => void;
 }) {
     const [column, setColumn] = useState<HTMLElement | null>(null);
     useEditorSnapshot(editor);
@@ -63,6 +72,18 @@ export function DocxReviewPanel({
     // Capture the registration function once: the registry value changes its
     // identity when its mounted count changes.
     useEffect(() => (open ? register.current?.() : undefined), [open]);
+    const items = (editor?.getReviewItems() ?? []).filter(
+        (item): item is ReviewCommentPlacement => item.kind === "comment",
+    );
+    const hasComments = items.length > 0;
+    // Once per document, so closing the column keeps it closed.
+    const shownFor = useRef<Editor | null>(null);
+    useEffect(() => {
+        if (!editor || !preview || !rail || !hasComments) return;
+        if (shownFor.current === editor) return;
+        shownFor.current = editor;
+        if (rail.clientWidth >= PREVIEW_COLUMN_MIN_WIDTH) openReviewPane(editor);
+    }, [editor, preview, rail, hasComments]);
     if (!editor) return null;
     // Replies and edits are written in the thread's bubble.
     const inBubble = (start: () => void) => {
@@ -77,11 +98,6 @@ export function DocxReviewPanel({
         setReplyKey(null);
         setEditKey(key);
     };
-    const items = editor
-        .getReviewItems()
-        .filter(
-            (item): item is ReviewCommentPlacement => item.kind === "comment",
-        );
     return (
         <>
             <DocxCommentComposer
@@ -101,6 +117,26 @@ export function DocxReviewPanel({
                     onView={(key) => inBubble(() => setViewRequest({ key }))}
                 />
             )}
+            {preview &&
+                hasComments &&
+                !open &&
+                rail &&
+                createPortal(
+                    <PillButtonUI
+                        tone="white"
+                        size="xs"
+                        data-translate
+                        className="absolute top-3 right-5 z-10"
+                        onClick={() => openReviewPane(editor)}
+                    >
+                        <MessageSquareText
+                            aria-hidden="true"
+                            className="h-3.5 w-3.5 shrink-0"
+                        />
+                        Comments
+                    </PillButtonUI>,
+                    rail,
+                )}
             {open &&
                 rail &&
                 createPortal(
@@ -109,6 +145,8 @@ export function DocxReviewPanel({
                         editor={editor}
                         items={items}
                         author={author}
+                        readOnly={preview}
+                        onReveal={onReveal}
                         replyKey={replyKey}
                         editKey={editKey}
                         viewRequest={viewRequest}
@@ -128,6 +166,8 @@ function CommentColumn({
     editor,
     items,
     author,
+    readOnly,
+    onReveal,
     replyKey,
     editKey,
     viewRequest,
@@ -140,6 +180,8 @@ function CommentColumn({
     editor: Editor;
     items: readonly ReviewCommentPlacement[];
     author?: string;
+    readOnly: boolean;
+    onReveal?: () => void;
     replyKey: string | null;
     editKey: string | null;
     viewRequest: { key: string } | null;
@@ -202,6 +244,7 @@ function CommentColumn({
         <aside
             ref={ref}
             aria-label="Document comments"
+            data-translate
             className="flex min-h-0 w-[calc(var(--mike-docx-comment-width)+24px)] flex-none flex-col text-xs text-foreground"
             onKeyDown={(event) => {
                 event.stopPropagation();
@@ -239,6 +282,8 @@ function CommentColumn({
                         replies={replies.get(item.key) ?? []}
                         items={items}
                         author={author}
+                        readOnly={readOnly}
+                        onReveal={onReveal}
                         replyKey={replyKey}
                         editKey={editKey}
                         onReply={onReply}

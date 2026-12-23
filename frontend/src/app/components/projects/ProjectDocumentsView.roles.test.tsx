@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { can, type Capability, type ProjectRole } from "@/app/lib/permissions";
+import { docxEditSession } from "@/app/lib/docxEditSession";
 import { ProjectDocumentsView } from "./ProjectDocumentsView";
 
 // Everything below the toolbar is out of scope here: this file pins WHICH
@@ -77,9 +78,11 @@ function renderAs(next: ProjectRole | null) {
 it("sends Edit on a project file to the workspace with that file open", () => {
     renderAs("editor");
     const onEditDocument = docTableProps.current?.onEditDocument as (
-        doc: { id: string },
+        doc: { id: string; current_version_id: string },
+        mode: "same_version" | "new_version",
     ) => void;
-    onEditDocument({ id: "doc 1" });
+    onEditDocument({ id: "doc 1", current_version_id: "v3" }, "same_version");
+    expect(docxEditSession("doc 1")).toMatchObject({ base: "v3", version: "v3" });
     expect(push).toHaveBeenCalledExactlyOnceWith(
         "/projects/p1/assistant/chat?ide=1&open=doc%201",
     );
