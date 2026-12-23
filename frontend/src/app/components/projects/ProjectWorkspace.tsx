@@ -126,6 +126,11 @@ type ProjectWorkspaceValue = {
     openNewReview: (documentIds?: string[]) => void;
     /** Opens the project's sharing (access) dialog. */
     openAccess: () => void;
+    /** What the Upload menu offers, in the page header and the toolbar. */
+    documentUploadActions: Record<
+        DocumentUploadActionKind,
+        (() => void) | null
+    >;
     setDocumentUploadHeaderAction: (
         kind: DocumentUploadActionKind,
         action: (() => void) | null,
@@ -645,6 +650,7 @@ export function ProjectWorkspaceProvider({
             createChat,
             openNewReview,
             openAccess,
+            documentUploadActions,
             setDocumentUploadHeaderAction,
             setDocumentFolderBreadcrumbs,
             setOwnerOnlyAction,
@@ -667,6 +673,7 @@ export function ProjectWorkspaceProvider({
             createChat,
             openNewReview,
             openAccess,
+            documentUploadActions,
             setDocumentUploadHeaderAction,
             accessRole,
             canDo,
@@ -867,7 +874,8 @@ export function ProjectSectionToolbar({
     actions?: ReactNode;
     backAction?: (() => void) | null;
 }) {
-    const { activeSection, projectId } = useProjectWorkspace();
+    const { activeSection, projectId, search, setSearch } =
+        useProjectWorkspace();
     const router = useRouter();
 
     return (
@@ -899,6 +907,7 @@ export function ProjectSectionToolbar({
                     </TabPillButtonUI>
                 ) : undefined
             }
+            search={{ value: search, onChange: setSearch }}
             actions={actions}
         />
     );

@@ -64,6 +64,13 @@ vi.mock("./ProjectWorkspace", () => ({
         setOwnerOnlyAction: vi.fn(),
         setDocumentFolderBreadcrumbs: vi.fn(),
         setAddDocumentsHeaderAction: vi.fn(),
+        documentUploadActions: {
+            savedFiles: null,
+            uploadFiles: null,
+            uploadFolder: null,
+            gmailImport: null,
+            driveImport: null,
+        },
         setDocumentUploadHeaderAction: vi.fn(),
         accessRole: role.current,
         canDo: (capability: Capability) => can(role.current, capability),

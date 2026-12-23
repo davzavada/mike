@@ -831,7 +831,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                 router.push("/assistant");
                             }}
                             className={cn(
-                                "mt-2 mb-1 flex h-8 w-full shrink-0 items-center gap-2 rounded-lg border border-border bg-white px-2.5 text-[13px] font-medium text-foreground shadow-xs dark:bg-card transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40",
+                                "mt-2 mb-1 flex h-8 w-full shrink-0 items-center gap-2 rounded-full border border-border bg-white px-2.5 text-[13px] font-medium text-foreground shadow-xs dark:bg-card transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40",
                                 LIQUID_GLASS_HOVER_CLASS,
                             )}
                         >
@@ -860,7 +860,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                     onPointerEnter={() => router.prefetch(href)}
                                     title={!isOpen ? label : ""}
                                     className={cn(
-                                        "w-full h-7 flex items-center gap-2 px-1.5 rounded-md transition-colors text-left",
+                                        "w-full h-7 flex items-center gap-2 px-1.5 rounded-full transition-colors text-left",
                                         isActive
                                             ? `${LIQUID_GLASS_SELECTED_CLASS} text-foreground`
                                             : `text-foreground/80 ${LIQUID_GLASS_HOVER_CLASS}`,
@@ -926,7 +926,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                                 {[50, 65, 45].map((w, i) => (
                                                     <div
                                                         key={i}
-                                                        className="flex h-7 items-center gap-2 rounded-md px-1.5"
+                                                        className="flex h-7 items-center gap-2 rounded-full px-1.5"
                                                     >
                                                         <div className="flex h-4 w-4 shrink-0 items-center justify-center">
                                                             <div className="h-3.5 w-3.5 rounded bg-gray-200 animate-pulse" />
@@ -1038,7 +1038,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                             {[40, 60, 50, 70, 45].map((w, i) => (
                                                 <div
                                                     key={i}
-                                                    className="flex h-7 items-center gap-2 rounded-md px-1.5"
+                                                    className="flex h-7 items-center gap-2 rounded-full px-1.5"
                                                 >
                                                     <div className="flex h-4 w-4 shrink-0 items-center justify-center">
                                                         <div className="h-3.5 w-3.5 rounded bg-gray-200 animate-pulse" />
@@ -1089,7 +1089,7 @@ export function AppSidebar({ isOpen, onToggle }: AppSidebarProps) {
                                                                 onClick={() => reviewStatuses.clearStatus(review.id)}
                                                                 aria-current={active ? "page" : undefined}
                                                                 className={cn(
-                                                                    "flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40",
+                                                                    "flex h-7 w-full items-center gap-2 rounded-full px-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40",
                                                                     active
                                                                         ? `${LIQUID_GLASS_SELECTED_CLASS} text-gray-900`
                                                                         : `${LIQUID_GLASS_HOVER_CLASS} text-gray-700`,
@@ -1306,7 +1306,7 @@ function SidebarAllLink({
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-                "mt-0.5 flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40",
+                "mt-0.5 flex h-7 w-full items-center gap-2 rounded-full px-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40",
                 active
                     ? `${LIQUID_GLASS_SELECTED_CLASS} text-foreground`
                     : `${LIQUID_GLASS_HOVER_CLASS} text-muted-foreground hover:text-foreground`,

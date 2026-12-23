@@ -84,7 +84,7 @@ describe("mobile page header", () => {
         );
 
         const toggle = screen.getByRole("button", { name: "Open sidebar" });
-        expect(toggle).toHaveClass("h-8", "w-8", "rounded-md", "border");
+        expect(toggle).toHaveClass("h-8", "w-8", "rounded-full", "border");
         expect(toggle.parentElement).toHaveClass("flex", "gap-1.5");
     });
 

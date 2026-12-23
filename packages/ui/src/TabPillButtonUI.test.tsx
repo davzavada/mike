@@ -63,26 +63,26 @@ describe("TabPillButtonUI", () => {
 
     it("takes its surface from the context unless it names its own", () => {
         render(
-            <TabPillSurfaceContext.Provider value="plain">
+            <TabPillSurfaceContext.Provider value="raised">
                 <TabPillButtonUI>All</TabPillButtonUI>
                 <TabPillButtonUI surface="subtle">Subtle</TabPillButtonUI>
             </TabPillSurfaceContext.Provider>,
         );
         const all = screen.getByRole("button", { name: "All" });
-        expect(all).toHaveAttribute("data-surface", "plain");
+        expect(all).toHaveAttribute("data-surface", "raised");
         expect(all).not.toHaveClass("liquid-glass-subtle");
         expect(screen.getByRole("button", { name: "Subtle" })).toHaveClass(
             "liquid-glass-subtle",
         );
     });
 
-    it("is text only on a plain surface, grey on hover and when active", () => {
+    it("is a white pill on a raised surface, flat and grey when active", () => {
         render(
             <>
-                <TabPillButtonUI surface="plain" active>
+                <TabPillButtonUI surface="raised" active>
                     Mine
                 </TabPillButtonUI>
-                <TabPillButtonUI surface="plain">All</TabPillButtonUI>
+                <TabPillButtonUI surface="raised">All</TabPillButtonUI>
             </>,
         );
         const active = screen.getByRole("button", { name: "Mine" });
@@ -93,6 +93,7 @@ describe("TabPillButtonUI", () => {
         }
         expect(active).toHaveClass("liquid-glass-selected", "text-gray-900");
         expect(active).not.toHaveClass("bg-white");
-        expect(inactive).toHaveClass("liquid-glass-hover", "text-gray-500");
+        expect(active).not.toHaveClass("shadow-xs");
+        expect(inactive).toHaveClass("liquid-glass-hover", "bg-card", "shadow-xs");
     });
 });

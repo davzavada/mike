@@ -10,7 +10,9 @@ import {
     DropdownContent,
     DropdownTrigger,
     LIQUID_GLASS_HOVER_CLASS,
+    LIQUID_GLASS_SELECTED_CLASS,
 } from "@mike/ui";
+import { SearchBar } from "@/app/components/ui/search-bar";
 
 const DESKTOP_QUERY = "(min-width: 768px)";
 // Room left beside the active tab, so the next one peeks in.
@@ -43,6 +45,15 @@ interface Props<T extends string> {
     onChange?: (id: T) => void;
     /** Optional content rendered on the left before any tab items */
     leading?: React.ReactNode;
+    /**
+     * The page's search box, between the tabs and the actions from md up.
+     * On a phone the page header's search button stands for it.
+     */
+    search?: {
+        value: string;
+        onChange: (value: string) => void;
+        placeholder?: string;
+    };
     /** Optional content rendered on the right side of the toolbar */
     actions?: React.ReactNode;
     /**
@@ -57,6 +68,7 @@ export function TableToolbar<T extends string>({
     active,
     onChange,
     leading,
+    search,
     actions,
     className,
 }: Props<T>) {
@@ -87,14 +99,14 @@ export function TableToolbar<T extends string>({
     );
 
     return (
-        // Its pills, and those its actions render, have no glass: text, with
-        // a grey fill on hover and on the active one.
-        <TabPillSurfaceContext.Provider value="plain">
+        // Its pills, and those its actions render, are white and raised off
+        // the panel; the active one is filled grey instead.
+        <TabPillSurfaceContext.Provider value="raised">
             <div
                 className={cn(
                     // The first pill's left end lines up with the page
                     // title, 16px in and 24px from md up.
-                    "mx-4 mb-2 flex h-10 items-center md:mx-6",
+                    "mx-4 mb-2 flex h-10 items-center gap-3 md:ml-6 md:mr-5",
                     className,
                 )}
             >
@@ -104,7 +116,11 @@ export function TableToolbar<T extends string>({
                     // clipped, so a menu or a focus ring can reach outside.
                     <div
                         ref={stripRef}
-                        className="-my-2 flex min-w-0 flex-1 items-center gap-1.5 py-2 max-md:-mx-1 max-md:overflow-x-auto max-md:px-1 max-md:[scrollbar-width:none] max-md:[-ms-overflow-style:none] max-md:[&::-webkit-scrollbar]:hidden"
+                        className={cn(
+                            "-my-2 flex min-w-0 flex-1 items-center gap-1.5 py-2 max-md:-mx-1 max-md:overflow-x-auto max-md:px-1 max-md:[scrollbar-width:none] max-md:[-ms-overflow-style:none] max-md:[&::-webkit-scrollbar]:hidden",
+                            // The search box gives way before the tabs do.
+                            search && "md:flex-none",
+                        )}
                     >
                         {leading}
                         {items.map((item) => (
@@ -120,8 +136,18 @@ export function TableToolbar<T extends string>({
                         ))}
                     </div>
                 )}
+                {search && isDesktop && (
+                    <SearchBar
+                        value={search.value}
+                        onValueChange={search.onChange}
+                        placeholder={search.placeholder ?? "Search…"}
+                        size="sm"
+                        className={`ml-auto h-7 min-w-24 max-w-[420px] flex-1 rounded-full border-transparent px-3 shadow-none ${LIQUID_GLASS_SELECTED_CLASS}`}
+                        inputClassName="text-[13px]"
+                    />
+                )}
                 {actions && isDesktop && (
-                    <div className="ml-auto flex items-center gap-2 [&_[data-slot=tab-pill-button]:not([data-icon-position=right]):has(svg)]:pl-2 [&_[data-slot=tab-pill-button]:not([data-icon-position=right]):has(img)]:pl-2">
+                    <div className={cn(!search && "ml-auto", "flex shrink-0 items-center gap-2 [&_[data-slot=tab-pill-button]:not([data-icon-position=right]):has(svg)]:pl-2 [&_[data-slot=tab-pill-button]:not([data-icon-position=right]):has(img)]:pl-2")}>
                         {actions}
                     </div>
                 )}

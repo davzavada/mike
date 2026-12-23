@@ -53,7 +53,7 @@ export function headerButtonClassName({
 } = {}) {
     return [
         // shadcn `Button` variant="outline" size="sm".
-        "flex h-8 items-center justify-center rounded-md border border-border bg-card text-sm font-medium shadow-xs transition-colors disabled:cursor-default disabled:text-gray-300 disabled:hover:bg-card disabled:hover:text-gray-300 [&_svg]:shrink-0",
+        "flex h-8 items-center justify-center rounded-full border border-border bg-card text-sm font-medium shadow-xs transition-colors disabled:cursor-default disabled:text-gray-300 disabled:hover:bg-card disabled:hover:text-gray-300 [&_svg]:shrink-0",
         LIQUID_GLASS_HOVER_CLASS,
         LIQUID_GLASS_PRESSED_CLASS,
         iconOnly

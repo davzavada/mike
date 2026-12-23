@@ -13,6 +13,7 @@ import { useResponsiveSidebar } from "@/app/hooks/useResponsiveSidebar";
 import { useContentAreaInsets } from "@/app/hooks/useContentAreaInsets";
 import { FullScreenLoader } from "@/app/components/shared/FullScreenLoader";
 import { HeaderButtonUI, HeaderButtonsUI } from "@mike/ui";
+import { isFramedPage } from "@/app/lib/pageFrame";
 import { cn } from "@/app/lib/utils";
 
 export default function MikeLayout({
@@ -136,7 +137,13 @@ export default function MikeLayout({
                                             className="pointer-events-auto ml-auto flex min-w-0 flex-1 items-center justify-end"
                                         />
                                     </div>
-                                    <main className="flex h-full w-full flex-1 flex-col overflow-y-auto md:overflow-hidden">
+                                    <main
+                                        className={cn(
+                                            "flex h-full w-full flex-1 flex-col overflow-y-auto md:overflow-hidden",
+                                            isFramedPage(pathname) &&
+                                                "page-frame md:bg-app-surface md:my-3 md:ml-2 md:mr-3 md:h-auto md:w-auto md:rounded-xl md:border md:border-border",
+                                        )}
+                                    >
                                         {children}
                                     </main>
                                 </div>

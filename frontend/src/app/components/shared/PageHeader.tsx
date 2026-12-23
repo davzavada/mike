@@ -46,6 +46,7 @@ type PageHeaderButtonAction = {
     title?: string;
     iconOnly?: boolean;
     tooltip?: ReactNode;
+    mobileOnly?: boolean;
 };
 
 type PageHeaderSearchAction = {
@@ -53,6 +54,8 @@ type PageHeaderSearchAction = {
     value: string;
     onChange: (value: string) => void;
     placeholder?: string;
+    /** Only in the small screen's top bar: from md up the page's toolbar has it. */
+    mobileOnly?: boolean;
 };
 
 type PageHeaderNewAction = {
@@ -61,11 +64,13 @@ type PageHeaderNewAction = {
     disabled?: boolean;
     loading?: boolean;
     title?: string;
+    mobileOnly?: boolean;
 };
 
 type PageHeaderCustomAction = {
     type: "custom";
     render: ReactNode;
+    mobileOnly?: boolean;
 };
 
 export type PageHeaderAction =
@@ -115,6 +120,11 @@ export function PageHeader({
         (actionItems.length > 0 ? [{ actions: actionItems }] : [])
     );
     const hasActions = groupedActionItems.length > 0;
+    const desktopActionItems = groupedActionItems
+        .map((group) => ({
+            actions: group.actions.filter((action) => !action.mobileOnly),
+        }))
+        .filter((group) => group.actions.length > 0);
 
     return (
         <div
@@ -123,17 +133,18 @@ export function PageHeader({
                 // Below md the title lines up with the top bar's sidebar
                 // toggle, which sits 16px in. From md up it sits 24px in, in
                 // line with the toolbar's first pill and the table's first
-                // column; the buttons stay 20px from the right.
-                "mx-4 md:ml-6 md:mr-5",
+                // column; the buttons stay 20px from the right. It is padding
+                // there, so the line under the row spans the panel.
+                "mx-4 md:mx-0 md:pl-6 md:pr-5",
                 PAGE_HEADER_ROW_CLASS,
                 shrink && "shrink-0",
             )}
         >
             {headerContent}
-            {hasActions && (
+            {desktopActionItems.length > 0 && (
                 <div className="ml-4 hidden shrink-0 items-center gap-3 md:flex">
                     <PageHeaderActionGroups
-                        groupedActionItems={groupedActionItems}
+                        groupedActionItems={desktopActionItems}
                         actionsDisabled={actionsDisabled}
                     />
                 </div>
@@ -506,7 +517,7 @@ function PageHeaderBreadcrumbs({ items }: { items: PageHeaderBreadcrumb[] }) {
                     className="hidden shrink-0 items-center gap-1.5 sm:flex"
                 >
                     <span>…</span>
-                    <span className="text-gray-300">›</span>
+                    <span className="text-gray-300">/</span>
                 </span>
             </div>
         </div>
@@ -643,7 +654,7 @@ function CollapsedBreadcrumbGroup({
                     ))}
                 </DropdownContent>
             </Dropdown>
-            <span className="text-gray-300">›</span>
+            <span className="text-gray-300">/</span>
         </span>
     );
 }
@@ -730,7 +741,7 @@ function BreadcrumbItem({
             ) : (
                 <span className={className}>{content}</span>
             )}
-            {!current && <span className="shrink-0 text-gray-300">›</span>}
+            {!current && <span className="shrink-0 text-gray-300">/</span>}
         </span>
     );
 }

@@ -5,10 +5,10 @@ import {
     Brain,
     CornerDownRight,
     Loader2,
+    Lock,
     Pencil,
     Plus,
     Trash2,
-    Users,
 } from "lucide-react";
 import {
     PageHeader,
@@ -170,7 +170,7 @@ export function DocVersionHistory({
                 {Array.from({ length: skeletonCount }).map((_, index) => (
                     <div
                         key={`ver-skeleton-${docId}-${index}`}
-                        className="flex h-10 min-w-max items-center bg-gray-100 pr-3"
+                        className="doc-row flex h-10 min-w-max items-center bg-gray-100 pr-3"
                     >
                         <div
                             className={`sticky left-0 z-[60] ${DOC_NAME_COL_W} bg-gray-100 py-2 pl-3 pr-2`}
@@ -183,27 +183,27 @@ export function DocVersionHistory({
                                 <div className="h-3 w-32 rounded bg-gray-200 animate-pulse" />
                             </div>
                         </div>
-                        <div className="ml-auto w-20 shrink-0 max-sm:hidden">
+                        <div className="doc-col-type ml-auto w-20 shrink-0 max-sm:hidden">
                             <div className="h-3 w-8 rounded bg-gray-200 animate-pulse" />
                         </div>
-                        <div className="w-24 shrink-0">
+                        <div className="doc-col-size w-24 shrink-0">
                             <div className="h-3 w-10 rounded bg-gray-200 animate-pulse" />
                         </div>
-                        <div className="w-20 shrink-0 pl-1">
+                        <div className="doc-col-version w-20 shrink-0 pl-1">
                             <div className="h-3 w-5 rounded bg-gray-200 animate-pulse" />
                         </div>
                         {showCreator && (
-                            <div className="w-32 shrink-0">
+                            <div className="doc-col-creator w-32 shrink-0">
                                 <div className="h-3 w-16 rounded bg-gray-200 animate-pulse" />
                             </div>
                         )}
-                        <div className="w-32 shrink-0">
+                        <div className="doc-col-created w-32 shrink-0">
                             <div className="h-3 w-16 rounded bg-gray-200 animate-pulse" />
                         </div>
-                        <div className="w-32 shrink-0">
+                        <div className="doc-col-updated w-32 shrink-0">
                             <div className="h-3 w-10 rounded bg-gray-200 animate-pulse" />
                         </div>
-                        <div className="w-8 shrink-0" />
+                        <div className="doc-col-actions w-8 shrink-0" />
                     </div>
                 ))}
             </>
@@ -265,7 +265,7 @@ export function DocVersionHistory({
                             if (isEditing || isDeleted) return;
                             onOpenVersion?.(v.id, displayLabel);
                         }}
-                        className={`group flex h-10 min-w-max items-center pr-3 text-xs transition-colors ${rowBg} ${hoverBg} ${
+                        className={`group doc-row flex h-10 min-w-max items-center pr-3 text-xs transition-colors ${rowBg} ${hoverBg} ${
                             isDeleted
                                 ? "cursor-default text-gray-300"
                                 : "cursor-pointer text-gray-500"
@@ -334,7 +334,7 @@ export function DocVersionHistory({
                             </div>
                         </div>
                         <div
-                            className={`ml-auto w-20 shrink-0 max-sm:hidden truncate text-xs uppercase ${
+                            className={`doc-col-type ml-auto w-20 shrink-0 max-sm:hidden truncate text-xs uppercase ${
                                 isDeleted ? "text-gray-300" : "text-gray-500"
                             }`}
                         >
@@ -342,33 +342,33 @@ export function DocVersionHistory({
                                 <span className="text-gray-300">—</span>
                             )}
                         </div>
-                        <div className="w-24 shrink-0 truncate text-xs text-gray-400">
+                        <div className="doc-col-size w-24 shrink-0 truncate text-xs text-gray-400">
                             —
                         </div>
                         <div
-                            className={`w-20 shrink-0 truncate pl-1 text-xs ${
+                            className={`doc-col-version w-20 shrink-0 truncate pl-1 text-xs ${
                                 isDeleted ? "text-gray-300" : "text-gray-500"
                             }`}
                         >
                             {numberLabel}
                         </div>
                         {showCreator && (
-                            <div className="w-32 shrink-0 truncate text-xs text-gray-400">
+                            <div className="doc-col-creator w-32 shrink-0 truncate text-xs text-gray-400">
                                 —
                             </div>
                         )}
                         <div
-                            className={`w-32 shrink-0 truncate text-xs ${
+                            className={`doc-col-created w-32 shrink-0 truncate text-xs ${
                                 isDeleted ? "text-gray-300" : "text-gray-500"
                             }`}
                         >
                             {dateLabel ? formatDate(v.created_at) : <span className="text-gray-300">—</span>}
                         </div>
-                        <div className="w-32 shrink-0 truncate text-xs text-gray-400">
+                        <div className="doc-col-updated w-32 shrink-0 truncate text-xs text-gray-400">
                             —
                         </div>
                         <div
-                            className="w-8 shrink-0 flex justify-end"
+                            className="doc-col-actions w-8 shrink-0 flex justify-end"
                             onClick={(e) => e.stopPropagation()}
                         >
                             {!isDeleted && (
@@ -481,6 +481,7 @@ export function ProjectPageHeader({
         activeSection === "documents"
             ? {
                   type: "custom",
+                  mobileOnly: true,
                   render: (
                       <DocumentUploadMenu
                           onSavedFiles={onSavedFiles ?? null}
@@ -543,15 +544,16 @@ export function ProjectPageHeader({
                 [
                     {
                         type: "search",
+                        mobileOnly: true,
                         value: search,
                         onChange: onSearchChange,
                         placeholder: "Search…",
                     },
                     {
                         onClick: onOpenAccess,
-                        iconOnly: true,
-                        title: "Access",
-                        icon: <Users className="h-4 w-4" />,
+                        title: "Share",
+                        icon: <Lock className="h-3.5 w-3.5" />,
+                        label: "Share",
                     },
                     {
                         type: "custom",

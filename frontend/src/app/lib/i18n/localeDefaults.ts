@@ -24,7 +24,11 @@ const METHODS: [object, string][] = [
 
 // Formatters only: Intl.PluralRules and Intl.Collator answer questions about
 // a language, and code that asks them about English must keep its answer.
-const FORMATTERS = ["DateTimeFormat", "NumberFormat"] as const;
+const FORMATTERS = [
+    "DateTimeFormat",
+    "NumberFormat",
+    "RelativeTimeFormat",
+] as const;
 
 let restore: (() => void) | null = null;
 
