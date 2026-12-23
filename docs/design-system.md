@@ -5,7 +5,7 @@ controls, alongside its own surface system (the `liquid-glass-*` classes). The
 look follows shadcn: a neutral palette, opaque cards with a hairline border and
 at most a soft shadow, one sans-serif face, and single-colour Lucide icons.
 The app shell (floating sidebar card with a "New chat" button, breadcrumb
-title, outline header buttons, bordered composer) is modelled on modern
+title, white pill header buttons, bordered composer) is modelled on modern
 legal-AI workspaces. This page documents what already exists so contributors can reuse it
 instead of re-deriving it. It is a description of the current system, not a
 proposal for a new one.
@@ -40,6 +40,27 @@ Cross-target primitives use the `XxxUI.tsx` convention and are imported from
 style a link as a pill, apply `pillButtonUIClassName` (also from `@mike/ui`)
 directly to the link; this keeps the correct link semantics and is safe in
 server components.
+
+### The page panel
+
+From `md` up the app layout draws every page that has no panels of its own as
+one bordered panel beside the sidebar (`isFramedPage` in `lib/pageFrame.ts`,
+the `page-frame` class). Its fill is `--app-surface`, which sticky table cells
+inside it take too. The chats, the
+project agent, the IDE and Signing lay out their own panels; add such a page
+to the list in `pageFrame.ts`.
+
+A page starts with `PageHeader`, a 44px strip with a line under it, followed
+by a `TableToolbar`: tabs on the left, the search box (`search`), and the
+page's actions on the right. Its pills are white and raised; the active tab is
+flat and grey. On a phone the search and the main action stay in the top bar:
+mark those header actions `mobileOnly`.
+
+A project's file table (`DocTable` with `compactColumns`) has 36px rows with a
+line between them and 13px text. Dates read as "4 weeks ago"
+(`formatRelativeDate`) with the date itself in the `title`, a folder shows how
+many files it holds, and with a mouse a row's checkbox appears on hover, on
+keyboard focus or when checked.
 
 The package's colocated tests run with the frontend's Vitest (`npm test
 --prefix frontend` includes `packages/ui/src/**/*.test.tsx`), and its stories
@@ -211,7 +232,7 @@ display style stays in one place. A plain page title is an `<h1>` passed as
 `PageHeader`'s children with `PAGE_HEADER_TITLE_CLASS` (from
 `shared/pageHeaderStyles.ts`), which is also what its breadcrumbs use. `PAGE_HEADER_ROW_CLASS` is what
 keeps that title on the line of the sidebar's logo text. The settings areas
-(`SettingsShell`) are titled by the same breadcrumbs ("Settings › Memory"),
+(`SettingsShell`) are titled by the same breadcrumbs ("Settings / Memory"),
 and each opens on an overview of its sections as cards (`SettingsOverview`).
 
 The interface can be shown in Czech (Settings → Appearance → Language), where

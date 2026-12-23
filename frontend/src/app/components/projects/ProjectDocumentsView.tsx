@@ -35,6 +35,7 @@ import {
     type DocTableFolder,
 } from "@/app/components/documents/DocTable";
 import { TabPillButtonUI } from "@mike/ui";
+import { DocumentUploadMenu } from "@/app/components/shared/DocumentUploadMenu";
 import { ProjectSectionToolbar, useProjectWorkspace } from "./ProjectWorkspace";
 import { GmailImportModal } from "./GmailImportModal";
 import { openGoogleDrivePicker } from "@/app/lib/googlePicker";
@@ -60,6 +61,7 @@ export function ProjectDocumentsView({ projectId, folderId = null }: Props) {
         search,
         setOwnerOnlyAction,
         setDocumentFolderBreadcrumbs,
+        documentUploadActions,
         setDocumentUploadHeaderAction,
         accessRole,
         canDo,
@@ -342,9 +344,21 @@ export function ProjectDocumentsView({ projectId, folderId = null }: Props) {
                     }
                 >
                     <FolderPlus className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">New folder</span>
+                    <span className="md:max-lg:sr-only">New folder</span>
                 </TabPillButtonUI>
             )}
+            {/* On a phone the page header has the upload menu. */}
+            <div className="max-md:hidden">
+                <DocumentUploadMenu
+                    toolbar
+                    label="Upload files"
+                    onSavedFiles={documentUploadActions.savedFiles}
+                    onUploadFiles={documentUploadActions.uploadFiles}
+                    onUploadFolder={documentUploadActions.uploadFolder}
+                    onGmailImport={documentUploadActions.gmailImport}
+                    onDriveImport={documentUploadActions.driveImport}
+                />
+            </div>
         </div>
     );
 

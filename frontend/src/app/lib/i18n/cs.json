@@ -2027,7 +2027,7 @@
  "Open files": "Otevřít soubory",
  "Open full file list": "Otevřít celý seznam souborů",
  "Open in Word": "Otevřít ve Wordu",
- "Open in Word as a new version": "Otevřít ve Wordu jako novou verzi",
+ "Open in Word as a new version": "Otevřít ve Wordu v nové verzi",
  "Open in Word since {1}": "Dokument je otevřený ve Wordu od {1}",
  "Open in side chat": "Otevřít v postranním chatu",
  "Open link": "Otevřít odkaz",
@@ -4098,7 +4098,11 @@
  "{1} edited {2} in Word.": "Dokument {2} upravil(a) ve Wordu: {1}.",
  "{1} edited {2}.": "Dokument {2} upravil(a): {1}.",
  "{1} enabled": "{1} – zapnuto",
- "{1} files": "souborů: {1}",
+ "{1} files": {
+  "one": "{1} soubor",
+  "few": "{1} soubory",
+  "other": "{1} souborů"
+ },
  "{1} files could not be uploaded: {2}.": {
   "one": "{1} soubor se nepodařilo nahrát: {2}.",
   "few": "{1} soubory se nepodařilo nahrát: {2}.",

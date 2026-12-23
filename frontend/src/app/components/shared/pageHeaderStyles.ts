@@ -11,11 +11,9 @@
 export const PAGE_HEADER_TITLE_CLASS = "text-sm font-medium";
 
 /**
- * The height and padding of the row a page's title sits in, which is what
- * puts the title on the same line as the sidebar's logo text. Beside the
- * sidebar (md and up) that row is 40px tall and starts 12px down plus the
- * sidebar's 1px border, so its middle is 33px down. The 44px of content here
- * starts 11px down to put its middle there too.
+ * The row a page's title sits in. From md up it is a 44px strip across the
+ * top of the page's panel with a line under it. Panel and sidebar start at
+ * the same height, so the title sits beside the sidebar's logo text.
  */
 export const PAGE_HEADER_ROW_CLASS =
-    "min-h-[76px] pb-5 pt-3 md:pb-[21px] md:pt-[11px]";
+    "min-h-[76px] pb-5 pt-3 md:mb-2 md:min-h-11 md:border-b md:border-border md:py-0";

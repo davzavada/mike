@@ -20,6 +20,8 @@ interface DocumentUploadMenuProps {
     onDriveImport?: (() => void) | null;
     disabled?: boolean;
     toolbar?: boolean;
+    /** The toolbar button's text. */
+    label?: string;
     /**
      * Legora's full-width black "Upload files" button, at the foot of a
      * file panel; its menu opens upwards.
@@ -35,6 +37,7 @@ export function DocumentUploadMenu({
     onDriveImport,
     disabled = false,
     toolbar = false,
+    label = "Upload",
     primary = false,
 }: DocumentUploadMenuProps) {
     const TriggerButton = toolbar ? TabPillButtonUI : HeaderButtonUI;
@@ -55,12 +58,12 @@ export function DocumentUploadMenu({
                 ) : (
                     <TriggerButton
                         disabled={triggerDisabled}
-                        title="Upload"
-                        aria-label="Upload"
+                        title={label}
+                        aria-label={label}
                         {...(toolbar ? { className: "pl-2" } : { iconOnly: true })}
                     >
                         <Upload aria-hidden="true" className="h-3.5 w-3.5" />
-                        {toolbar && "Upload"}
+                        {toolbar && label}
                     </TriggerButton>
                 )}
             </DropdownTrigger>

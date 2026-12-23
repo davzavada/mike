@@ -15,11 +15,11 @@ import {
     LIQUID_GLASS_SUBTLE_CLASS,
 } from "./LiquidGlassUI";
 
-export type TabPillSurface = "subtle" | "flat" | "plain";
+export type TabPillSurface = "subtle" | "flat" | "raised";
 
 /**
  * The surface for every tab pill inside it that does not name its own: a
- * table toolbar makes its pills, and those its actions render, plain.
+ * table toolbar makes its pills, and those its actions render, raised.
  */
 export const TabPillSurfaceContext = createContext<TabPillSurface | undefined>(
     undefined,
@@ -29,8 +29,8 @@ export type TabPillButtonUIProps = ComponentProps<"button"> & {
     active?: boolean;
     /**
      * "flat" suits tabs inside a flat panel; the active tab shows by its
-     * text. "plain" has no glass at all: text only, with the grey hover fill,
-     * and the grey selected fill on the active tab.
+     * text. "raised" is a white pill lifted off a panel, like the page
+     * header's buttons; the active tab lies flat with the grey selected fill.
      */
     surface?: TabPillSurface;
 };
@@ -38,13 +38,19 @@ export type TabPillButtonUIProps = ComponentProps<"button"> & {
 const SURFACE_CLASS: Record<TabPillSurface, string> = {
     subtle: LIQUID_GLASS_SUBTLE_CLASS,
     flat: LIQUID_GLASS_FLAT_CLASS,
-    plain: "",
+    raised: "rounded-full border px-3",
+};
+
+const INACTIVE_CLASS: Record<TabPillSurface, string> = {
+    subtle: "text-gray-500 hover:text-gray-900",
+    flat: "text-gray-500 hover:text-gray-900",
+    raised: "border-border bg-card text-gray-700 shadow-xs hover:text-gray-900",
 };
 
 const ACTIVE_CLASS: Record<TabPillSurface, string> = {
     subtle: "bg-card text-foreground",
     flat: "text-gray-900",
-    plain: `${LIQUID_GLASS_SELECTED_CLASS} text-gray-900`,
+    raised: `${LIQUID_GLASS_SELECTED_CLASS} border-transparent text-gray-900`,
 };
 
 /** Canonical tab-style pill shared by the web app and Word add-in. */
@@ -60,7 +66,7 @@ export function TabPillButtonUI({
     const stateClass =
         active === true
             ? ACTIVE_CLASS[surface]
-            : `${LIQUID_GLASS_HOVER_CLASS} text-gray-500 hover:text-gray-900`;
+            : `${LIQUID_GLASS_HOVER_CLASS} ${INACTIVE_CLASS[surface]}`;
 
     return (
         <button

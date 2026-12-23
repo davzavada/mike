@@ -51,6 +51,7 @@ import {
     ROW_ACTION_MENU_CLASS,
     type RowAddStatus,
 } from "@/app/components/shared/RowActions";
+import { formatRelativeDate } from "@/app/lib/relativeDate";
 import { SubfolderSvgIcon } from "@/app/components/shared/FolderSvgIcon";
 import { DropdownAtPoint, PillButtonUI } from "@mike/ui";
 import { useAuth } from "@/app/contexts/AuthContext";
@@ -379,7 +380,13 @@ function documentVersionNumber(doc: Document): number | null {
     return doc.active_version_number ?? doc.latest_version_number ?? null;
 }
 
-function ProjectTableLoadingHeader({ showCreator }: { showCreator: boolean }) {
+function ProjectTableLoadingHeader({
+    showCreator,
+    compact,
+}: {
+    showCreator: boolean;
+    compact: boolean;
+}) {
     return (
         <TableHeaderRow className="pr-3">
             <TableStickyCell
@@ -397,16 +404,16 @@ function ProjectTableLoadingHeader({ showCreator }: { showCreator: boolean }) {
             </TableHeaderCell>
             {showCreator && (
                 <TableHeaderCell className="doc-col-creator flex w-32 items-center gap-1">
-                    <span>Creator</span>
+                    <span>{compact ? "Owned by" : "Creator"}</span>
                 </TableHeaderCell>
             )}
             <TableHeaderCell className="doc-col-created flex w-32 items-center gap-1">
-                <span>Created</span>
+                <span>{compact ? "Uploaded at" : "Created"}</span>
             </TableHeaderCell>
             <TableHeaderCell className="doc-col-updated flex w-32 items-center gap-1">
                 <span>Updated</span>
             </TableHeaderCell>
-            <TableHeaderCell className="w-8" />
+            <TableHeaderCell className="doc-col-actions w-8" />
         </TableHeaderRow>
     );
 }
@@ -415,11 +422,11 @@ function ProjectTableLoading({ showCreator }: { showCreator: boolean }) {
     return (
         <div className="flex-1 flex flex-col min-h-0">
             {[1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="flex h-10 min-w-max items-center pr-3">
+                <div key={i} className="doc-row flex h-10 min-w-max items-center pr-3">
                     <div className={`${DOC_TABLE_STICKY_CELL_CLASS} sticky left-0 z-[60] ${DOC_NAME_COL_W} py-2 pl-3 pr-2`}>
                         <div className="flex min-w-0 items-center">
                             <div className="mr-3 h-2.5 w-2.5 shrink-0 rounded bg-gray-200 animate-pulse" />
-                            <div className="mr-2 h-4 w-4 shrink-0 rounded bg-gray-200 animate-pulse" />
+                            <div className="doc-row-icon mr-2 h-4 w-4 shrink-0 rounded bg-gray-200 animate-pulse" />
                             <div
                                 className="h-3.5 min-w-0 flex-1 rounded bg-gray-200 animate-pulse"
                                 style={{ maxWidth: `${160 + i * 20}px` }}
@@ -443,10 +450,26 @@ function ProjectTableLoading({ showCreator }: { showCreator: boolean }) {
                     <div className="doc-col-updated w-32 shrink-0">
                         <div className="h-3 w-16 rounded bg-gray-200 animate-pulse" />
                     </div>
-                    <div className="w-8 shrink-0" />
+                    <div className="doc-col-actions w-8 shrink-0" />
                 </div>
             ))}
         </div>
+    );
+}
+
+/** The solid triangle of the compact table's folders; it turns down when open. */
+function FolderCaret({ open }: { open: boolean }) {
+    return (
+        <svg
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+            className={cn(
+                "h-4 w-4 text-gray-500 transition-transform duration-150 motion-reduce:transition-none",
+                open && "rotate-90",
+            )}
+        >
+            <path d="M6 4.2v7.6c0 .5.6.8 1 .4l4-3.8a.6.6 0 0 0 0-.8L7 3.8c-.4-.4-1-.1-1 .4Z" fill="currentColor" />
+        </svg>
     );
 }
 
@@ -569,13 +592,23 @@ export function DocTable({
                     onAddToAgent([doc.id]);
                 }}
                 aria-label={`Ask the agent about ${doc.filename}`}
-                className={`ml-auto flex h-6 shrink-0 items-center gap-1 rounded-full pl-1.5 pr-2 text-xs text-gray-700 opacity-0 transition-opacity hover:text-gray-950 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 group-hover:opacity-100 ${LIQUID_GLASS_HOVER_CLASS}`}
+                className={`doc-row-agent ml-auto flex h-6 shrink-0 items-center gap-1 rounded-full pl-1.5 pr-2 text-xs text-gray-700 opacity-0 transition-opacity hover:text-gray-950 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 group-hover:opacity-100 ${LIQUID_GLASS_HOVER_CLASS}`}
             >
                 <MessageSquare aria-hidden="true" className="h-3.5 w-3.5" />
                 Agent
             </button>
         ) : null;
     const allowed = canDo;
+
+    /** A row's date: how long ago in the compact table, with the date itself on hover. */
+    function renderDate(iso: string) {
+        if (!compactColumns) return formatDate(iso);
+        return (
+            <time dateTime={iso} title={formatDate(iso)}>
+                {formatRelativeDate(iso)}
+            </time>
+        );
+    }
 
     /** The Creator cell; the caller's own rows read "Me" with their current photo. */
     function renderCreatorCell(row: {
@@ -2426,7 +2459,7 @@ export function DocTable({
         return (
             <div
                 ref={newFolderInputRef}
-                className="group flex h-10 min-w-max items-center pr-3"
+                className="group doc-row flex h-10 min-w-max items-center pr-3"
                 key={`new-folder-${parentId ?? "root"}`}
             >
                 <div
@@ -2466,7 +2499,7 @@ export function DocTable({
                 {showCreator && <div className="doc-col-creator w-32 shrink-0" />}
                 <div className="doc-col-created w-32 shrink-0" />
                 <div className="doc-col-updated w-32 shrink-0" />
-                <div className="w-8 shrink-0" />
+                <div className="doc-col-actions w-8 shrink-0" />
             </div>
         );
     }
@@ -2489,7 +2522,7 @@ export function DocTable({
         entryKind?: "file" | "folder";
     }) {
         return (
-            <div key={key} className="group flex h-10 min-w-max items-center pr-3">
+            <div key={key} className="group doc-row flex h-10 min-w-max items-center pr-3">
                 <div
                     className={`${DOC_TABLE_STICKY_CELL_CLASS} sticky left-0 z-[60] ${DOC_NAME_COL_W} py-2 pl-3 pr-2`}
                     style={treeNameCellStyle(depth)}
@@ -2501,7 +2534,7 @@ export function DocTable({
                                 <ChevronRight className="h-4 w-4 text-gray-400" />
                             </span>
                         )}
-                        <span className="mr-2 shrink-0">
+                        <span className="doc-row-icon mr-2 shrink-0">
                             {entryKind === "folder" ? (
                                 <SubfolderSvgIcon className="h-4 w-4 opacity-50" />
                             ) : (
@@ -2530,7 +2563,7 @@ export function DocTable({
                 {renderCreatorCell({ user_id: user?.id })}
                 <div className="doc-col-created w-32 shrink-0 text-xs text-gray-300">—</div>
                 <div className="doc-col-updated w-32 shrink-0 text-xs text-gray-300">—</div>
-                <div className="w-8 shrink-0" />
+                <div className="doc-col-actions w-8 shrink-0" />
             </div>
         );
     }
@@ -3068,7 +3101,7 @@ export function DocTable({
                                         showFolderActions: false,
                                     });
                                 }}
-                                className={`group flex h-10 min-w-max items-center pr-3 cursor-pointer transition-colors ${isVersionDragOver ? "bg-blue-50 ring-1 ring-inset ring-blue-200" : isSelected ? LIQUID_GLASS_SELECTED_CLASS : LIQUID_GLASS_HOVER_CLASS}`}
+                                className={`group doc-row flex h-10 min-w-max items-center pr-3 cursor-pointer transition-colors ${isVersionDragOver ? "bg-blue-50 ring-1 ring-inset ring-blue-200" : isSelected ? LIQUID_GLASS_SELECTED_CLASS : LIQUID_GLASS_HOVER_CLASS}`}
                             >
                                 {(() => {
                                     const rowBg = isVersionDragOver
@@ -3103,7 +3136,7 @@ export function DocTable({
                                                             className={TABLE_CHECKBOX_CLASS}
                                                         />
                                                     )}
-                                                    <span className="mr-2 shrink-0">
+                                                    <span className="doc-row-icon mr-2 shrink-0">
                                                         {isError ? (
                                                             <AlertCircle className="h-4 w-4 text-red-500" />
                                                         ) : (
@@ -3174,19 +3207,19 @@ export function DocTable({
                                             {renderCreatorCell(doc)}
                                             <div className="doc-col-created w-32 shrink-0 text-xs text-gray-500 truncate">
                                                 {doc.created_at ? (
-                                                    formatDate(doc.created_at)
+                                                    renderDate(doc.created_at)
                                                 ) : (
                                                     <span className="text-gray-300">—</span>
                                                 )}
                                             </div>
                                             <div className="doc-col-updated w-32 shrink-0 text-xs text-gray-500 truncate">
                                                 {doc.updated_at ? (
-                                                    formatDate(doc.updated_at)
+                                                    renderDate(doc.updated_at)
                                                 ) : (
                                                     <span className="text-gray-300">—</span>
                                                 )}
                                             </div>
-                                            <div className="w-8 shrink-0 flex justify-end">
+                                            <div className="doc-col-actions w-8 shrink-0 flex justify-end">
                                                 {!isProcessing && (
                                                     catalog ? (
                                                         <RowActions {...catalogDocumentActions(doc)} />
@@ -3391,7 +3424,7 @@ export function DocTable({
                                         showFolderActions: true,
                                     });
                                 }}
-                                className={`group flex h-10 min-w-max items-center pr-3 ${folderExplicitlySelected ? LIQUID_GLASS_SELECTED_CLASS : LIQUID_GLASS_HOVER_CLASS} cursor-pointer transition-colors ${isRenaming ? "" : "select-none"} ${dragOverFolderId === folder.id ? "bg-blue-50 ring-1 ring-inset ring-blue-200" : ""}`}
+                                className={`group doc-row flex h-10 min-w-max items-center pr-3 ${folderExplicitlySelected ? LIQUID_GLASS_SELECTED_CLASS : LIQUID_GLASS_HOVER_CLASS} cursor-pointer transition-colors ${isRenaming ? "" : "select-none"} ${dragOverFolderId === folder.id ? "bg-blue-50 ring-1 ring-inset ring-blue-200" : ""}`}
                             >
                                 <div
                                     className={`${DOC_TABLE_STICKY_CELL_CLASS} sticky left-0 z-[60] ${DOC_NAME_COL_W} py-2 pl-3 pr-2 ${dragOverFolderId === folder.id ? "bg-blue-50" : folderExplicitlySelected ? LIQUID_GLASS_SELECTED_CLASS : ""} transition-colors ${dragOverFolderId === folder.id || folderExplicitlySelected ? "" : LIQUID_GLASS_GROUP_HOVER_CLASS}`}
@@ -3450,6 +3483,8 @@ export function DocTable({
                                         >
                                             {isLoadingChildren ? (
                                                 <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
+                                            ) : compactColumns ? (
+                                                <FolderCaret open={isExpanded} />
                                             ) : isExpanded ? (
                                                 <ChevronDown className="h-4 w-4 text-gray-400" />
                                             ) : (
@@ -3477,20 +3512,23 @@ export function DocTable({
                                         ) : (
                                             <span className="text-xs text-gray-800 truncate">{folder.name}</span>
                                         )}
+                                        {compactColumns && !isRenaming && summary.count > 0 && (
+                                            <span className="ml-2 shrink-0 text-xs text-gray-500 max-sm:hidden">
+                                                {summary.count === 1 ? "1 file" : `${summary.count} files`}
+                                            </span>
+                                        )}
                                     </div>
                                 </div>
                                 <div className="doc-col-type ml-auto w-20 shrink-0 max-sm:hidden text-xs text-gray-300">—</div>
                                 <div className="doc-col-size w-24 shrink-0 text-xs text-gray-300">—</div>
                                 {renderCreatorCell(folder)}
                                 <div className="doc-col-created w-32 shrink-0 truncate text-xs text-gray-500">
-                                    {formatDate(folder.created_at)}
+                                    {renderDate(folder.created_at)}
                                 </div>
                                 <div className="doc-col-updated w-32 shrink-0 truncate text-xs text-gray-500">
-                                    {formatDate(
-                                        folder.updated_at ?? folder.created_at,
-                                    )}
+                                    {renderDate(folder.updated_at ?? folder.created_at)}
                                 </div>
-                                <div className="w-8 shrink-0 flex justify-end" onClick={(e) => e.stopPropagation()}>
+                                <div className="doc-col-actions w-8 shrink-0 flex justify-end" onClick={(e) => e.stopPropagation()}>
                                     {catalog ? (
                                         <RowActions {...catalogFolderActions(folder.id)} />
                                     ) : (
@@ -4781,7 +4819,10 @@ export function DocTable({
                 }
                 header={
                     loading || (serverQueryActive && serverQueryLoading) ? (
-                        <ProjectTableLoadingHeader showCreator={showCreator} />
+                        <ProjectTableLoadingHeader
+                            showCreator={showCreator}
+                            compact={compactColumns}
+                        />
                     ) : (
                         <TableHeaderRow className="pr-3">
                             <TableStickyCell header widthClassName={DOC_NAME_COL_W}>
@@ -4828,7 +4869,7 @@ export function DocTable({
                                 <span>Updated</span>
                                 {updatedFilterButton}
                             </TableHeaderCell>
-                            <TableHeaderCell className="w-8" />
+                            <TableHeaderCell className="doc-col-actions w-8" />
                         </TableHeaderRow>
                     )
                 }
@@ -5053,7 +5094,7 @@ export function DocTable({
                                                                     showFolderActions: false,
                                                                 });
                                                             }}
-                                                            className={`group flex h-10 min-w-max items-center pr-3 cursor-pointer transition-colors ${isVersionDragOver ? "bg-blue-50 ring-1 ring-inset ring-blue-200" : isSelected ? LIQUID_GLASS_SELECTED_CLASS : LIQUID_GLASS_HOVER_CLASS}`}
+                                                            className={`group doc-row flex h-10 min-w-max items-center pr-3 cursor-pointer transition-colors ${isVersionDragOver ? "bg-blue-50 ring-1 ring-inset ring-blue-200" : isSelected ? LIQUID_GLASS_SELECTED_CLASS : LIQUID_GLASS_HOVER_CLASS}`}
                                                         >
                                                             <div
                                                                 className={`${DOC_TABLE_STICKY_CELL_CLASS} sticky left-0 z-[60] ${DOC_NAME_COL_W} ${isVersionDragOver ? "bg-blue-50" : isSelected ? LIQUID_GLASS_SELECTED_CLASS : ""} py-2 pl-3 pr-2 transition-colors ${isVersionDragOver || isSelected ? "" : LIQUID_GLASS_GROUP_HOVER_CLASS}`}
@@ -5079,7 +5120,7 @@ export function DocTable({
                                                                             className={TABLE_CHECKBOX_CLASS}
                                                                         />
                                                                     )}
-                                                                    <span className="mr-2 shrink-0">
+                                                                    <span className="doc-row-icon mr-2 shrink-0">
                                                                         {isError ? (
                                                                             <AlertCircle className="h-4 w-4 text-red-500" />
                                                                         ) : (
@@ -5158,19 +5199,19 @@ export function DocTable({
                                                             {renderCreatorCell(doc)}
                                                             <div className="doc-col-created w-32 shrink-0 text-xs text-gray-500 truncate">
                                                                 {doc.created_at ? (
-                                                                    formatDate(doc.created_at)
+                                                                    renderDate(doc.created_at)
                                                                 ) : (
                                                                     <span className="text-gray-300">—</span>
                                                                 )}
                                                             </div>
                                                             <div className="doc-col-updated w-32 shrink-0 text-xs text-gray-500 truncate">
                                                                 {doc.updated_at ? (
-                                                                    formatDate(doc.updated_at)
+                                                                    renderDate(doc.updated_at)
                                                                 ) : (
                                                                     <span className="text-gray-300">—</span>
                                                                 )}
                                                             </div>
-                                                            <div className="w-8 shrink-0 flex justify-end">
+                                                            <div className="doc-col-actions w-8 shrink-0 flex justify-end">
                                                                 {!isProcessing && (
                                                                     catalog ? (
                                                                         <RowActions {...catalogDocumentActions(doc)} />

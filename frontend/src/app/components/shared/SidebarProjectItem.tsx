@@ -535,7 +535,7 @@ export function SidebarProjectItem({
                         : undefined
                 }
                 className={cn(
-                    "group flex h-7 w-full items-center rounded-md pr-1 text-[13px] transition-colors",
+                    "group flex h-7 w-full items-center rounded-full pr-1 text-[13px] transition-colors",
                     // Expanded, the section row underneath carries the
                     // selection; the project name only turns bold.
                     isActive && !expanded
@@ -552,7 +552,7 @@ export function SidebarProjectItem({
                     title={project.name}
                     // The row owns the hover fill, so it draws the ring.
                     data-focus-fill
-                    className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md py-1 pl-1.5 text-left outline-none"
+                    className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-full py-1 pl-1.5 text-left outline-none"
                 >
                     <span className="flex h-4 w-4 shrink-0 items-center justify-center">
                         <ProjectIcon
@@ -664,7 +664,7 @@ export function SidebarProjectItem({
                                         section.active ? "page" : undefined
                                     }
                                     className={cn(
-                                        "flex h-7 w-full items-center gap-2 rounded-md pl-1.5 pr-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40",
+                                        "flex h-7 w-full items-center gap-2 rounded-full pl-1.5 pr-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40",
                                         selected
                                             ? `${LIQUID_GLASS_SELECTED_CLASS} text-gray-900`
                                             : section.active
@@ -741,7 +741,7 @@ export function SidebarProjectItem({
                                                 itemActive ? "page" : undefined
                                             }
                                             className={cn(
-                                                "flex h-7 w-full items-center gap-2 rounded-md pl-1.5 pr-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40",
+                                                "flex h-7 w-full items-center gap-2 rounded-full pl-1.5 pr-1.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40",
                                                 itemActive
                                                     ? `${LIQUID_GLASS_SELECTED_CLASS} text-gray-900`
                                                     : `text-gray-600 ${LIQUID_GLASS_HOVER_CLASS}`,
@@ -775,7 +775,7 @@ export function SidebarProjectItem({
                                         onClick={() => void seeMore()}
                                         disabled={loadingMore}
                                         aria-controls={listId}
-                                        className="flex h-7 w-full items-center rounded-md pl-1.5 pr-1.5 text-left text-xs text-gray-500 transition-colors hover:text-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40 disabled:cursor-default"
+                                        className="flex h-7 w-full items-center rounded-full pl-1.5 pr-1.5 text-left text-xs text-gray-500 transition-colors hover:text-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/40 disabled:cursor-default"
                                     >
                                         {loadingMore ? "Loading..." : "See more"}
                                     </button>

@@ -45,6 +45,13 @@
     box-shadow: none;
 }
 
+/* In a page drawn as a panel (the layout's page-frame), the panel's tone. */
+@media (min-width: 768px) {
+    .page-frame .table-surface {
+        --table-cell-background: var(--app-surface);
+    }
+}
+
 .table-surface .table-sticky-cell,
 .table-surface .table-sticky-header {
     background-color: var(--table-cell-background);
@@ -658,12 +665,29 @@ html[data-reading-font="system-sans"] {
    Uploaded at. The owner column takes the place the type column held. */
 .doc-table-compact .doc-col-type,
 .doc-table-compact .doc-col-size,
+.doc-table-compact .doc-col-version,
 .doc-table-compact .doc-col-updated {
     display: none;
 }
 
+/* Name, when it was uploaded, whose it is, and the row's menu. */
+.doc-table-compact .doc-col-created {
+    order: 1;
+    margin-left: 0.75rem;
+}
 .doc-table-compact .doc-col-creator {
-    margin-left: auto;
+    order: 2;
+}
+.doc-table-compact .doc-col-actions {
+    order: 3;
+}
+@media (min-width: 1024px) {
+    .doc-table-compact .doc-col-created {
+        width: 11rem;
+    }
+    .doc-table-compact .doc-col-creator {
+        width: 10rem;
+    }
 }
 
 /* With only three columns the name takes all the room the row has left,
@@ -673,6 +697,83 @@ html[data-reading-font="system-sans"] {
     flex: 1 1 auto;
     width: 0;
     min-width: 248px;
+}
+
+/* 36px rows with a line between them, in 13px text. */
+.doc-table-compact .doc-row {
+    height: 2.25rem;
+    border-bottom: 1px solid var(--border);
+}
+.doc-table-compact .doc-row .text-xs {
+    font-size: 13px;
+}
+/* The name's opaque cell stays inside the row, above its line. */
+.doc-table-compact .doc-row > .table-sticky-cell {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    padding-block: 0;
+}
+.doc-table-compact .doc-row > .table-sticky-cell > * {
+    flex: 1 1 0%;
+    min-width: 0;
+}
+
+/* A short line before each column's name but the first. */
+.doc-table-compact .table-sticky-header :is(.doc-col-created, .doc-col-creator) {
+    position: relative;
+}
+.doc-table-compact
+    .table-sticky-header
+    :is(.doc-col-created, .doc-col-creator)::before {
+    content: "";
+    position: absolute;
+    left: -0.75rem;
+    height: 1rem;
+    border-left: 1px solid var(--border);
+}
+
+/* Files line up with folders: the room of a folder's caret, and one icon
+   width for both. */
+.doc-table-compact .doc-row [data-icon^="folder-"] {
+    width: 22px;
+    height: 18px;
+}
+.doc-table-compact .doc-row-icon {
+    display: flex;
+    justify-content: center;
+    width: 22px;
+    margin-left: 1.5rem;
+}
+.doc-table-compact .doc-row-icon img {
+    width: 1rem;
+    height: 1rem;
+}
+
+.doc-table-compact input[type="checkbox"] {
+    width: 14px;
+    height: 14px;
+}
+/* The button waits for a pointer to hover the row; without one it would only
+   shorten the name. The row's menu offers the same. */
+@media (hover: none) {
+    .doc-row-agent {
+        display: none;
+    }
+}
+
+/* With a mouse a row's checkbox waits for the pointer, the keyboard focus
+   or its own check. */
+@media (hover: hover) {
+    .doc-table-compact .doc-row input[type="checkbox"] {
+        opacity: 0;
+    }
+    .doc-table-compact .doc-row:hover input[type="checkbox"],
+    .doc-table-compact
+        .doc-row
+        input[type="checkbox"]:is(:checked, :indeterminate, :focus-visible) {
+        opacity: 1;
+    }
 }
 
 /* Assistant answers: Claude's measures and spacing in Mike's typeface.

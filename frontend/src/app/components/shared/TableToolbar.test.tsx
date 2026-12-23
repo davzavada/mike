@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { Plus } from "lucide-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TabPillButtonUI } from "@mike/ui";
@@ -72,7 +72,7 @@ describe("TableToolbar", () => {
         measure.mockRestore();
     });
 
-    it("gives its pills, and those its actions render, no glass", () => {
+    it("raises its pills, and those its actions render, off the panel", () => {
         render(
             <TableToolbar
                 items={[
@@ -85,7 +85,7 @@ describe("TableToolbar", () => {
         );
         for (const name of ["All", "Mine", "Actions"]) {
             const pill = screen.getByRole("button", { name });
-            expect(pill).toHaveAttribute("data-surface", "plain");
+            expect(pill).toHaveAttribute("data-surface", "raised");
             expect(pill).not.toHaveClass("liquid-glass-subtle");
             expect(pill).not.toHaveClass("liquid-glass-flat");
         }
@@ -107,6 +107,28 @@ describe("TableToolbar", () => {
             <TableToolbar items={[{ id: "all", label: "All" }]} active="all" />,
         );
         // The title's own margins: 16px, and 24px from md up.
-        expect(container.firstElementChild).toHaveClass("mx-4", "md:mx-6");
+        expect(container.firstElementChild).toHaveClass("mx-4", "md:ml-6");
+    });
+
+    it("shows the page's search box from md up", () => {
+        const onChange = vi.fn();
+        render(<TableToolbar search={{ value: "", onChange }} />);
+        fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), {
+            target: { value: "smlouva" },
+        });
+        expect(onChange).toHaveBeenCalledWith("smlouva");
+    });
+
+    it("leaves the search to the page header on a phone", () => {
+        vi.stubGlobal(
+            "matchMedia",
+            vi.fn().mockReturnValue({
+                matches: false,
+                addEventListener: vi.fn(),
+                removeEventListener: vi.fn(),
+            }),
+        );
+        render(<TableToolbar search={{ value: "", onChange: vi.fn() }} />);
+        expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
     });
 });

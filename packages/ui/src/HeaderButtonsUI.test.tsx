@@ -19,7 +19,7 @@ describe("HeaderButtonsUI", () => {
         expect(screen.getByRole("button", { name: "New chat" })).toHaveClass(
             "h-8",
             "w-8",
-            "rounded-md",
+            "rounded-full",
             "border",
             "liquid-glass-hover",
             "liquid-glass-pressed",

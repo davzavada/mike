@@ -58,27 +58,20 @@ describe("PageHeader title size", () => {
         expect(skeleton).toHaveClass("h-5", "w-40");
     });
 
-    it("sits its title on the same line as the sidebar's logo text", () => {
-        // The sidebar's logo row is 40px tall and starts 12px down plus the
-        // sidebar's 1px border, so its middle is 33px down. The header's 44px
-        // of content has to start 11px down to share that middle.
+    it("is a strip with a line under it from md up", () => {
         const { container } = render(
             <PageHeader>
                 <h1>Projects</h1>
             </PageHeader>,
         );
-        const header = container.firstElementChild;
-        expect(header).toHaveClass(
-            "min-h-[76px]",
-            "md:pt-[11px]",
-            "md:pb-[21px]",
+        expect(container.firstElementChild).toHaveClass(
+            ...PAGE_HEADER_ROW_CLASS.split(" "),
+            // Padding, not margins: the line spans the panel.
+            "md:mx-0",
+            "md:pl-6",
         );
         expect(PAGE_HEADER_ROW_CLASS.split(" ")).toEqual(
-            expect.arrayContaining([
-                "min-h-[76px]",
-                "md:pt-[11px]",
-                "md:pb-[21px]",
-            ]),
+            expect.arrayContaining(["md:min-h-11", "md:border-b"]),
         );
     });
 
@@ -159,6 +152,37 @@ describe("PageHeader on a small screen", () => {
             </PageHeader>,
         );
         // 24px in on the left; the buttons stay 20px from the right.
-        expect(container.firstElementChild).toHaveClass("md:ml-6", "md:mr-5");
+        expect(container.firstElementChild).toHaveClass("md:pl-6", "md:pr-5");
+    });
+});
+
+describe("PageHeader actions the toolbar has on a wide page", () => {
+    it("shows them only in the small screen's top bar", () => {
+        const topBar = document.createElement("div");
+        document.body.appendChild(topBar);
+        const { container } = render(
+            <PageChromeContext.Provider
+                value={{ mobileActionsContainer: topBar, mobileBackContainer: null }}
+            >
+                <PageHeader
+                    actionGroups={[
+                        [
+                            { type: "search", value: "", onChange: () => {}, mobileOnly: true },
+                            { title: "Share", label: "Share" },
+                        ],
+                        [{ type: "new", title: "Upload", mobileOnly: true }],
+                    ]}
+                >
+                    <h1>Files</h1>
+                </PageHeader>
+            </PageChromeContext.Provider>,
+        );
+        expect(
+            within(topBar).getAllByRole("button").map((button) => button.title),
+        ).toEqual(["Search…", "Share", "Upload"]);
+        expect(
+            within(container).getAllByRole("button").map((button) => button.title),
+        ).toEqual(["Share"]);
+        topBar.remove();
     });
 });
