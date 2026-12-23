@@ -33,6 +33,28 @@ export function startDocxEditSession(
     emit();
 }
 
+/**
+ * Where the next edits of a document are saved: into the version it has now,
+ * as if this page's editor had created it, or into a new one.
+ */
+export function chooseDocxSaveTarget(
+    document: {
+        id: string;
+        current_version_id?: string | null;
+        active_version_number?: number | null;
+    },
+    mode: "same_version" | "new_version",
+): void {
+    const version = document.current_version_id;
+    if (mode === "new_version" || !version) endDocxEditSession(document.id);
+    else
+        startDocxEditSession(document.id, {
+            base: version,
+            version,
+            versionNumber: document.active_version_number ?? null,
+        });
+}
+
 /** Choosing a version by hand ends the session, so the version it grew from can be opened again. */
 export function endDocxEditSession(documentId: string): void {
     if (sessions.delete(documentId)) emit();

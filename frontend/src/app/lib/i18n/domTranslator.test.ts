@@ -210,6 +210,16 @@ describe("translatePage", () => {
     // MutationObserver callbacks run as microtasks.
     const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+    it("translates the interface's own controls inside a document viewer", () => {
+        start(
+            '<div class="docx-editor"><p>Save</p><aside data-translate title="Save"><b>Save</b><i data-no-translate>Project</i></aside></div>',
+        );
+        expect(document.querySelector("p")!.textContent).toBe("Save");
+        expect(document.querySelector("aside")!.title).toBe("Uložit");
+        expect(document.querySelector("b")!.textContent).toBe("Uložit");
+        expect(document.querySelector("i")!.textContent).toBe("Project");
+    });
+
     it("translates text and the attributes a person reads", () => {
         start(
             '<button title="Save">Save</button><input placeholder="Search documents" aria-label="Search documents">',

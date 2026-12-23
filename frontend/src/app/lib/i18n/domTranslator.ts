@@ -277,6 +277,15 @@ const CONTENT = [
     "[data-case-text-body]",
 ].join(", ");
 
+// The interface's own controls inside such content, for example the comment
+// column docked in the document viewer.
+const INTERFACE = "[data-translate]";
+
+const inContent = (element: Element) =>
+    element
+        .closest(`${CONTENT}, ${INTERFACE}`)
+        ?.matches(`:not(${INTERFACE})`) ?? false;
+
 const EDITOR = '[contenteditable]:not([contenteditable="false"])';
 const FIELDS = `textarea, ${EDITOR}`;
 
@@ -353,7 +362,7 @@ export function translatePage(
 
     const textNode = (node: Text) => {
         const parent = node.parentElement;
-        if (!parent || parent.closest(CONTENT) || !ready(parent)) return;
+        if (!parent || inContent(parent) || !ready(parent)) return;
         const current = node.nodeValue ?? "";
         const record = texts.get(node);
         // Our own write, seen again by the observer.
@@ -378,7 +387,7 @@ export function translatePage(
         // A text field holds what a person writes, but its own placeholder
         // and label are the interface's.
         const holder = element.matches(FIELDS) ? element.parentElement : element;
-        if (holder?.closest(CONTENT) || !ready(element)) return;
+        if ((holder && inContent(holder)) || !ready(element)) return;
         const next = translated(
             current,
             element,

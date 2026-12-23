@@ -22,6 +22,8 @@ export function DocxCommentCard({
     replies,
     items,
     author,
+    readOnly = false,
+    onReveal,
     replyKey,
     editKey,
     onReply,
@@ -34,6 +36,9 @@ export function DocxCommentCard({
     replies: readonly ReviewCommentPlacement[];
     items: readonly ReviewCommentPlacement[];
     author?: string;
+    /** A preview shows the comments and offers no change to them. */
+    readOnly?: boolean;
+    onReveal?: () => void;
     replyKey: string | null;
     editKey: string | null;
     onReply: (key: string) => void;
@@ -49,6 +54,7 @@ export function DocxCommentCard({
     const reveal = () => {
         if (!thread.activatable) return;
         const result = editor.setActiveReviewItem(thread.key);
+        if (result.ok) onReveal?.();
         setError(
             result.ok ? null : "This comment could not be shown in the document.",
         );
@@ -102,19 +108,24 @@ export function DocxCommentCard({
                     }
                 >
                     <div className="flex items-center justify-between gap-2">
-                        <p className="min-w-0 truncate font-medium">
+                        <p
+                            className="min-w-0 truncate font-medium"
+                            data-no-translate={entry.author ? "" : undefined}
+                        >
                             {entry.author || "Unknown author"}
                         </p>
-                        <CommentMenu
-                            label={`Actions for ${index === 0 ? "comment" : "reply"} by ${entry.author || "Unknown author"}`}
-                            canEdit={
-                                writable &&
-                                docxCommentEditable(entry, items, author)
-                            }
-                            canDelete={writable && !entry.readOnly}
-                            onEdit={() => onEdit(entry.key)}
-                            onDelete={() => remove(entry)}
-                        />
+                        {!readOnly && (
+                            <CommentMenu
+                                label={`Actions for ${index === 0 ? "comment" : "reply"} by ${entry.author || "Unknown author"}`}
+                                canEdit={
+                                    writable &&
+                                    docxCommentEditable(entry, items, author)
+                                }
+                                canDelete={writable && !entry.readOnly}
+                                onEdit={() => onEdit(entry.key)}
+                                onDelete={() => remove(entry)}
+                            />
+                        )}
                     </div>
                     {editKey === entry.key ? (
                         <DocxCommentEdit
@@ -138,7 +149,7 @@ export function DocxCommentCard({
             {thread.resolved && (
                 <p className="mt-2 text-muted-foreground">Resolved</p>
             )}
-            {replying ? (
+            {readOnly ? null : replying ? (
                 <DocxCommentReply
                     key={replyKey}
                     editor={editor}

@@ -10,6 +10,7 @@ import {
     useState,
 } from "react";
 import { useRouter } from "next/navigation";
+import { chooseDocxSaveTarget } from "@/app/lib/docxEditSession";
 import { FolderPlus } from "lucide-react";
 import {
     createGoogleDrivePickerSession,
@@ -435,11 +436,12 @@ export function ProjectDocumentsView({ projectId, folderId = null }: Props) {
                 onAddToAgent={(ids) => workspace.createChat(ids)}
                 // A project file is edited in the workspace, beside the
                 // assistant, where every edit is saved as it is made.
-                onEditDocument={(doc) =>
+                onEditDocument={(doc, mode) => {
+                    chooseDocxSaveTarget(doc, mode);
                     router.push(
                         `/projects/${projectId}/assistant/chat?ide=1&open=${encodeURIComponent(doc.id)}`,
-                    )
-                }
+                    );
+                }}
                 onAddToReview={(ids) => workspace.openNewReview(ids)}
                 canDo={canDo}
             />

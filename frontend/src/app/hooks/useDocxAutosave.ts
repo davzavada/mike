@@ -43,6 +43,8 @@ export function useDocxAutosave(options: Options) {
     const savedBytes = useRef<ArrayBuffer | null>(null);
     const expectedHash = useRef<Promise<string> | null>(null);
     const targetVersion = useRef<string | null>(null);
+    // The target came from the page's edit session and holds only with it.
+    const targetFromSession = useRef(false);
     const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const pending = useRef<Promise<void> | null>(null);
     const mounted = useRef(true);
@@ -79,12 +81,18 @@ export function useDocxAutosave(options: Options) {
                     const file = new File([bytes], /\.docx$/i.test(name) ? name : `${name}.docx`, { type: DOCX_MIME });
                     const nextHash = await sha256(bytes);
                     let created = false;
+                    if (targetFromSession.current
+                        && docxEditSession(current.documentId)?.version !== targetVersion.current) {
+                        targetVersion.current = null;
+                        targetFromSession.current = false;
+                    }
                     if (!targetVersion.current) {
                         const base = current.versionId
                             ?? (await listDocumentVersions(current.documentId)).current_version_id;
                         if (!base) throw new Error("Missing document version");
                         if (docxEditSession(current.documentId)?.version === base) {
                             targetVersion.current = base;
+                            targetFromSession.current = true;
                         } else if (current.versionId && await isOpenAssistantDraft(current.documentId, base)) {
                             // An assistant draft is edited in place: the user's
                             // edits and the assistant's later ones share the draft,
@@ -95,6 +103,7 @@ export function useDocxAutosave(options: Options) {
                             // was opened stays in the history; later saves go into it.
                             const version = await uploadDocumentVersion(current.documentId, file);
                             targetVersion.current = version.id;
+                            targetFromSession.current = true;
                             startDocxEditSession(current.documentId, {
                                 base, version: version.id, versionNumber: version.version_number ?? null,
                             });

@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DOCX_AUTOSAVE_DELAY, useDocxAutosave } from "./useDocxAutosave";
 import { getAssistantDraft, listDocumentVersions, replaceDocumentVersionFile, uploadDocumentVersion } from "@/app/lib/mikeApi";
-import { docxEditSession, endDocxEditSession, startDocxEditSession } from "@/app/lib/docxEditSession";
+import { chooseDocxSaveTarget, docxEditSession, endDocxEditSession, startDocxEditSession } from "@/app/lib/docxEditSession";
 import { UploadBatchError } from "@mike/client";
 import { invalidateDocxBytes } from "./useFetchDocxBytes";
 
@@ -195,4 +195,20 @@ it("keeps failed and conflicting drafts open until saved or explicitly discarded
     unmount();
     await act(() => vi.advanceTimersByTimeAsync(10_000));
     expect(replaceDocumentVersionFile).toHaveBeenCalledTimes(2);
+});
+
+it("saves into the version it was opened in when asked to, and keeps a copy again afterwards", async () => {
+    chooseDocxSaveTarget({ id: "doc", current_version_id: "v1", active_version_number: 1 }, "same_version");
+    const { result } = renderHook(() => useDocxAutosave(options()));
+    act(() => result.current.markChanged());
+    await act(() => result.current.save());
+    expect(uploadDocumentVersion).not.toHaveBeenCalled();
+    expect(replaceDocumentVersionFile).toHaveBeenCalledOnce();
+
+    // The same editor, still open when a new version is asked for.
+    act(() => chooseDocxSaveTarget({ id: "doc", current_version_id: "v1" }, "new_version"));
+    act(() => result.current.markChanged());
+    await act(() => result.current.save());
+    expect(uploadDocumentVersion).toHaveBeenCalledOnce();
+    expect(replaceDocumentVersionFile).toHaveBeenCalledOnce();
 });

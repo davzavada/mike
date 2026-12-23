@@ -239,12 +239,21 @@ it("cancels editing without a question when nothing was changed", () => {
 });
 
 it("opens with editing on when the row's Edit asked for it", () => {
-    renderPanel({ startEditing: true });
+    renderPanel({ startEditing: "same_version" });
 
     expect(toolbar()).toBe("true");
     expect(
         screen.getByRole("button", { name: "Save as new version" }),
     ).toBeInTheDocument();
+});
+
+it("offers only a new version when that is what the row asked for", () => {
+    renderPanel({ startEditing: "new_version" });
+
+    expect(
+        screen.getByRole("button", { name: "Save as new version" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
 });
 
 it("hands Edit to the host when the file is edited somewhere else", () => {
